@@ -29,8 +29,28 @@ previewAudioRouter.get("/preview/audio", async (req: Request, res: Response) => 
 
     res.set({
       "Content-Type": "audio/wav",
-      "Content-Length": wavBuffer.length.toString(),
+      "Accept-Ranges": "bytes",
       "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+    });
+
+    const range = req.headers.range;
+    if (range) {
+      const parts = range.replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0] || "0", 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : wavBuffer.length - 1;
+      const chunkSize = end - start + 1;
+      const sliced = wavBuffer.subarray(start, end + 1);
+
+      res.status(206);
+      res.set({
+        "Content-Range": `bytes ${start}-${end}/${wavBuffer.length}`,
+        "Content-Length": chunkSize.toString(),
+      });
+      return res.end(sliced);
+    }
+
+    res.set({
+      "Content-Length": wavBuffer.length.toString(),
     });
 
     return res.end(wavBuffer);
