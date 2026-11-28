@@ -354,13 +354,13 @@ export function createConversationSession(
       const pendingSentences: string[] = [];
       let firstAudioLogged = false;
 
-      // For substantive utterances or questions, trigger a subtle filler after 900ms if Gemini audio hasn't started yet
+      // For substantive utterances or questions, trigger a subtle filler after 800ms if Gemini audio hasn't started yet
       const isSubstantiveOrQuestion = trimmed.length >= 18 || trimmed.includes("?") || /^(what|how|why|tell|can|kya|kaise|kitna)/i.test(trimmed);
       if (isSubstantiveOrQuestion) {
         fillerTimer = setTimeout(async () => {
           if (firstAudioLogged || closed || generationId !== currentGen || !turnInProgress) return;
           const filler = getRandomLatencyFiller(activeLanguage);
-          console.log(`${tag} 💬 Latency filler triggered (900ms): "${filler}"`);
+          console.log(`${tag} 💬 Latency filler triggered (800ms): "${filler}"`);
           try {
             const fillerAudio = await convertTextToSpeech(filler, {
               speaker,
@@ -372,7 +372,7 @@ export function createConversationSession(
               turnAudioBytes += fillerAudio.length;
             }
           } catch {}
-        }, 900);
+        }, 800);
         fillerTimer.unref();
       }
 
