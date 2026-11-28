@@ -310,9 +310,9 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
 
   // 1. If we know the person's name, greet them and deliver intro naturally:
   if (contactName && !/^(unknown|test|user|contact|lead)$/i.test(contactName)) {
-    return `Hello ${contactName}! This is ${persona} calling from ${businessName}. How are you doing today?`;
+    return `Hello ${contactName}! This is ${persona} from ${businessName}. How are you?`;
   }
 
   // 2. If business / persona is known:
-  return `Hello! This is ${persona} calling from ${businessName}. Can you hear me okay?`;
+  return `Hello! This is ${persona} from ${businessName}. Can you hear me?`;
 }
