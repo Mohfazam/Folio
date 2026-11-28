@@ -634,7 +634,7 @@ export function createConversationSession(
           console.log(`${tag} ⚡ Speech detected; pausing silence watchdog`);
         },
         onPartial: (text) => {
-          silenceWatchdog?.pause(4000);
+          silenceWatchdog?.pause(2500);
           // Do not barge-in before the opening greeting has actually started playing
           if (!greetingDelivered) return;
           const trimmed = text?.trim();
