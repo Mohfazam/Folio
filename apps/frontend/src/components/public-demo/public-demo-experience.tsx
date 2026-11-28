@@ -59,6 +59,8 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
   const [liveCallPhase, setLiveCallPhase] = useState<"pending" | "in_progress" | "completed">("pending");
   const [callOutcome, setCallOutcome] = useState<string | null>(null);
   const [callDurationSeconds, setCallDurationSeconds] = useState<number | null>(null);
+  const [playingPreview, setPlayingPreview] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [captchaToken, setCaptchaToken] = useState("");
   const captchaRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
@@ -91,6 +93,10 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
 
     return () => {
       window.clearInterval(interval);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
       const w = window as TurnstileWindow;
       if (widgetId.current && w.turnstile) {
         w.turnstile.remove(widgetId.current);
@@ -98,6 +104,27 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
       widgetId.current = null;
     };
   }, [siteKey]);
+
+  const togglePreview = (sampleText: string, lang = "hi-IN") => {
+    if (playingPreview === sampleText) {
+      audioRef.current?.pause();
+      setPlayingPreview(null);
+      return;
+    }
+
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+
+    const callingBaseUrl = process.env.NEXT_PUBLIC_CALLING_SERVICE_URL || "";
+    const previewUrl = `${callingBaseUrl}/api/preview/audio?text=${encodeURIComponent(sampleText)}&language=${lang}&speaker=priya`;
+    const audio = new Audio(previewUrl);
+    audioRef.current = audio;
+    setPlayingPreview(sampleText);
+    audio.play().catch(() => setPlayingPreview(null));
+    audio.onended = () => setPlayingPreview(null);
+    audio.onerror = () => setPlayingPreview(null);
+  };
 
   useEffect(() => {
     if (status !== "queued") return;
@@ -282,6 +309,58 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
             <strong className="font-semibold text-[#292821]">Built for institute front desks.</strong>{" "}
             The showcase agent demonstrates admissions and student-support conversations. It is a curated demo, not a live institution&apos;s official support line.
           </p>
+        </div>
+
+        {/* HIGH-FIDELITY 24KHZ WEB PREVIEW CARD */}
+        <div className="mt-5 max-w-[490px] rounded-xl border border-[#E7D8C8] bg-gradient-to-br from-white/95 to-[#FFF7ED] p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FD7032]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#FD7032]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FD7032] animate-pulse" />
+              24 kHz Web Preview · Studio Fidelity
+            </span>
+            <span className="text-[11px] text-[#888] font-mono">Bulbul v3</span>
+          </div>
+
+          <p className="mt-2 text-[12px] leading-[18px] text-[#66635B]">
+            Listen in high-fidelity 24kHz wideband audio directly in your browser (phone calls stream in standard 8kHz carrier μ-law).
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[
+              {
+                label: "Hinglish Intro",
+                text: "Namaste! Main Foolioo se Aarohi bol rahi hoon. Kaise hain aap?",
+                lang: "hi-IN",
+              },
+              {
+                label: "English Intro",
+                text: "Hello! This is Aarohi calling from Foolioo. Can you hear me okay?",
+                lang: "en-IN",
+              },
+              {
+                label: "Crisp Reply",
+                text: "Haan bilkul, main details WhatsApp par bhej deti hoon.",
+                lang: "hi-IN",
+              },
+            ].map((sample) => {
+              const isCurrent = playingPreview === sample.text;
+              return (
+                <button
+                  key={sample.label}
+                  type="button"
+                  onClick={() => togglePreview(sample.text, sample.lang)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11.5px] font-medium transition ${
+                    isCurrent
+                      ? "bg-[#FD7032] text-white shadow-sm"
+                      : "border border-[#E4DED2] bg-white text-[#292821] hover:border-[#FD7032]/50 hover:bg-[#FFF7ED]"
+                  }`}
+                >
+                  <span>{isCurrent ? "⏸" : "▶"}</span>
+                  <span>{sample.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
