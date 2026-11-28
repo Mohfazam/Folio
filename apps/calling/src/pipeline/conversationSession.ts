@@ -516,7 +516,7 @@ export function createConversationSession(
       options?.sessionState?.addAssistantTurn(cleanReply);
       conversationalEngine.setLastAssistantReply(cleanReply);
       const turnPlaybackDurationMs = Math.round((turnAudioBytes / 8000) * 1000);
-      silenceWatchdog?.pause(turnPlaybackDurationMs + 5000);
+      silenceWatchdog?.pause(turnPlaybackDurationMs + 2000);
 
       // If call is concluded, wait for audio playback to reach the phone and hang up
       if (shouldHangup && callbacks.hangup) {
