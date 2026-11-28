@@ -18,14 +18,14 @@ export function buildOpeningIntro(options: IntroOptions): string {
 
   if (name && !/^(unknown|test|user|contact|lead)$/i.test(name)) {
     if (isHindi) {
-      return `Namaste ${name} ji! Main ${business} se ${persona} baat kar rahi hoon. Aap kaise hain aaj?`;
+      return `Namaste ${name} ji! Main ${business} se ${persona}. Kaise hain aap?`;
     }
-    return `Hello ${name}! This is ${persona} calling from ${business}. How are you doing today?`;
+    return `Hello ${name}! This is ${persona} from ${business}. How are you?`;
   }
 
   if (isHindi) {
-    return `Namaste! Main ${business} se ${persona} baat kar rahi hoon. Kya aap mujhe sun pa rahe hain?`;
+    return `Namaste! Main ${business} se ${persona}. Kya aap sun pa rahe hain?`;
   }
 
-  return `Hello! This is ${persona} calling from ${business}. Can you hear me okay?`;
+  return `Hello! This is ${persona} from ${business}. Can you hear me?`;
 }
