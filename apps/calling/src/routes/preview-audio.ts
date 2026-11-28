@@ -1,7 +1,7 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type Request, type Response, type Router as RouterType } from "express";
 import { convertTextToSpeechWideband } from "../providers/sarvam/tts.js";
 
-export const previewAudioRouter = Router();
+export const previewAudioRouter: RouterType = Router();
 
 /**
  * GET /api/preview/audio
