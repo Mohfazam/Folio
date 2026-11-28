@@ -1,14 +1,15 @@
 const ENGLISH_FILLERS = [
-  "Hmm, let me check that for you.",
-  "Right, one moment please.",
-  "Sure, looking into that right now.",
-  "Got it, give me just a second.",
+  "Sure, one moment.",
+  "Right, let me check.",
+  "Got it, one second.",
+  "Sure thing.",
 ];
 
 const HINDI_FILLERS = [
-  "Haanji, main dekh ke batati hoon ek second.",
-  "Ji bilkul, ek second dijiye mujhe.",
-  "Theek hai, main check karti hoon.",
+  "Ji, ek second.",
+  "Ji bilkul.",
+  "Theek hai, ek second.",
+  "Haanji, dekhti hoon.",
 ];
 
 export function getRandomLatencyFiller(language: string = "en-IN"): string {
