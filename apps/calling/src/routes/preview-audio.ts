@@ -59,3 +59,47 @@ previewAudioRouter.get("/preview/audio", async (req: Request, res: Response) => 
     return res.status(500).json({ ok: false, error: "Audio synthesis failed" });
   }
 });
+
+/**
+ * GET /api/preview/samples
+ * Returns list of pre-configured sample phrases with their wideband preview URLs.
+ */
+previewAudioRouter.get("/preview/samples", (_req: Request, res: Response) => {
+  const samples = [
+    {
+      id: "hero-intro-hi",
+      label: "Hero Voice - Hinglish Intro",
+      language: "hi-IN",
+      speaker: "priya",
+      text: "Namaste! Main Foolioo se Aarohi bol rahi hoon. Kaise hain aap?",
+      audioUrl:
+        "/api/preview/audio?text=" +
+        encodeURIComponent("Namaste! Main Foolioo se Aarohi bol rahi hoon. Kaise hain aap?") +
+        "&language=hi-IN&speaker=priya",
+    },
+    {
+      id: "hero-intro-en",
+      label: "Hero Voice - English Intro",
+      language: "en-IN",
+      speaker: "priya",
+      text: "Hello! This is Aarohi from Foolioo. Can you hear me okay?",
+      audioUrl:
+        "/api/preview/audio?text=" +
+        encodeURIComponent("Hello! This is Aarohi from Foolioo. Can you hear me okay?") +
+        "&language=en-IN&speaker=priya",
+    },
+    {
+      id: "hero-confirmation",
+      label: "Hero Voice - Crisp Confirmation",
+      language: "hi-IN",
+      speaker: "priya",
+      text: "Haan bilkul, main details WhatsApp par bhej deti hoon.",
+      audioUrl:
+        "/api/preview/audio?text=" +
+        encodeURIComponent("Haan bilkul, main details WhatsApp par bhej deti hoon.") +
+        "&language=hi-IN&speaker=priya",
+    },
+  ];
+
+  return res.json({ ok: true, samples });
+});
