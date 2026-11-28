@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type Router as RouterType } from "express";
 import { convertTextToSpeechWideband } from "../providers/sarvam/tts.js";
+import { isSarvamBulbulV3Speaker } from "../providers/sarvam/voices.js";
 
 export const previewAudioRouter: RouterType = Router();
 
@@ -11,7 +12,8 @@ export const previewAudioRouter: RouterType = Router();
 previewAudioRouter.get("/preview/audio", async (req: Request, res: Response) => {
   try {
     const text = (req.query.text as string)?.trim();
-    const speaker = (req.query.speaker as string) || "priya";
+    const rawSpeaker = (req.query.speaker as string)?.trim();
+    const speaker = isSarvamBulbulV3Speaker(rawSpeaker) ? rawSpeaker : "priya";
     const languageCode = (req.query.language as string) || "en-IN";
 
     if (!text) {
