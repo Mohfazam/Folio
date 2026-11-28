@@ -118,9 +118,10 @@ export function shouldBargeIn(partialText: string, options?: BargeInOptions): bo
     return true;
   }
 
-  // 7. Substantive caller statement: requires at least 4 words AND >= 16 characters
-  // This prevents short background voices or 1-3 word murmurs from interrupting the AI.
-  if (words.length >= 4 && clean.length >= 16) {
+  // 7. Substantive caller statement: requires at least 3 words AND >= 10 characters
+  // This permits natural 3-word caller interruptions (e.g., "mujhe nahi chahiye", "no thank you")
+  // while filtering out 1-2 word ambient noise.
+  if (words.length >= 3 && clean.length >= 10) {
     return true;
   }
 
