@@ -28,13 +28,13 @@ export function isCallEndIntent(text: string): boolean {
 export function buildFastFarewell(language = "en-IN"): string {
   const lang = language.toLowerCase();
   if (lang.startsWith("hi")) {
-    return "Aapke samay ke liye bahut dhanyawad. Aapka din shubh ho. Namaste!";
+    return "Shukriya! Aapka din shubh ho. Namaste!";
   }
   if (lang.startsWith("te")) {
-    return "Mee samayaniki dhanyavadhalu. Namaskaram!";
+    return "Dhanyavadhalu! Namaskaram!";
   }
   if (lang.startsWith("ta")) {
-    return "Ungal nerathirku nandri. Vanakkam!";
+    return "Nandri! Vanakkam!";
   }
-  return "Thank you so much for your time. Have a wonderful day! Goodbye.";
+  return "Thank you! Have a wonderful day.";
 }
