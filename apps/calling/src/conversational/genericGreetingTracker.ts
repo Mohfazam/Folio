@@ -66,8 +66,8 @@ export function handleGenericGreeting(
     state.hasAudioComplaint = true;
     const isHindi = language.toLowerCase().startsWith("hi");
     const replyText = isHindi
-      ? "Haanji, bilkul! Main aapko sun pa rahi hoon. Kya aapko meri aawaz aa rahi hai?"
-      : "Hello! Yes, I can hear you clearly! Can you hear me okay?";
+      ? "Haanji! Main aapko sun pa rahi hoon. Batayein?"
+      : "Yes, I hear you clearly! Can you hear me?";
     return {
       type: "audibility_check",
       replyText,
