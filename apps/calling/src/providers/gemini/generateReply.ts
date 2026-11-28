@@ -157,7 +157,7 @@ export async function generateReplyStream(
 
     // Filter out [HANGUP] or [END_CALL] control tokens so TTS doesn't speak them
     const speechText = raw.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
-    if (speechText) {
+    if (speechText && /[a-zA-Z0-9\u0900-\u0D7F]/.test(speechText)) {
       isFirstSentence = false;
       onSentence(speechText);
     }
