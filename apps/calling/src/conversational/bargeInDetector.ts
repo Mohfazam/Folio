@@ -18,7 +18,7 @@ const AMBIENT_MURMUR_PATTERNS = [
  * Explicit conversational interruption commands directed at the speaker.
  */
 const EXPLICIT_INTERRUPT_COMMANDS =
-  /\b(wait|hold on|please wait|stop|listen|just listen|ruko|ruk jao|ek second|ek minute|suno|zara suno|aagandi|aagu|thamba|oru nimisham)\b/i;
+  /\b(wait|hold on|please wait|stop|listen|just listen|ruko|ruk jao|ek second|ek sec|ek minute|ek min|suno|zara suno|achha suno|are suno|sunlo|suniye|aagandi|aagu|thamba|oru nimisham|wait a sec)\b/i;
 
 /**
  * Question markers indicating the caller is actively asking a question mid-speech.
