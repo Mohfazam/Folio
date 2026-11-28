@@ -286,7 +286,7 @@ export function createConversationSession(
       if (!closed && generationId === currentGen) {
         callbacks.playAudio(audio);
         const immDurationMs = Math.round((audio.length / 8000) * 1000);
-        silenceWatchdog?.pause(immDurationMs + 5000);
+        silenceWatchdog?.pause(immDurationMs + 2000);
       }
 
       if (shouldHangup && callbacks.hangup) {
