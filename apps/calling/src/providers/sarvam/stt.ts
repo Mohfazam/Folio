@@ -31,7 +31,7 @@ export async function openSttSession(handlers: SttHandlers): Promise<SttSession>
     endpointing: "vad",
     threshold: "0.38",
     min_speech_duration_ms: "150",
-    prefix_padding_ms: "180",
+    prefix_padding_ms: "120",
     silence_duration_ms: "280",
     "Api-Subscription-Key": KEY,
     debug: false,
