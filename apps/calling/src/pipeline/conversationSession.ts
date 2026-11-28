@@ -236,7 +236,7 @@ export function createConversationSession(
       conversationalEngine.markIntroCompleted();
       conversationalEngine.setLastAssistantReply(greetingText);
       const greetingDurationMs = Math.round((audio.length / 8000) * 1000);
-      silenceWatchdog?.pause(greetingDurationMs + 5000);
+      silenceWatchdog?.pause(greetingDurationMs + 2000);
       options?.sessionState?.recordGreetingPlayed(Math.round(performance.now() - sessionStartTime));
     } catch (err: any) {
       console.error(`${tag} Greeting error:`, err?.message ?? err);
