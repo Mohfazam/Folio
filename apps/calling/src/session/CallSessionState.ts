@@ -144,10 +144,15 @@ export class CallSessionState {
   public prewarmGreetingAudio(): void {
     if (!this.greetingAudioPromise && this.greetingText) {
       console.log(`[call ${this.requestId.slice(0, 8)}] ⚡ Pre-warming greeting audio during dial: "${this.greetingText.slice(0, 50)}..."`);
+      const startMs = performance.now();
       this.greetingAudioPromise = convertTextToSpeech(this.greetingText, {
         speaker: this.voiceId,
         languageCode: this.language,
         pace: this.speechRate,
+      }).then((buf) => {
+        const durMs = Math.round(performance.now() - startMs);
+        console.log(`[call ${this.requestId.slice(0, 8)}] ⚡ Greeting audio pre-warmed in ${durMs}ms (${buf.length} bytes ready)`);
+        return buf;
       }).catch((err) => {
         console.warn(`[call ${this.requestId.slice(0, 8)}] Pre-warm greeting audio notice:`, err?.message ?? err);
         return Buffer.alloc(0);
