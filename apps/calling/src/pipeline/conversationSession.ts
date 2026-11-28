@@ -517,6 +517,7 @@ export function createConversationSession(
       conversationalEngine.setLastAssistantReply(cleanReply);
       const turnPlaybackDurationMs = Math.round((turnAudioBytes / 8000) * 1000);
       console.log(`${tag} 🗣️ Assistant turn speech duration: ${(turnAudioBytes / 8000).toFixed(2)}s (${turnAudioBytes} bytes)`);
+      metricsCollector.recordSpeechDuration(turnPlaybackDurationMs);
       silenceWatchdog?.pause(turnPlaybackDurationMs + 2000);
 
       // If call is concluded, wait for audio playback to reach the phone and hang up
