@@ -274,7 +274,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
 
   // 7. Hard Guardrails & Boundaries
   const guardrails: string[] = [
-    "Keep each spoken turn strictly to 1-2 short, conversational sentences (maximum 20-35 words). Never monologue or dump long paragraphs.",
+    "Keep each spoken turn strictly to 1 short, punchy sentence (target 8-14 words, maximum 16 words). Never monologue or dump long paragraphs. Deliver one direct answer, then pass the floor back to the caller.",
     "Speak conversationally and finish your sentences completely.",
     "Never invent prices, specs, discounts, or policies not listed in this knowledge base or prompt.",
     "Do not sound robotic, never read bullet points, lists, or markdown like a script; adapt to the caller's responses and answer their questions directly in short spoken turns.",
