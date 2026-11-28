@@ -97,7 +97,7 @@ export async function convertTextToSpeechWideband(
   const languageCode = options?.languageCode ?? "en-IN";
   const pace = normalizePace(options?.pace);
 
-  const cacheKey = getCacheKey("mulaw", 8000, speaker, languageCode, pace, cleanText);
+  const cacheKey = getCacheKey("wav", 24000, speaker, languageCode, pace, cleanText);
   const cached = TTS_AUDIO_CACHE.get(cacheKey);
   if (cached) {
     return cached;
@@ -118,7 +118,11 @@ export async function convertTextToSpeechWideband(
     throw new Error("No audio returned from Sarvam wideband TTS");
   }
 
-  return Buffer.from(audioBase64, "base64");
+  const buffer = Buffer.from(audioBase64, "base64");
+  if (cleanText.length <= 150 && TTS_AUDIO_CACHE.size < MAX_CACHE_ENTRIES) {
+    TTS_AUDIO_CACHE.set(cacheKey, buffer);
+  }
+  return buffer;
 }
 
 export interface StreamingTtsSession {
