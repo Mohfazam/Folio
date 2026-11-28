@@ -63,8 +63,18 @@ export class ConversationalEngine {
     this.state.lastCallerUtterance = trimmed;
     this.state.lastCallerLanguage = currentLang;
 
-    // 1. Passive backchannel while AI is speaking
+    // 1. Passive backchannel: Only ignore backchannels IF they are pure listening murmurs
+    // and NOT affirmative answers (e.g. "haan", "yes", "theek hai") to an assistant question.
+    // If the assistant just asked a question, "haan" / "yes" is a valid affirmative answer
+    // that MUST pass through to Gemini rather than being discarded as dead air.
+    const lastPrompt = (this.state.lastAssistantReply || "").trim();
+    const assistantAskedQuestion = lastPrompt.endsWith("?") || /(kya|batayein|batao|right|correct|interested|speak|confirm)\b/i.test(lastPrompt);
+
     if (isBackchannel(trimmed)) {
+      if (assistantAskedQuestion) {
+        // Caller is answering affirmative to AI question ("haan", "yes", "sahi", "theek")
+        return { type: "passthrough" };
+      }
       return { type: "ignore_filler" };
     }
 
