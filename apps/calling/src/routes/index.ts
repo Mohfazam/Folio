@@ -6,8 +6,12 @@ import { plivoRecordingRoute } from "./plivo-recording.js";
 import { metricsRoute } from "./metrics.js";
 import { activeCallRegistry } from "../session/ActiveCallRegistry.js";
 import { requireCallingServiceAuth } from "../middleware/serviceAuth.js";
+import { previewAudioRouter } from "./preview-audio.js";
 
 export function registerRoutes(app: Express) {
+  // Public audio preview endpoint for wideband web playback
+  app.use(previewAudioRouter);
+
   // Voice call webhook (Plivo calls this when recipient answers)
   app.post("/plivo-voice", plivoVoiceRoute);
   app.get("/plivo-voice", plivoVoiceRoute);
