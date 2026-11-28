@@ -52,8 +52,16 @@ describe("Barge-In Detector", () => {
     assert.equal(shouldBargeIn("Telugu please"), true);
   });
 
-  it("allows substantive caller statements (>= 4 words)", () => {
+  it("allows substantive caller statements (>= 3 words)", () => {
     assert.equal(shouldBargeIn("I have a doubt about the hostel fee"), true);
     assert.equal(shouldBargeIn("Mujhe scholarship ke baare me puchna hai"), true);
+    assert.equal(shouldBargeIn("no thank you"), true);
+  });
+
+  it("does not treat affirmative response as acoustic echo", () => {
+    assert.equal(
+      shouldBargeIn("haan", { lastAssistantReply: "Kya aap confirm karna chahte hain?" }),
+      false // still rejected as barge-in so AI finishes talking, but not dropped as echo
+    );
   });
 });
