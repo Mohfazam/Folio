@@ -62,6 +62,41 @@ export async function convertTextToSpeech(
   return Buffer.from(audioBase64, "base64");
 }
 
+/**
+ * Converts text into 24kHz wideband uncompressed PCM/WAV audio Buffer
+ * for high-fidelity browser/WebRTC playback (used in web demo and preview).
+ */
+export async function convertTextToSpeechWideband(
+  text: string,
+  options?: TextToSpeechOptions
+): Promise<Buffer> {
+  const cleanText = sanitizeTextForSpeech(text);
+  if (!cleanText) {
+    return Buffer.alloc(0);
+  }
+
+  const speaker = options?.speaker ?? "priya";
+  const languageCode = options?.languageCode ?? "en-IN";
+  const pace = normalizePace(options?.pace);
+
+  const response = await sarvam.textToSpeech.convert({
+    text: cleanText,
+    model: "bulbul:v3",
+    language_code: languageCode as any,
+    speaker: speaker as any,
+    output_audio_codec: "wav",
+    speech_sample_rate: 24000,
+    pace,
+  });
+
+  const audioBase64 = response.audios[0];
+  if (!audioBase64) {
+    throw new Error("No audio returned from Sarvam wideband TTS");
+  }
+
+  return Buffer.from(audioBase64, "base64");
+}
+
 export interface StreamingTtsSession {
   sendText: (text: string) => void;
   finish: () => Promise<void>;
