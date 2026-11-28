@@ -4,32 +4,54 @@
  * In human conversation, these signify that the listener is paying attention,
  * NOT that the speaker should stop talking.
  */
-const BACKCHANNEL_WORDS = new Set([
+/**
+ * Pure non-committal vocal murmurs that merely indicate the user is passively listening
+ * and should NEVER be treated as an affirmative answer or conversational turn.
+ */
+export const PASSIVE_LISTENING_TOKENS = new Set([
   "hm",
   "hmm",
   "mhm",
   "uh",
   "um",
+  "ah",
+  "er",
+  "huh",
+]);
+
+/**
+ * Affirmative conversational signals indicating agreement, confirmation, or consent.
+ * When spoken as a standalone utterance, these represent valid caller responses.
+ */
+export const AFFIRMATIVE_TOKENS = new Set([
   "haan",
   "han",
   "ha",
+  "yes",
+  "yeah",
+  "ya",
+  "yep",
   "ok",
   "okay",
   "k",
-  "right",
-  "yeah",
-  "ya",
-  "yes",
-  "yep",
   "sure",
+  "right",
   "theek",
   "thik",
-  "hai",
   "theek hai",
   "accha",
   "acha",
   "sahi",
+  "bilkul",
   "cool",
+]);
+
+/**
+ * Combined set of conversational backchannels and brief signals.
+ */
+const BACKCHANNEL_WORDS = new Set([
+  ...PASSIVE_LISTENING_TOKENS,
+  ...AFFIRMATIVE_TOKENS,
 ]);
 
 export function isBackchannel(text: string): boolean {
