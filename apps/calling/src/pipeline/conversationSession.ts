@@ -109,7 +109,7 @@ export function createConversationSession(
           if (!closed && !turnInProgress) {
             callbacks.playAudio(audio);
             history.push({ role: "assistant", content: promptText });
-            silenceWatchdog?.pause(Math.round((audio.length / 8000) * 1000) + 5000);
+            silenceWatchdog?.pause(Math.round((audio.length / 8000) * 1000) + 2000);
           }
         } catch (e: any) {
           console.warn(`${tag} Silence prompt TTS error:`, e?.message ?? e);
