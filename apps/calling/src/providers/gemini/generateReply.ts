@@ -178,10 +178,10 @@ export async function generateReplyStream(
     }
 
     // Natural prosody clause dispatch:
-    // For the very first chunk, allow shorter clause dispatch (>=14 chars) to eliminate initial dead air.
-    // For subsequent chunks, require >= 24 chars for melodious intonation contours.
-    const minBufferLen = isFirstSentence ? 14 : 26;
-    const minClauseIndex = isFirstSentence ? 8 : 16;
+    // For the very first chunk, allow natural clause dispatch (>=24 chars) to eliminate dead air without fragmenting words.
+    // For subsequent chunks, require >= 36 chars for melodious intonation contours and full pitch arcs.
+    const minBufferLen = isFirstSentence ? 24 : 36;
+    const minClauseIndex = isFirstSentence ? 16 : 24;
     if (buffer.length >= minBufferLen) {
       const clauseMatch = /([,;:\n—\-]+)\s+/.exec(buffer);
       const delimiter = clauseMatch?.[1];
