@@ -210,8 +210,13 @@ export async function generateReplyStream(
       model,
       config: {
         systemInstruction: sysInst,
-        maxOutputTokens: 200,
+        maxOutputTokens: 120,
         abortSignal: signal,
+        // Disable internal thinking budget on Gemini 2.5 models to eliminate 800-1800ms
+        // of pre-generation latency, ensuring immediate streaming token emission (<300ms).
+        thinkingConfig: {
+          thinkingBudget: 0,
+        },
       },
       contents,
     });
