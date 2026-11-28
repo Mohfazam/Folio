@@ -211,6 +211,7 @@ export async function generateReplyStream(
       config: {
         systemInstruction: sysInst,
         maxOutputTokens: 65,
+        temperature: 0.3,
         abortSignal: signal,
         // Disable internal thinking budget on Gemini 2.5 models to eliminate 800-1800ms
         // of pre-generation latency, ensuring immediate streaming token emission (<300ms).
