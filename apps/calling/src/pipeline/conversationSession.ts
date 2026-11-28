@@ -630,7 +630,7 @@ export function createConversationSession(
     try {
       session = await openSttSession({
         onSpeechStart: () => {
-          silenceWatchdog?.pause(4000);
+          silenceWatchdog?.pause(2500);
           console.log(`${tag} ⚡ Speech detected; pausing silence watchdog`);
         },
         onPartial: (text) => {
