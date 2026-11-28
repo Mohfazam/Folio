@@ -1,5 +1,5 @@
 import type { CallerIntentState, EdgeCaseAction } from "./types.js";
-import { isBackchannel } from "./backchannelDetector.js";
+import { isBackchannel, isAffirmativeResponse, isPassiveMurmur } from "./backchannelDetector.js";
 import { handleGenericGreeting, isGenericGreeting } from "./genericGreetingTracker.js";
 import { isAudioIssueUtterance, buildAudibilityResponse } from "./audioIssueDetector.js";
 import { isBusyUtterance, buildBusyCallbackResponse } from "./busyDetector.js";
@@ -63,16 +63,21 @@ export class ConversationalEngine {
     this.state.lastCallerUtterance = trimmed;
     this.state.lastCallerLanguage = currentLang;
 
-    // 1. Passive backchannel: Only ignore backchannels IF they are pure listening murmurs
-    // and NOT affirmative answers (e.g. "haan", "yes", "theek hai") to an assistant question.
-    // If the assistant just asked a question, "haan" / "yes" is a valid affirmative answer
-    // that MUST pass through to Gemini rather than being discarded as dead air.
-    const lastPrompt = (this.state.lastAssistantReply || "").trim();
-    const assistantAskedQuestion = lastPrompt.endsWith("?") || /(kya|batayein|batao|right|correct|interested|speak|confirm)\b/i.test(lastPrompt);
+    // 1. Differentiate pure passive murmurs from genuine affirmative responses.
+    // Affirmative words ("haan", "yes", "theek", "sahi", "bilkul") are real user turns
+    // and must ALWAYS pass through to the LLM to prevent long dead air gaps.
+    // Pure vocal murmurs ("hmm", "uh", "um") are non-committal and safely ignored.
+    if (isAffirmativeResponse(trimmed)) {
+      return { type: "passthrough" };
+    }
 
-    if (isBackchannel(trimmed)) {
+    if (isPassiveMurmur(trimmed) || isBackchannel(trimmed)) {
+      const lastPrompt = (this.state.lastAssistantReply || "").trim();
+      const assistantAskedQuestion =
+        lastPrompt.endsWith("?") ||
+        /(kya|batayein|batao|right|correct|interested|speak|confirm)\b/i.test(lastPrompt);
+
       if (assistantAskedQuestion) {
-        // Caller is answering affirmative to AI question ("haan", "yes", "sahi", "theek")
         return { type: "passthrough" };
       }
       return { type: "ignore_filler" };
