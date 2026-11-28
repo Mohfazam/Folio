@@ -54,6 +54,31 @@ const BACKCHANNEL_WORDS = new Set([
   ...AFFIRMATIVE_TOKENS,
 ]);
 
+export function isAffirmativeResponse(text: string): boolean {
+  const clean = text
+    .replace(/\[.*?\]/g, "")
+    .replace(/[^\w\s]/g, "")
+    .trim()
+    .toLowerCase();
+
+  if (!clean) return false;
+  if (AFFIRMATIVE_TOKENS.has(clean)) return true;
+
+  const words = clean.split(/\s+/);
+  return words.length <= 2 && words.every((w) => AFFIRMATIVE_TOKENS.has(w));
+}
+
+export function isPassiveMurmur(text: string): boolean {
+  const clean = text
+    .replace(/\[.*?\]/g, "")
+    .replace(/[^\w\s]/g, "")
+    .trim()
+    .toLowerCase();
+
+  if (!clean) return true;
+  return PASSIVE_LISTENING_TOKENS.has(clean);
+}
+
 export function isBackchannel(text: string): boolean {
   const clean = text
     .replace(/\[.*?\]/g, "")
