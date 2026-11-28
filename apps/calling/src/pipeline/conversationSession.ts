@@ -431,7 +431,7 @@ export function createConversationSession(
               const audioMs = Math.round(performance.now() - turnStartedAt);
               options?.sessionState?.recordFirstAudioTime(audioMs);
               metricsCollector.recordTurnLatency(undefined, audioMs);
-              console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final`);
+              console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final (turn turnaround)`);
             }
             turnAudioBytes += audioChunk.length;
             if (!closed && generationId === currentGen) callbacks.playAudio(audioChunk);
@@ -516,6 +516,7 @@ export function createConversationSession(
       options?.sessionState?.addAssistantTurn(cleanReply);
       conversationalEngine.setLastAssistantReply(cleanReply);
       const turnPlaybackDurationMs = Math.round((turnAudioBytes / 8000) * 1000);
+      console.log(`${tag} 🗣️ Assistant turn speech duration: ${(turnAudioBytes / 8000).toFixed(2)}s (${turnAudioBytes} bytes)`);
       silenceWatchdog?.pause(turnPlaybackDurationMs + 2000);
 
       // If call is concluded, wait for audio playback to reach the phone and hang up
