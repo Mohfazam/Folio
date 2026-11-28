@@ -58,25 +58,25 @@ export class SilenceWatchdog {
     const isHindi = this.language.startsWith("hi");
 
     if (this.cycle === 1) {
-      const text = isHindi ? "Hello, kya aap sun pa rahe hain?" : "Hello, are you still there?";
+      const text = isHindi ? "Hello? Kya aap sun pa rahe hain?" : "Hello? Are you still there?";
       await this.callbacks.onNudge(text);
-      this.pause(6000);
+      this.pause(4000);
     } else if (this.cycle === 2) {
       const text = isHindi
-        ? "Kya aapko meri aawaz aa rahi hai?"
-        : "Just checking in, can you hear me okay?";
+        ? "Aapko meri aawaz aa rahi hai?"
+        : "Can you hear me okay?";
       await this.callbacks.onNudge(text);
-      this.pause(8000);
+      this.pause(5000);
     } else if (this.cycle === 3) {
       const text = isHindi
-        ? "Main yahi hoon, jab aap tayyar hon batayein."
-        : "I'm right here whenever you're ready.";
+        ? "Main line par hi hoon."
+        : "I'm still here with you.";
       await this.callbacks.onNudge(text);
-      this.pause(10000);
+      this.pause(6000);
     } else if (this.cycle >= 4) {
       const text = isHindi
-        ? "Aisa lag raha hai sampark toot gaya hai. Main baad me call karti hoon. Namaste! [HANGUP]"
-        : "Seems like we lost the connection. I'll follow up later. Have a wonderful day! [HANGUP]";
+        ? "Sampark toot gaya lagta hai. Main baad me call karti hoon. [HANGUP]"
+        : "Seems like we lost the connection. I'll call back later. [HANGUP]";
       await this.callbacks.onHangup(text);
     }
   }
