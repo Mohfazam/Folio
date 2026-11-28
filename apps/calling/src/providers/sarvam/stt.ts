@@ -29,10 +29,10 @@ export async function openSttSession(handlers: SttHandlers): Promise<SttSession>
     encoding: "mulaw",
     sample_rate: "8000",
     endpointing: "vad",
-    threshold: "0.38",
+    threshold: "0.40",
     min_speech_duration_ms: "150",
     prefix_padding_ms: "120",
-    silence_duration_ms: "280",
+    silence_duration_ms: "260",
     "Api-Subscription-Key": KEY,
     debug: false,
   });
