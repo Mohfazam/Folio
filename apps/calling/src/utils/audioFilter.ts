@@ -43,7 +43,7 @@ function linearToMulawSample(sample: number): number {
 export interface AudioFilterOptions {
   /**
    * Linear gain multiplier for caller speech.
-   * Default: 1.85 (~+5.3dB boost), allows normal-volume speech to reach STT clearly.
+   * Default: 1.80 (~+5.1dB boost), matches target 7.8 dB loudness dynamics without clipping.
    */
   gainMultiplier?: number;
   /**
@@ -61,7 +61,7 @@ export interface AudioFilterOptions {
 export function filterAndBoostAudio(chunk: Buffer, options?: AudioFilterOptions): Buffer {
   if (!chunk || chunk.length === 0) return chunk;
 
-  const gain = options?.gainMultiplier ?? 1.85;
+  const gain = options?.gainMultiplier ?? 1.80;
   const gateThreshold = options?.noiseGateRmsThreshold ?? 140;
 
   const len = chunk.length;
