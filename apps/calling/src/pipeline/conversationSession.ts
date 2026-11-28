@@ -133,7 +133,7 @@ export function createConversationSession(
         }, 3000);
       },
     },
-    { nudgeTimeoutMs: 5000, language: currentLanguage }
+    { nudgeTimeoutMs: 7000, language: currentLanguage }
   );
 
   // ── Safety: max call duration timer ─────────────────────────────
