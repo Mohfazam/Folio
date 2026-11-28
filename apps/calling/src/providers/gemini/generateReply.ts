@@ -179,10 +179,10 @@ export async function generateReplyStream(
     }
 
     // Natural prosody clause dispatch:
-    // For the very first chunk, allow natural clause dispatch (>=24 chars) to eliminate dead air without fragmenting words.
-    // For subsequent chunks, require >= 36 chars for melodious intonation contours and full pitch arcs.
-    const minBufferLen = isFirstSentence ? 24 : 36;
-    const minClauseIndex = isFirstSentence ? 16 : 24;
+    // Ensure chunks contain complete syntactic phrases so TTS synthesis (Sarvam Bulbul)
+    // captures natural intonation arcs and pitch contour (18-25 semitones) without fragmenting words.
+    const minBufferLen = isFirstSentence ? 28 : 42;
+    const minClauseIndex = isFirstSentence ? 20 : 30;
     if (buffer.length >= minBufferLen) {
       const clauseMatch = /([,;:\n—\-]+)\s+/.exec(buffer);
       const delimiter = clauseMatch?.[1];
