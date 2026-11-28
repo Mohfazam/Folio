@@ -69,6 +69,7 @@ export class MetricsCollector {
   private totalTurns = 0;
   private firstSentenceLatencies: number[] = [];
   private firstAudioLatencies: number[] = [];
+  private speechDurations: number[] = [];
   private sttReconnects = 0;
   private emptyReplyFallbacks = 0;
 
@@ -195,6 +196,13 @@ export class MetricsCollector {
     if (firstAudioMs && firstAudioMs > 0) {
       this.firstAudioLatencies.push(firstAudioMs);
       if (this.firstAudioLatencies.length > 100) this.firstAudioLatencies.shift();
+    }
+  }
+
+  recordSpeechDuration(durationMs: number) {
+    if (durationMs > 0) {
+      this.speechDurations.push(durationMs);
+      if (this.speechDurations.length > 100) this.speechDurations.shift();
     }
   }
 
