@@ -7,6 +7,14 @@ import { env } from "../../config/env.js";
 
 const sarvam = new SarvamAIClient({ apiSubscriptionKey: env.sarvamApiKey });
 
+/** In-memory cache for common repeated audio chunks (fillers, greetings, quick acknowledgements) */
+const TTS_AUDIO_CACHE = new Map<string, Buffer>();
+const MAX_CACHE_ENTRIES = 200;
+
+function getCacheKey(codec: string, rate: number, speaker: string, lang: string, pace: number, text: string): string {
+  return `${codec}:${rate}:${speaker}:${lang}:${pace}:${text}`;
+}
+
 export interface TextToSpeechOptions {
   /** Sarvam Bulbul v3 speaker ID. */
   speaker?: string;
@@ -44,6 +52,12 @@ export async function convertTextToSpeech(
   const languageCode = options?.languageCode ?? "en-IN";
   const pace = normalizePace(options?.pace);
 
+  const cacheKey = getCacheKey("mulaw", 8000, speaker, languageCode, pace, cleanText);
+  const cached = TTS_AUDIO_CACHE.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const response = await sarvam.textToSpeech.convert({
     text: cleanText,
     model: "bulbul:v3",
@@ -59,7 +73,11 @@ export async function convertTextToSpeech(
     throw new Error("No audio returned from Sarvam TTS");
   }
 
-  return Buffer.from(audioBase64, "base64");
+  const buffer = Buffer.from(audioBase64, "base64");
+  if (cleanText.length <= 120 && TTS_AUDIO_CACHE.size < MAX_CACHE_ENTRIES) {
+    TTS_AUDIO_CACHE.set(cacheKey, buffer);
+  }
+  return buffer;
 }
 
 /**
@@ -78,6 +96,12 @@ export async function convertTextToSpeechWideband(
   const speaker = options?.speaker ?? "priya";
   const languageCode = options?.languageCode ?? "en-IN";
   const pace = normalizePace(options?.pace);
+
+  const cacheKey = getCacheKey("mulaw", 8000, speaker, languageCode, pace, cleanText);
+  const cached = TTS_AUDIO_CACHE.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
 
   const response = await sarvam.textToSpeech.convert({
     text: cleanText,
