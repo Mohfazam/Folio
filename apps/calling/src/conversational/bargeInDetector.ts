@@ -1,4 +1,4 @@
-import { isBackchannel } from "./backchannelDetector.js";
+import { isBackchannel, isAffirmativeResponse } from "./backchannelDetector.js";
 import { isGenericGreeting } from "./genericGreetingTracker.js";
 import { isLanguageSwitchIntent } from "../utils/language.js";
 
@@ -45,6 +45,9 @@ export interface BargeInOptions {
  */
 export function isAcousticEcho(partialText: string, assistantSpeech?: string): boolean {
   if (!assistantSpeech || !partialText) return false;
+  // Affirmative confirmations (e.g. "haan", "yes", "sahi", "theek") must never be falsely discarded as echo
+  if (isAffirmativeResponse(partialText)) return false;
+
   const callerWords = partialText
     .toLowerCase()
     .replace(/[^\w\s]/g, "")
