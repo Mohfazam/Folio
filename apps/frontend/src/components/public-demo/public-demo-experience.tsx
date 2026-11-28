@@ -357,6 +357,13 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
                 >
                   <span>{isCurrent ? "⏸" : "▶"}</span>
                   <span>{sample.label}</span>
+                  {isCurrent && (
+                    <span className="inline-flex items-center gap-0.5 ml-1">
+                      <span className="w-0.5 h-2.5 bg-white rounded-full animate-pulse" />
+                      <span className="w-0.5 h-3.5 bg-white rounded-full animate-pulse" style={{ animationDelay: "150ms" }} />
+                      <span className="w-0.5 h-2 bg-white rounded-full animate-pulse" style={{ animationDelay: "300ms" }} />
+                    </span>
+                  )}
                 </button>
               );
             })}
