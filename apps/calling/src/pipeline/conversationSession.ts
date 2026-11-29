@@ -404,7 +404,7 @@ export function createConversationSession(
             console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final`);
           }
           turnAudioBytes += audioChunk.length;
-          if (!closed && generationId === currentGen) callbacks.playAudio(audioChunk);
+          if (!closed && generationId === currentGen) playAgentAudio(audioChunk);
         });
         console.log(`${tag} ⏱️ Warm TTS active (${activeLanguage}): ${Math.round(performance.now() - turnStartedAt)}ms after transcript final`);
       } catch (warmErr: any) {
@@ -446,7 +446,7 @@ export function createConversationSession(
               console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final (turn turnaround)`);
             }
             turnAudioBytes += audioChunk.length;
-            if (!closed && generationId === currentGen) callbacks.playAudio(audioChunk);
+            if (!closed && generationId === currentGen) playAgentAudio(audioChunk);
           }, {
             speaker,
             languageCode: activeLanguage,
@@ -475,7 +475,7 @@ export function createConversationSession(
           pace: speechRate,
         });
         if (!closed && generationId === currentGen) {
-          callbacks.playAudio(fallbackAudio);
+          playAgentAudio(fallbackAudio);
           history.push({ role: "assistant", content: EMPTY_REPLY_FALLBACK });
           options?.sessionState?.addAssistantTurn(EMPTY_REPLY_FALLBACK);
         }
@@ -498,7 +498,7 @@ export function createConversationSession(
             pace: speechRate,
           });
           if (!closed && generationId === currentGen) {
-            callbacks.playAudio(fallbackAudio);
+            playAgentAudio(fallbackAudio);
             turnAudioBytes += fallbackAudio.length;
           }
         }
@@ -559,7 +559,7 @@ export function createConversationSession(
             pace: speechRate,
           });
           if (!closed && generationId === currentGen) {
-            callbacks.playAudio(fallbackAudio);
+            playAgentAudio(fallbackAudio);
             history.push({ role: "assistant", content: EMPTY_REPLY_FALLBACK });
           }
         } catch {}
