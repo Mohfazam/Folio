@@ -6,7 +6,7 @@ const OPT_OUT_PATTERNS = [
   /\b(not interested|dont call|don't call|do not call|stop calling)\b/i,
   /\b(remove (my|me|this) (number|from|list)|unsubscribe|block me)\b/i,
   /\b(wrong number|galat number|wrong person|not me)\b/i,
-  /\b(mat call (karo|karna)|interest nahi hai|zarurat nahi hai)\b/i,
+  /\b(mat call (karo|karna|kijiye)|call mat (karo|karna|kijiye)|dobara (phone|call) mat (karo|karna|kijiye)|phir se (phone|call) mat (karo|karna|kijiye)|(number|list) se hata (do|dijiye)|interest nahi hai|zarurat nahi hai)\b/i,
 ];
 
 export function isOptOutUtterance(text: string): boolean {
