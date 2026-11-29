@@ -26,7 +26,9 @@ export async function dialRoute(req: Request, res: Response) {
     (rawContext?.business?.greeting as string) ||
     undefined;
   const callbackUrl = process.env.CALLBACK_URL?.trim();
-  const recordCall = params.recordCall !== undefined ? Boolean(params.recordCall) : false;
+  const recordCall =
+    params.recordCall === true ||
+    (typeof params.recordCall === "string" && params.recordCall.trim().toLowerCase() === "true");
   const agentSettings = rawContext && typeof rawContext === "object" && !Array.isArray(rawContext)
     ? (rawContext as Record<string, any>).agentSettings
     : undefined;
