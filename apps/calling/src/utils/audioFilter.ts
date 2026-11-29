@@ -43,13 +43,13 @@ function linearToMulawSample(sample: number): number {
 export interface AudioFilterOptions {
   /**
    * Linear gain multiplier for caller speech.
-   * Default: 1.80 (~+5.1dB boost), matches target 7.8 dB loudness dynamics without clipping.
+   * Default: 2.0 (~+6dB boost), with adaptive boost up to 3.0x for low-tone speech.
    */
   gainMultiplier?: number;
   /**
    * Noise gate RMS threshold in 16-bit linear PCM scale (0..32767).
-   * Audio frames with energy below this threshold are treated as ambient noise floor.
-   * Default: 140 (approx -47dBFS).
+   * Audio frames with energy below this threshold are treated as dead-line hiss.
+   * Default: 25 (approx -62dBFS) so soft/low-tone speech is never gated out.
    */
   noiseGateRmsThreshold?: number;
 }
@@ -61,8 +61,8 @@ export interface AudioFilterOptions {
 export function filterAndBoostAudio(chunk: Buffer, options?: AudioFilterOptions): Buffer {
   if (!chunk || chunk.length === 0) return chunk;
 
-  const gain = options?.gainMultiplier ?? 1.80;
-  const gateThreshold = options?.noiseGateRmsThreshold ?? 140;
+  const baseGain = options?.gainMultiplier ?? 2.0;
+  const gateThreshold = options?.noiseGateRmsThreshold ?? 25;
 
   const len = chunk.length;
   const pcm = new Int16Array(len);
@@ -78,20 +78,24 @@ export function filterAndBoostAudio(chunk: Buffer, options?: AudioFilterOptions)
 
   const rms = Math.sqrt(sumSquares / len);
 
-  // 2. Noise Gate: If frame energy is below noise floor, suppress background noise
+  // 2. Gentle Noise Gate: Only attenuate ultra-quiet dead-line hiss without chopping soft consonants
   if (rms < gateThreshold) {
     const quietOutput = Buffer.allocUnsafe(len);
-    // Attenuate to silent mu-law (0xff represents zero amplitude in mu-law)
     for (let i = 0; i < len; i++) {
-      // Lightly attenuate by 75% towards silence to preserve natural line acoustics
       const val = pcm[i] ?? 0;
-      const attenuated = Math.round(val * 0.25);
+      const attenuated = Math.round(val * 0.5);
       quietOutput[i] = linearToMulawSample(attenuated);
     }
     return quietOutput;
   }
 
-  // 3. Speech Gain Boost: Apply clean gain with soft saturation limiting
+  // 3. Adaptive Speech Gain Boost: Boost low-tone/quiet speech smoothly up to 3.0x
+  // while keeping normal speech at baseGain with soft saturation limiting.
+  const gain = options?.gainMultiplier !== undefined
+    ? baseGain
+    : rms < 600
+      ? Math.min(3.0, baseGain + (600 - rms) / 600)
+      : baseGain;
   const output = Buffer.allocUnsafe(len);
   for (let i = 0; i < len; i++) {
     const val = pcm[i] ?? 0;
