@@ -34,8 +34,8 @@ const PAID_PLANS: PaidPlan[] = [
     period: "/mo",
     description: "For growing teams starting automated outbound calls.",
     roughlyCalls: "~1,000 calls",
-    creditsSummary: "12,000 credits (~10s each)",
-    estimateSummary: "~2,000 min of talk time",
+    creditsSummary: "12,000 credits included",
+    estimateSummary: "~33 hr 20 min connected talk time",
     features: [
       "Custom call scripts & branching",
       "Automatic call quality checks",
@@ -50,8 +50,8 @@ const PAID_PLANS: PaidPlan[] = [
     period: "/mo",
     description: "For busy teams making daily sales or follow-up calls.",
     roughlyCalls: "~1,500 calls",
-    creditsSummary: "18,000 credits (~10s each)",
-    estimateSummary: "~3,000 min of talk time",
+    creditsSummary: "18,000 credits included",
+    estimateSummary: "~50 hr connected talk time",
     features: [
       "Use your own outbound number",
       "Custom call scripts & branching",
@@ -68,8 +68,8 @@ const PAID_PLANS: PaidPlan[] = [
     period: "/mo",
     description: "For large teams with high volume and custom routing.",
     roughlyCalls: "~2,000 calls",
-    creditsSummary: "24,000 credits (~10s each)",
-    estimateSummary: "~4,000 min of talk time",
+    creditsSummary: "24,000 credits included",
+    estimateSummary: "~66 hr 40 min connected talk time",
     features: [
       "Use your own outbound number",
       "Dedicated lines & custom SIP",
@@ -124,7 +124,7 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
             </span>
           </h2>
           <p className="mt-4 max-w-[56ch] font-['Space_Grotesk'] text-[14.5px] font-normal leading-[23px] tracking-[0.1px] text-[#525552] md:text-[15px]">
-            Simple credit billing (~1 credit = 10 seconds of talk time). Pay only for the calls you run, with no hidden fees.
+            Connected calls use 1 credit per 10-second block, rounded up (about 6 credits per minute). Ringing, busy, and unanswered calls are not charged.
           </p>
         </div>
 
