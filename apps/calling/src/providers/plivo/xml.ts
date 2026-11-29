@@ -1,4 +1,4 @@
-﻿// Tells Plivo to open a two-way live audio stream to our WebSocket endpoint.
+// Tells Plivo to open a two-way live audio stream to our WebSocket endpoint.
 // mu-law 8 kHz is Plivo's default phone-line format, and Sarvam STT accepts it as-is.
 export function buildStreamXml(streamWebsocketUrl: string): string {
   const escapedUrl = streamWebsocketUrl
