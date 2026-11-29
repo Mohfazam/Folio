@@ -53,6 +53,13 @@ export type ContactFilters = {
   offset: number;
 };
 
+type PendingContactDeletion = {
+  contact: ContactRecord;
+  contactIndex: number;
+  filters: ContactFilters;
+  undoable: boolean;
+};
+
 type ContactsDashboardProps = {
   contacts: ContactRecord[];
   total: number;
@@ -1275,15 +1282,26 @@ export function ContactsDashboard({
     mode: EditorMode;
     contact: ContactRecord | null;
   } | null>(null);
+  const contactEditorRef = useRef<HTMLDivElement | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingContactDeletion, setPendingContactDeletion] =
+    useState<PendingContactDeletion | null>(null);
 
   useEffect(() => {
-    if (!notice) return;
+    if (!editor) return;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+    contactEditorRef.current?.scrollIntoView({ behavior, block: "start" });
+  }, [editor]);
+
+  useEffect(() => {
+    if (!notice || pendingContactDeletion?.undoable) return;
     const timer = window.setTimeout(() => {
       setNotice(null);
     }, 3000);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, pendingContactDeletion]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingDeleteContact, setPendingDeleteContact] = useState<{ contact: ContactRecord; confirmationMessage: string } | null>(null);
@@ -1291,14 +1309,27 @@ export function ContactsDashboard({
   const requestCounterRef = useRef(0);
   const isInitialMountRef = useRef(true);
   const skipNextPropSyncRef = useRef(false);
+  const activeFiltersRef = useRef(activeFilters);
+  const pendingContactDeletionRef = useRef(pendingContactDeletion);
 
   useEffect(() => {
     if (skipNextPropSyncRef.current) {
       skipNextPropSyncRef.current = false;
       return;
     }
-    setContactsList(initialContacts);
-    setTotalCount(initialTotal);
+    const pendingId = pendingContactDeletionRef.current?.contact.id;
+    setContactsList(
+      pendingId
+        ? initialContacts.filter((contact) => contact.id !== pendingId)
+        : initialContacts,
+    );
+    setTotalCount(
+      Math.max(
+        0,
+        initialTotal -
+          (pendingId && initialContacts.some((contact) => contact.id === pendingId) ? 1 : 0),
+      ),
+    );
   }, [initialContacts, initialTotal]);
 
   const syncUrlWithoutReload = useCallback((nextFilters: ContactFilters) => {
@@ -1333,12 +1364,29 @@ export function ContactsDashboard({
         }
 
         const rows = Array.isArray(result.data.contacts) ? result.data.contacts : [];
+        const pendingContactId = pendingContactDeletionRef.current?.contact.id;
         const normalized = rows
           .map(normalizeFetchedContact)
-          .filter((item): item is ContactRecord => item !== null);
+          .filter(
+            (item): item is ContactRecord =>
+              item !== null && item.id !== pendingContactId,
+          );
+        const pendingContactOnPage = Boolean(
+          pendingContactId &&
+            rows.some(
+              (row) =>
+                row &&
+                typeof row === "object" &&
+                "id" in row &&
+                (row as { id?: unknown }).id === pendingContactId,
+            ),
+        );
         const nextTotal =
-          typeof result.data.total === "number" ? result.data.total : normalized.length;
+          typeof result.data.total === "number"
+            ? Math.max(0, result.data.total - (pendingContactOnPage ? 1 : 0))
+            : normalized.length;
 
+        activeFiltersRef.current = nextFilters;
         setActiveFilters(nextFilters);
         setContactsList(normalized);
         setTotalCount(nextTotal);
@@ -1357,6 +1405,7 @@ export function ContactsDashboard({
   );
 
   useEffect(() => {
+    activeFiltersRef.current = initialFilters;
     setActiveFilters(initialFilters);
     setSearchInput(initialFilters.search);
     setStatusInput(initialFilters.status);
@@ -1579,32 +1628,13 @@ export function ContactsDashboard({
     setSearchInput("");
     setStatusInput("");
     setLifecycleInput("");
+    activeFiltersRef.current = cleared;
     setActiveFilters(cleared);
     void executeQuery(cleared);
   }
 
-  function handleDelete(contact: ContactRecord) {
-    if (deletingId || pendingDeleteContact) return;
-    const confirmationMessage = contact.optOut
-      ? `Delete ${displayName(contact)} from this workspace? This also removes the contact's do-not-call suppression record. Proceed only if your retention policy allows it. This cannot be undone.`
-      : `Delete ${displayName(contact)} from this workspace? This cannot be undone.`;
-    setPendingDeleteContact({ contact, confirmationMessage });
-  }
-
-  async function confirmDeleteContact() {
-    const contact = pendingDeleteContact?.contact;
-    if (!contact || deletingId) return;
-
-    const previousContacts = contactsList;
-    const previousTotal = totalCount;
-
-    setDeletingId(contact.id);
-    setActionError(null);
-    skipNextPropSyncRef.current = true;
-    setContactsList((prev) => prev.filter((item) => item.id !== contact.id));
-    setTotalCount((prev) => Math.max(0, prev - 1));
-
-    const evictContactFromCache = (targetId: string) => {
+  const evictContactFromCache = useCallback(
+    (targetId: string) => {
       setContactsList((prev) => prev.filter((item) => item.id !== targetId));
       queryClient.setQueriesData<Record<string, unknown>>(
         { queryKey: ["dashboard", "contacts"] },
@@ -1627,42 +1657,130 @@ export function ContactsDashboard({
           };
         },
       );
-    };
+    },
+    [queryClient],
+  );
 
-    try {
-      const result = await deleteContactAction(contact.id);
-      const alreadyGone =
-        !result.ok &&
-        (result.status === 404 || /not found/i.test(result.error));
-      if (!result.ok && !alreadyGone) {
-        setContactsList(previousContacts);
-        setTotalCount(previousTotal);
-        setActionError(result.error);
-        return;
-      }
-      evictContactFromCache(contact.id);
-      setNotice(
-        alreadyGone
-          ? `${displayName(contact)} was already removed. Synced contact list.`
-          : `${displayName(contact)} was deleted.`,
-      );
-      setPendingDeleteContact(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["dashboard", "contacts"] }),
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.workspaceSetup() }),
-      ]);
-      void executeQuery(activeFilters, { silent: true });
-      router.refresh();
-    } catch (cause) {
-      setContactsList(previousContacts);
-      setTotalCount(previousTotal);
-      setActionError(
-        cause instanceof Error ? cause.message : "Unable to delete this contact.",
-      );
-    } finally {
-      setDeletingId(null);
-    }
+  function handleDelete(contact: ContactRecord) {
+    if (deletingId || pendingDeleteContact || pendingContactDeletion) return;
+    const confirmationMessage = contact.optOut
+      ? `Delete ${displayName(contact)} from this workspace? This also removes the contact's do-not-call suppression record after the 5-second undo window. Proceed only if your retention policy allows it.`
+      : `Delete ${displayName(contact)} from this workspace?`;
+    setPendingDeleteContact({ contact, confirmationMessage });
   }
+
+  function confirmDeleteContact() {
+    const contact = pendingDeleteContact?.contact;
+    if (!contact || deletingId || pendingContactDeletion) return;
+
+    const pending: PendingContactDeletion = {
+      contact,
+      contactIndex: Math.max(0, contactsList.findIndex((item) => item.id === contact.id)),
+      filters: activeFilters,
+      undoable: true,
+    };
+    setActionError(null);
+    setPendingDeleteContact(null);
+    setContactsList((prev) => prev.filter((item) => item.id !== contact.id));
+    setTotalCount((prev) => Math.max(0, prev - 1));
+    evictContactFromCache(contact.id);
+    pendingContactDeletionRef.current = pending;
+    setPendingContactDeletion(pending);
+    setNotice(`${displayName(contact)} was deleted.`);
+  }
+
+  const restoreContactToList = useCallback(
+    (pending: PendingContactDeletion) => {
+      const currentFilters = activeFiltersRef.current;
+      if (
+        currentFilters.search === pending.filters.search &&
+        currentFilters.status === pending.filters.status &&
+        currentFilters.lifecycleStage === pending.filters.lifecycleStage &&
+        currentFilters.limit === pending.filters.limit &&
+        currentFilters.offset === pending.filters.offset
+      ) {
+        setContactsList((prev) => {
+          if (prev.some((contact) => contact.id === pending.contact.id)) return prev;
+          const restored = [...prev];
+          restored.splice(Math.min(pending.contactIndex, restored.length), 0, pending.contact);
+          return restored.slice(0, currentFilters.limit);
+        });
+        setTotalCount((prev) => prev + 1);
+      } else {
+        void executeQuery(currentFilters, { silent: true });
+      }
+    },
+    [executeQuery],
+  );
+
+  const undoContactDeletion = useCallback(() => {
+    const pending = pendingContactDeletion;
+    if (!pending?.undoable) return;
+
+    pendingContactDeletionRef.current = null;
+    setPendingContactDeletion(null);
+    setNotice(`Restored ${displayName(pending.contact)}.`);
+    restoreContactToList(pending);
+    void queryClient.invalidateQueries({ queryKey: ["dashboard", "contacts"] });
+  }, [pendingContactDeletion, queryClient, restoreContactToList]);
+
+  useEffect(() => {
+    if (!pendingContactDeletion?.undoable) return;
+    const pending = pendingContactDeletion;
+    const timer = window.setTimeout(() => {
+      const committing = { ...pending, undoable: false };
+      pendingContactDeletionRef.current = committing;
+      setPendingContactDeletion(committing);
+      setNotice(null);
+      setDeletingId(pending.contact.id);
+
+      void (async () => {
+        let deletionError: string | null = null;
+        try {
+          const result = await deleteContactAction(pending.contact.id);
+          const alreadyGone =
+            !result.ok &&
+            (result.status === 404 || /not found/i.test(result.error));
+          if (!result.ok && !alreadyGone) {
+            deletionError = result.error;
+          } else {
+            evictContactFromCache(pending.contact.id);
+            if (alreadyGone) {
+              setNotice(`${displayName(pending.contact)} was already removed. Synced contact list.`);
+            }
+          }
+        } catch (cause) {
+          deletionError =
+            cause instanceof Error ? cause.message : "Unable to delete this contact.";
+        } finally {
+          pendingContactDeletionRef.current = null;
+          setPendingContactDeletion(null);
+          setDeletingId(null);
+          if (deletionError) restoreContactToList(pending);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["dashboard", "contacts"] }),
+            queryClient.invalidateQueries({ queryKey: dashboardKeys.workspaceSetup() }),
+          ]);
+          void executeQuery(activeFiltersRef.current, { silent: true });
+          if (deletionError) setActionError(deletionError);
+          router.refresh();
+        }
+      })();
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [
+    pendingContactDeletion,
+    evictContactFromCache,
+    executeQuery,
+    queryClient,
+    restoreContactToList,
+    router,
+  ]);
+
+  const showContactUndo = Boolean(pendingContactDeletion?.undoable);
+  const contactToastMessage = pendingContactDeletion?.undoable
+    ? `${displayName(pendingContactDeletion.contact)} was deleted.`
+    : notice;
 
   return (
     <div className="space-y-6">
@@ -1702,7 +1820,22 @@ export function ContactsDashboard({
         </div>
       </header>
 
-      <ToastNotice message={notice} onDismiss={() => setNotice(null)} />
+      <ToastNotice
+        message={contactToastMessage}
+        onDismiss={showContactUndo ? undefined : () => setNotice(null)}
+        actionLabel={showContactUndo ? "Undo" : undefined}
+        onAction={showContactUndo ? undoContactDeletion : undefined}
+      />
+
+      <ConfirmDialog
+        open={pendingDeleteContact !== null}
+        title="Delete contact?"
+        description={pendingDeleteContact?.confirmationMessage ?? ""}
+        confirmLabel="Delete contact"
+        busy={Boolean(deletingId)}
+        onConfirm={confirmDeleteContact}
+        onCancel={() => setPendingDeleteContact(null)}
+      />
 
       {actionError ? (
         <div
@@ -1714,13 +1847,15 @@ export function ContactsDashboard({
       ) : null}
 
       {editor ? (
-        <ContactEditor
-          key={`${editor.mode}-${editor.contact?.id ?? "new"}`}
-          mode={editor.mode}
-          contact={editor.contact}
-          onCancel={() => setEditor(null)}
-          onSaved={handleSaved}
-        />
+        <div ref={contactEditorRef} className="scroll-mt-6">
+          <ContactEditor
+            key={`${editor.mode}-${editor.contact?.id ?? "new"}`}
+            mode={editor.mode}
+            contact={editor.contact}
+            onCancel={() => setEditor(null)}
+            onSaved={handleSaved}
+          />
+        </div>
       ) : null}
 
       {showImport ? (
@@ -1974,8 +2109,8 @@ export function ContactsDashboard({
                           <button
                             type="button"
                             onClick={() => handleDelete(contact)}
-                            disabled={deletingId === contact.id}
-                            title={contact.optOut ? "Deleting an opted-out contact also removes its suppression record." : "Delete contact"}
+                            disabled={Boolean(deletingId || pendingContactDeletion)}
+                            title={contact.optOut ? "Deleting an opted-out contact also removes its suppression record after the undo window." : "Delete contact"}
                             className="rounded-[4px] border border-[#EAD8D5] bg-white px-2.5 py-1.5 font-['Space_Grotesk'] text-[11px] font-semibold text-[#A33A32] hover:bg-[#FFF8F7] disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             {deletingId === contact.id ? "Deleting…" : "Delete"}
