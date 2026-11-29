@@ -201,6 +201,10 @@ export async function generateReplyStream(
 
     for await (const chunk of responseStream) {
       if (signal?.aborted) break;
+      const finishReason = chunk.candidates?.[0]?.finishReason;
+      if (finishReason === "MAX_TOKENS") {
+        console.warn(`[generateReplyStream] ⚠️ Response truncated (finishReason: MAX_TOKENS, model: ${model})`);
+      }
       if (chunk.text) {
         processChunk(chunk.text);
       }
