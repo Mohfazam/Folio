@@ -187,7 +187,7 @@ export async function generateReplyStream(
       model,
       config: {
         systemInstruction: sysInst,
-        maxOutputTokens: 65,
+        maxOutputTokens: 120,
         temperature: 0.3,
         abortSignal: signal,
         // Disable internal thinking budget on Gemini 2.5 models to eliminate 800-1800ms
