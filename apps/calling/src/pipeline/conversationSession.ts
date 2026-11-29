@@ -68,7 +68,6 @@ export function createConversationSession(
   let turnInProgress = false; // serialize turns to prevent history corruption
   let turnInterrupted = false;
   let agentSpeakingUntil = 0; // epoch ms when queued Plivo audio playback completes
-  let queuedTurn: { text: string; language?: string } | null = null;
   let sttReconnectAttempts = 0;
   let sttConnecting = false;
   let sttReconnectTimer: NodeJS.Timeout | null = null;
@@ -540,14 +539,6 @@ export function createConversationSession(
       if (activeTurn === controller) activeTurn = null;
       if (generationId === currentGen) {
         turnInProgress = false;
-      }
-
-      // ── Process queued turn if one arrived during this turn ──
-      if (queuedTurn && !closed && !turnInProgress) {
-        const next = queuedTurn;
-        queuedTurn = null;
-        console.log(`${tag} ▶️ Processing queued turn: "${next.text.slice(0, 50)}..."`);
-        handleCallerTurn(next.text, next.language);
       }
     }
   }
