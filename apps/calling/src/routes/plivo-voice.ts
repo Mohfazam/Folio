@@ -2,7 +2,6 @@ import type { Request, Response } from "express";
 import { buildStreamXml } from "../providers/plivo/xml.js";
 import { env } from "../config/env.js";
 import { activeCallRegistry } from "../session/ActiveCallRegistry.js";
-import { plivoClient } from "../providers/plivo/client.js";
 import { signStreamToken } from "../utils/streamAuth.js";
 
 // Plivo calls this the moment the recipient picks up: "what should I do with this call?"
@@ -28,32 +27,6 @@ export function plivoVoiceRoute(req: Request, res: Response) {
     return;
   }
   activeCallRegistry.markInProgress(callUuid);
-
-  if (record.sessionState?.recordCall) {
-    console.log(`[plivo-voice] ⏺️ Activating Plivo call recording for ${callUuid}...`);
-    const recordingCallbackUrl = `${env.publicUrl}/plivo-recording`;
-    plivoClient.calls
-      .record(callUuid, {
-        fileFormat: "mp3",
-        callbackUrl: recordingCallbackUrl,
-        callback_url: recordingCallbackUrl,
-        callbackMethod: "POST",
-        callback_method: "POST",
-      } as any)
-      .then((rec: any) => {
-        console.log(`[plivo-voice] ⏺️ Recording active:`, rec?.recordingId ?? rec?.url ?? rec);
-        if (rec?.url) {
-          record.sessionState.setRecording({
-            available: true,
-            storageKey: rec.url,
-            mimeType: "audio/mp3",
-          });
-        }
-      })
-      .catch((err: any) => {
-        console.warn(`[plivo-voice] Plivo recording notice:`, err?.message ?? err);
-      });
-  }
 
   const token = signStreamToken(callUuid);
   const streamUrl =
