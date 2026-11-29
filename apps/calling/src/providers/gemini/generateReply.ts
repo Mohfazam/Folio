@@ -143,7 +143,6 @@ export async function generateReplyStream(
 
   let buffer = "";
   let fullReply = "";
-  let isFirstSentence = true;
 
   const dispatchSentence = (text: string) => {
     const raw = text.trim();
@@ -153,7 +152,6 @@ export async function generateReplyStream(
     // Filter out [HANGUP] or [END_CALL] control tokens so TTS doesn't speak them
     const speechText = raw.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
     if (speechText && /[a-zA-Z0-9\u0900-\u0D7F]/.test(speechText)) {
-      isFirstSentence = false;
       onSentence(speechText);
     }
   };
@@ -161,7 +159,8 @@ export async function generateReplyStream(
   const processChunk = (chunkText: string) => {
     buffer += chunkText;
 
-    // Split on sentence boundaries (. ! ? or Hindi danda ।)
+    // Split only on full sentence boundaries (. ! ? or Hindi danda ।)
+    // so Sarvam Bulbul receives complete intonation contours rather than fragmented clauses.
     let match = /([.!?।]+)(?:\s+|$)/.exec(buffer);
     while (match && match.index !== undefined && match[1]) {
       const sentenceEnd = match.index + match[1].length;
@@ -171,24 +170,6 @@ export async function generateReplyStream(
       }
       buffer = buffer.slice(sentenceEnd).trimStart();
       match = /([.!?।]+)(?:\s+|$)/.exec(buffer);
-    }
-
-    // Natural prosody clause dispatch:
-    // Ensure chunks contain complete syntactic phrases so TTS synthesis (Sarvam Bulbul)
-    // captures natural intonation arcs and pitch contour (18-25 semitones) without fragmenting words.
-    const minBufferLen = isFirstSentence ? 28 : 42;
-    const minClauseIndex = isFirstSentence ? 20 : 30;
-    if (buffer.length >= minBufferLen) {
-      const clauseMatch = /([,;:\n—\-]+)\s+/.exec(buffer);
-      const delimiter = clauseMatch?.[1];
-      if (clauseMatch && delimiter && clauseMatch.index >= minClauseIndex) {
-        const clauseEnd = clauseMatch.index + delimiter.length;
-        const clause = buffer.slice(0, clauseEnd).trim();
-        if (clause) {
-          dispatchSentence(clause);
-        }
-        buffer = buffer.slice(clauseEnd).trimStart();
-      }
     }
   };
 
