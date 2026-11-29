@@ -8,6 +8,7 @@ import {
 import { activeCallRegistry } from "../session/ActiveCallRegistry.js";
 import { plivoClient } from "../providers/plivo/client.js";
 import { metricsCollector } from "../monitoring/metricsCollector.js";
+import { verifyStreamToken } from "../utils/streamAuth.js";
 
 // The live-audio WebSocket endpoint. Plivo connects here once per call.
 export function attachMediaStream(server: Server) {
@@ -17,15 +18,41 @@ export function attachMediaStream(server: Server) {
   const plivoServer = new PlivoWebSocketServer({ server, path: "/media-stream" });
 
   plivoServer
-    .onStart((event, ws) => {
+    .onConnection((ws: any, request: any) => {
+      try {
+        const reqUrl = new URL(request?.url || "", "http://localhost");
+        const callId = reqUrl.searchParams.get("callId") || "";
+        const token = reqUrl.searchParams.get("token") || "";
+        if (!verifyStreamToken(callId, token)) {
+          console.warn(`[media-stream] ❌ Rejected unauthorized WebSocket connection (invalid/missing token)`);
+          ws.close(1008, "Unauthorized");
+          return;
+        }
+        const activeRecord = activeCallRegistry.get(callId);
+        if (!activeRecord || activeRecord.phase === "ended") {
+          console.warn(`[media-stream] ❌ Rejected WebSocket for unknown or ended call ${callId.slice(0, 8)}`);
+          ws.close(1008, "Unknown or ended call");
+          return;
+        }
+      } catch {
+        ws.close(1008, "Unauthorized");
+      }
+    })
+    .onStart((event, ws: any) => {
       const { callId, mediaFormat } = event.start;
+      const activeRecord = activeCallRegistry.get(callId);
+      if (!activeRecord || activeRecord.phase === "ended") {
+        console.warn(`[media-stream] ❌ Rejected start event for unknown or ended call ${callId.slice(0, 8)}`);
+        ws.close?.(1008, "Unknown or ended call");
+        return;
+      }
+
       console.log(`[call ${callId.slice(0, 8)}] stream started`, mediaFormat);
       metricsCollector.recordCallConnected();
 
-      const activeRecord = activeCallRegistry.get(callId);
-      const instructions = activeRecord?.sessionState?.instructions;
-      const language = activeRecord?.sessionState?.language;
-      const greetingText = activeRecord?.sessionState?.greetingText;
+      const instructions = activeRecord.sessionState?.instructions;
+      const language = activeRecord.sessionState?.language;
+      const greetingText = activeRecord.sessionState?.greetingText;
 
       if (instructions) {
         console.log(`[call ${callId.slice(0, 8)}] 📜 Loaded system prompt (${instructions.length} chars)`);
@@ -64,7 +91,9 @@ export function attachMediaStream(server: Server) {
           instructions,
           language,
           greetingText,
-          sessionState: activeRecord?.sessionState,
+          speaker: activeRecord.sessionState?.voiceId,
+          speechRate: activeRecord.sessionState?.speechRate,
+          sessionState: activeRecord.sessionState,
         }
       );
 
