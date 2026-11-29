@@ -6,6 +6,7 @@ import { plivoRecordingRoute } from "./plivo-recording.js";
 import { metricsRoute } from "./metrics.js";
 import { activeCallRegistry } from "../session/ActiveCallRegistry.js";
 import { requireCallingServiceAuth } from "../middleware/serviceAuth.js";
+import { requirePlivoWebhookAuth } from "../middleware/plivoAuth.js";
 import { previewAudioRouter } from "./preview-audio.js";
 
 export function registerRoutes(app: Express) {
@@ -13,16 +14,13 @@ export function registerRoutes(app: Express) {
   app.use(previewAudioRouter);
 
   // Voice call webhook (Plivo calls this when recipient answers)
-  app.post("/plivo-voice", plivoVoiceRoute);
-  app.get("/plivo-voice", plivoVoiceRoute);
+  app.post("/plivo-voice", requirePlivoWebhookAuth, plivoVoiceRoute);
 
   // Hangup webhook (Plivo calls this when call ends or fails)
-  app.post("/plivo-hangup", plivoHangupRoute);
-  app.get("/plivo-hangup", plivoHangupRoute);
+  app.post("/plivo-hangup", requirePlivoWebhookAuth, plivoHangupRoute);
 
   // Recording webhook (Plivo calls this when recording is processed)
-  app.post("/plivo-recording", plivoRecordingRoute);
-  app.get("/plivo-recording", plivoRecordingRoute);
+  app.post("/plivo-recording", requirePlivoWebhookAuth, plivoRecordingRoute);
 
   // Dial routes (initiate outbound calls)
   app.post("/dial", requireCallingServiceAuth, dialRoute);
