@@ -11,7 +11,6 @@ import { isBackchannel } from "../conversational/backchannelDetector.js";
 import { isGenericGreeting } from "../conversational/genericGreetingTracker.js";
 import { isCallEndIntent, buildFastFarewell } from "../conversational/callEndDetector.js";
 import { shouldBargeIn } from "../conversational/bargeInDetector.js";
-import { getRandomLatencyFiller } from "../conversational/latencyFiller.js";
 import { filterAndBoostAudio } from "../utils/audioFilter.js";
 
 import type { CallSessionState } from "../session/CallSessionState.js";
@@ -360,42 +359,15 @@ export function createConversationSession(
     let firstSentenceLogged = false;
     let turnAudioBytes = 0;
     let sentenceCount = 0;
-    let fillerTimer: NodeJS.Timeout | null = null;
 
     try {
       const pendingSentences: string[] = [];
       let firstAudioLogged = false;
 
-      // For substantive utterances or questions, trigger a subtle filler after 800ms if Gemini audio hasn't started yet
-      const isSubstantiveOrQuestion = trimmed.length >= 18 || trimmed.includes("?") || /^(what|how|why|tell|can|kya|kaise|kitna)/i.test(trimmed);
-      if (isSubstantiveOrQuestion) {
-        fillerTimer = setTimeout(async () => {
-          if (firstAudioLogged || closed || generationId !== currentGen || !turnInProgress) return;
-          const filler = getRandomLatencyFiller(activeLanguage);
-          console.log(`${tag} 💬 Latency filler triggered (800ms): "${filler}"`);
-          try {
-            const fillerAudio = await convertTextToSpeech(filler, {
-              speaker,
-              languageCode: activeLanguage,
-              pace: speechRate,
-            });
-            if (!firstAudioLogged && !closed && generationId === currentGen && turnInProgress) {
-              callbacks.playAudio(fillerAudio);
-              turnAudioBytes += fillerAudio.length;
-            }
-          } catch {}
-        }, 800);
-        fillerTimer.unref();
-      }
-
       // Acquire warm TTS stream immediately (already connected from session start — 0ms connect delay)
       try {
         tts = await getWarmTtsStream(activeLanguage);
         tts.setAudioHandler((audioChunk) => {
-          if (fillerTimer) {
-            clearTimeout(fillerTimer);
-            fillerTimer = null;
-          }
           if (!firstAudioLogged) {
             firstAudioLogged = true;
             const audioMs = Math.round(performance.now() - turnStartedAt);
@@ -565,10 +537,6 @@ export function createConversationSession(
         } catch {}
       }
     } finally {
-      if (fillerTimer) {
-        clearTimeout(fillerTimer);
-        fillerTimer = null;
-      }
       if (activeTurn === controller) activeTurn = null;
       if (generationId === currentGen) {
         turnInProgress = false;
