@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { CallRequest, CallResult, CallStatus } from "../types/callTypes.js";
 import { CallSessionState } from "./CallSessionState.js";
 
@@ -106,17 +105,6 @@ class ActiveCallRegistry {
 
     if (!record) {
       record = this.callsByPlivoId.get(plivoCallId);
-    }
-
-    if (!record && phoneNumber) {
-      // If no record exists yet (e.g. inbound call or external trigger), create one
-      const req: CallRequest = {
-        requestId: randomUUID(),
-        contactId: "unknown",
-        clientId: "default",
-        phoneNumber,
-      };
-      record = this.registerInitiation(req, requestUuid);
     }
 
     if (record) {
