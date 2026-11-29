@@ -34,9 +34,9 @@ type ActiveCheckoutSelection =
   | { kind: "dev_test" };
 
 function formatDateTime(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -76,6 +76,11 @@ export function BillingDashboard({
   const [selection, setSelection] = useState<ActiveCheckoutSelection>(
     isDevTestParamRequested ? { kind: "dev_test" } : { kind: "plan", planId: requestedPlan ?? "pro" },
   );
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(
+    Boolean(isDevTestParamRequested || requestedPlan),
+  );
+  const [showInvoiceFields, setShowInvoiceFields] = useState(false);
+
   const [stage, setStage] = useState<CheckoutStage>("idle");
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [scriptBlockedHint, setScriptBlockedHint] = useState(false);
@@ -84,7 +89,7 @@ export function BillingDashboard({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedDiagnostics, setCopiedDiagnostics] = useState(false);
 
-  // #1 Optional pre-checkout billing & invoice fields
+  // Optional pre-checkout billing & invoice fields
   const [billingName, setBillingName] = useState(profile.displayName || "");
   const [billingPhone, setBillingPhone] = useState("");
   const [companyName, setCompanyName] = useState(profile.workspaceName || "");
@@ -94,10 +99,10 @@ export function BillingDashboard({
   const attemptIdempotencyRef = useRef<{ targetKey: string; key: string } | null>(null);
   const viewedTrackedRef = useRef(false);
 
-  const activePlanIdForApi: PurchasablePlanId =
-    selection.kind === "dev_test"
-      ? ("dev_test" as unknown as PurchasablePlanId)
-      : selection.planId;
+  const isBusy =
+    stage === "creating_order" ||
+    stage === "checkout_open" ||
+    stage === "verifying";
 
   useEffect(() => {
     if (!viewedTrackedRef.current) {
@@ -111,8 +116,10 @@ export function BillingDashboard({
   useEffect(() => {
     if (isDevTestParamRequested) {
       setSelection({ kind: "dev_test" });
+      setIsCheckoutOpen(true);
     } else if (requestedPlan) {
       setSelection({ kind: "plan", planId: requestedPlan });
+      setIsCheckoutOpen(true);
     } else if (selection.kind === "dev_test" && !localDevPlan) {
       setSelection({ kind: "plan", planId: "pro" });
     }
@@ -122,6 +129,25 @@ export function BillingDashboard({
     if (!billingName && profile.displayName) setBillingName(profile.displayName);
     if (!companyName && profile.workspaceName) setCompanyName(profile.workspaceName);
   }, [profile.displayName, profile.workspaceName, billingName, companyName]);
+
+  // Lock body scroll and support Escape key while modal is open
+  useEffect(() => {
+    if (!isCheckoutOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isBusy) {
+        setIsCheckoutOpen(false);
+        router.replace("/dashboard/billing", { scroll: false });
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isCheckoutOpen, isBusy, router]);
 
   const billingQuery = useBillingStatus({ poll: stage === "reconciling" });
   const createOrderMutation = useCreateRazorpayOrder();
@@ -157,7 +183,6 @@ export function BillingDashboard({
     };
   }, [selection, localDevPlan, selectedStandardPlan]);
 
-  // #3 Detect trial expiration or low/exhausted credits for tailored pack guidance
   const creditsBalance = billingQuery.data?.creditsBalance ?? null;
   const creditsAllowance = billingQuery.data?.creditsAllowance ?? null;
   const isCreditsLowOrExhausted =
@@ -190,6 +215,7 @@ export function BillingDashboard({
       };
       setReceipt(resolvedReceipt);
       setStage("succeeded");
+      setIsCheckoutOpen(false);
       setFeedbackMessage(null);
       setScriptBlockedHint(false);
       attemptIdempotencyRef.current = null;
@@ -198,6 +224,7 @@ export function BillingDashboard({
         orderId: settled.orderId,
         paymentId: settled.paymentId ?? undefined,
       });
+      router.replace("/dashboard/billing", { scroll: false });
       router.refresh();
     }
   }, [stage, pendingOrderId, billingQuery.data, router]);
@@ -227,7 +254,6 @@ export function BillingDashboard({
     }
   };
 
-  // #4 Safe diagnostic bundle (excludes tokens, passwords, or secrets)
   const handleCopyDiagnostics = async () => {
     const diag = {
       app: "Foolioo Billing",
@@ -250,30 +276,38 @@ export function BillingDashboard({
     }
   };
 
-  const handleSelectPlan = (planId: PurchasablePlanId) => {
+  const handleOpenPlanCheckout = (planId: PurchasablePlanId) => {
     if (submitLockRef.current) return;
     setSelection({ kind: "plan", planId });
     attemptIdempotencyRef.current = null;
-    if (stage === "cancelled" || stage === "failed") {
+    if (stage === "cancelled" || stage === "failed" || stage === "succeeded") {
       setStage("idle");
       setFeedbackMessage(null);
       setScriptBlockedHint(false);
     }
+    setIsCheckoutOpen(true);
     trackBillingEvent("plan_selected", { planId });
     router.replace(`/dashboard/billing?plan=${encodeURIComponent(planId)}`, { scroll: false });
   };
 
-  const handleSelectDevTestPlan = () => {
+  const handleOpenDevTestCheckout = () => {
     if (submitLockRef.current || !localDevPlan) return;
     setSelection({ kind: "dev_test" });
     attemptIdempotencyRef.current = null;
-    if (stage === "cancelled" || stage === "failed") {
+    if (stage === "cancelled" || stage === "failed" || stage === "succeeded") {
       setStage("idle");
       setFeedbackMessage(null);
       setScriptBlockedHint(false);
     }
+    setIsCheckoutOpen(true);
     trackBillingEvent("plan_selected", { planId: "dev_test" as unknown as PurchasablePlanId });
     router.replace("/dashboard/billing?plan=dev_test", { scroll: false });
+  };
+
+  const handleCloseCheckout = () => {
+    if (isBusy) return;
+    setIsCheckoutOpen(false);
+    router.replace("/dashboard/billing", { scroll: false });
   };
 
   const handlePayNow = async () => {
@@ -389,7 +423,7 @@ export function BillingDashboard({
             setStage((current) => {
               if (current === "checkout_open") {
                 setFeedbackMessage(
-                  "Checkout window closed before payment completed. Your selection is saved—click Pay Now whenever you're ready.",
+                  "Checkout window closed before payment completed. Click Pay again whenever you're ready.",
                 );
                 trackBillingEvent("payment_dismissed", {
                   planId: checkoutSummary.planIdForApi,
@@ -418,6 +452,7 @@ export function BillingDashboard({
 
             if (verification.status === "pending" && !verification.verified) {
               setStage("reconciling");
+              setIsCheckoutOpen(false);
               setFeedbackMessage(
                 "Payment received by Razorpay and awaiting final webhook confirmation. Your credits will appear automatically in a few seconds.",
               );
@@ -432,15 +467,18 @@ export function BillingDashboard({
             attemptIdempotencyRef.current = null;
             setReceipt(verification);
             setStage("succeeded");
+            setIsCheckoutOpen(false);
             trackBillingEvent("payment_verified", {
               planId: checkoutSummary.planIdForApi,
               orderId: verification.orderId,
               paymentId: verification.paymentId,
             });
+            router.replace("/dashboard/billing", { scroll: false });
             router.refresh();
           } catch (verifyErr) {
             submitLockRef.current = false;
             setStage("reconciling");
+            setIsCheckoutOpen(false);
             setFeedbackMessage(
               verifyErr instanceof Error
                 ? `${verifyErr.message} Checking order status automatically...`
@@ -491,11 +529,6 @@ export function BillingDashboard({
     }
   };
 
-  const isBusy =
-    stage === "creating_order" ||
-    stage === "checkout_open" ||
-    stage === "verifying";
-
   const billingData = billingQuery.data;
   const activePlanLabel = billingData?.currentPlanTier
     ? billingData.currentPlanTier.charAt(0).toUpperCase() + billingData.currentPlanTier.slice(1)
@@ -510,7 +543,7 @@ export function BillingDashboard({
             Monthly subscription plans
           </h1>
           <p className="mt-2 max-w-[620px] font-['Space_Grotesk'] text-[14px] leading-[21px] text-[#666A68]">
-            Subscribe monthly via Razorpay to unlock your selected plan tier and receive your full monthly credit allowance immediately.
+            Select a plan to open instant checkout via Razorpay and unlock your monthly credit allowance immediately.
           </p>
         </div>
 
@@ -531,7 +564,7 @@ export function BillingDashboard({
         </div>
       </div>
 
-      {/* #3 Trial Expired / Low Credits Guidance Callout */}
+      {/* Trial Expired / Low Credits Guidance Callout */}
       {(profile.trialExpired || isCreditsLowOrExhausted) && stage !== "succeeded" ? (
         <div
           role="status"
@@ -544,9 +577,9 @@ export function BillingDashboard({
           <div>
             <p className="font-['Space_Grotesk'] text-[14px] font-semibold">
               {profile.trialExpired
-                ? "Your trial period has ended — pick a monthly plan to resume calling."
+                ? "Your trial period has ended. Pick a monthly plan to resume calling."
                 : creditsBalance === 0
-                  ? "Your voice credits are exhausted — top up now to keep campaigns running."
+                  ? "Your voice credits are exhausted. Top up now to keep campaigns running."
                   : `Your voice credits are running low (${formatCredits(creditsBalance ?? 0)} remaining).`}
             </p>
             <p className="mt-0.5 font-['Space_Grotesk'] text-[14px] opacity-90">
@@ -556,15 +589,13 @@ export function BillingDashboard({
               {formatInr(MONTHLY_PLANS[recommendedPackId].priceInr)}/mo).
             </p>
           </div>
-          {selection.kind === "plan" && selection.planId !== recommendedPackId ? (
-            <button
-              type="button"
-              onClick={() => handleSelectPlan(recommendedPackId)}
-              className="shrink-0 rounded-lg bg-[#1B1C18] px-3.5 py-2 font-['Space_Grotesk'] text-[14px] font-semibold text-white transition hover:bg-[#34352F]"
-            >
-              Select {MONTHLY_PLANS[recommendedPackId].name}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => handleOpenPlanCheckout(recommendedPackId)}
+            className="shrink-0 rounded-lg bg-[#1B1C18] px-3.5 py-2 font-['Space_Grotesk'] text-[14px] font-semibold text-white transition hover:bg-[#34352F]"
+          >
+            Upgrade to {MONTHLY_PLANS[recommendedPackId].name}
+          </button>
         </div>
       ) : null}
 
@@ -686,56 +717,17 @@ export function BillingDashboard({
         </div>
       ) : null}
 
-      {/* Failure / Cancelled Banner + #4 Script/Network Diagnostics */}
-      {(stage === "failed" || stage === "cancelled") && feedbackMessage ? (
-        <div
-          role="alert"
-          className={`rounded-xl border p-4 ${
-            stage === "failed"
-              ? "border-[#EF4444]/30 bg-[#FFF1F0] text-[#991B1B]"
-              : "border-[#E6E4DC] bg-[#F8F7F2] text-[#444748]"
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <p className="font-['Space_Grotesk'] text-[14px] leading-[1.55]">{feedbackMessage}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {stage === "failed" ? (
-                <button
-                  type="button"
-                  onClick={() => void handleCopyDiagnostics()}
-                  className="rounded-lg border border-current/20 bg-white/80 px-3 py-2 font-['Space_Grotesk'] text-[13px] font-semibold transition hover:bg-white"
-                >
-                  {copiedDiagnostics ? "Diagnostics copied" : "Copy diagnostic info"}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => void handlePayNow()}
-                className="shrink-0 rounded-lg bg-[#1B1C18] px-3.5 py-2 font-['Space_Grotesk'] text-[14px] font-semibold text-white transition-colors hover:bg-[#34352F]"
-              >
-                Try payment again
-              </button>
-            </div>
-          </div>
-          {scriptBlockedHint ? (
-            <p className="mt-2.5 border-t border-current/15 pt-2.5 font-['Space_Grotesk'] text-[13px] leading-5 opacity-90">
-              Tip: Disable ad-blockers/tracker shields for this site or open Foolioo in Chrome/Safari rather than an embedded in-app browser, then retry.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
       {/* Localhost-only ₹1 Dev Test Plan Card */}
       <LocalDevTestPlanCard
         isLocalDevTestAvailable={isLocalDevTestAvailable}
-        onSelectPlan={handleSelectDevTestPlan}
+        onSelectPlan={handleOpenDevTestCheckout}
       />
 
-      {/* 1. All 3 Plans Grid */}
+      {/* Plans Grid */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-['Space_Grotesk'] text-[14px] font-bold uppercase tracking-[0.09em] text-[#747878]">
-            1. Choose a monthly plan (Growth, Pro, or Scale)
+            Choose a monthly plan
           </h2>
           <span className="font-['Space_Grotesk'] text-[13px] text-[#747878]">
             ~1 credit = 10s connected talk time
@@ -744,15 +736,12 @@ export function BillingDashboard({
 
         <div className="grid gap-4 md:grid-cols-3">
           {MONTHLY_PLAN_LIST.map((plan) => {
-            const isSelected = selection.kind === "plan" && plan.id === selection.planId;
+            const isHighlighted = plan.id === "pro";
             return (
-              <button
+              <div
                 key={plan.id}
-                type="button"
-                onClick={() => handleSelectPlan(plan.id)}
-                aria-pressed={isSelected}
-                className={`relative flex flex-col justify-between rounded-2xl p-6 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] ${
-                  isSelected
+                className={`relative flex flex-col justify-between rounded-2xl p-6 text-left transition-all ${
+                  isHighlighted
                     ? "border-2 border-[#1B1C18] bg-[#FFFEFB] shadow-[0_12px_32px_rgba(27,28,24,0.08)]"
                     : "border border-[#E6E4DC] bg-white hover:border-[#C9C6BA]"
                 }`}
@@ -762,21 +751,9 @@ export function BillingDashboard({
                     {plan.badge || "MONTHLY PLAN"}
                   </span>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-['Space_Grotesk'] text-[20px] font-bold text-[#1B1C18]">
-                      {plan.name}
-                    </h3>
-                    <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-full border text-[13px] ${
-                        isSelected
-                          ? "border-[#1B1C18] bg-[#1B1C18] text-white"
-                          : "border-[#D5D3C8] bg-white text-transparent"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      ✓
-                    </span>
-                  </div>
+                  <h3 className="font-['Space_Grotesk'] text-[20px] font-bold text-[#1B1C18]">
+                    {plan.name}
+                  </h3>
 
                   <p className="mt-1.5 font-['Space_Grotesk'] text-[14px] leading-[1.45] text-[#747878]">
                     {plan.description}
@@ -821,134 +798,22 @@ export function BillingDashboard({
                     ))}
                   </ul>
                 </div>
-              </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenPlanCheckout(plan.id)}
+                  className={`mt-6 flex h-11 w-full items-center justify-center rounded-xl px-4 font-['Space_Grotesk'] text-[14px] font-semibold transition ${
+                    isHighlighted
+                      ? "bg-[#1B1C18] text-white hover:bg-[#34352F]"
+                      : "border border-[#1B1C18] bg-white text-[#1B1C18] hover:bg-[#1B1C18] hover:text-white"
+                  }`}
+                >
+                  Subscribe to {plan.name}
+                </button>
+              </div>
             );
           })}
         </div>
-      </div>
-
-      {/* 2. Billing Details & Checkout Summary */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* #1 Pre-Checkout Billing & Invoice Details */}
-        <section className="rounded-2xl border border-[#E6E4DC] bg-white p-6 lg:col-span-7">
-          <h2 className="font-['Space_Grotesk'] text-[14px] font-bold uppercase tracking-[0.09em] text-[#747878]">
-            2. Billing & invoice details (optional)
-          </h2>
-          <p className="mt-1 font-['Space_Grotesk'] text-[14px] text-[#747878]">
-            Pre-fills Razorpay Checkout and attaches organization/GST details to your order notes.
-          </p>
-
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="font-['Space_Grotesk'] text-[12px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
-                Billing contact name
-              </span>
-              <input
-                type="text"
-                value={billingName}
-                onChange={(e) => setBillingName(e.target.value)}
-                placeholder="Your full name"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-3 font-['Space_Grotesk'] text-[14px] text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
-              />
-            </label>
-
-            <label className="block">
-              <span className="font-['Space_Grotesk'] text-[12px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
-                Phone number (for receipt/UPI)
-              </span>
-              <input
-                type="tel"
-                value={billingPhone}
-                onChange={(e) => setBillingPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-3 font-['Space_Grotesk'] text-[14px] text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
-              />
-            </label>
-
-            <label className="block">
-              <span className="font-['Space_Grotesk'] text-[12px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
-                Company / workspace name
-              </span>
-              <input
-                type="text"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Organization name"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-3 font-['Space_Grotesk'] text-[14px] text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
-              />
-            </label>
-
-            <label className="block">
-              <span className="font-['Space_Grotesk'] text-[12px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
-                GSTIN (optional)
-              </span>
-              <input
-                type="text"
-                value={gstin}
-                onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                placeholder="22AAAAA0000A1Z5"
-                maxLength={20}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-3 font-mono text-[14px] uppercase text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
-              />
-            </label>
-          </div>
-        </section>
-
-        {/* Checkout Summary */}
-        <aside className="lg:col-span-5">
-          <div className="rounded-2xl border border-[#E6E4DC] bg-[#FFFEFB] p-6 shadow-[0_8px_28px_rgba(27,28,24,0.04)]">
-            <h2 className="font-['Space_Grotesk'] text-[14px] font-bold uppercase tracking-[0.09em] text-[#747878]">
-              3. Checkout summary
-            </h2>
-            <div className="mt-4 flex items-baseline justify-between border-b border-[#ECEBE4] pb-4">
-              <div>
-                <p className="font-['Newsreader'] text-[26px] leading-tight text-[#1B1C18]">
-                  {checkoutSummary.name}
-                </p>
-                <p className="mt-0.5 font-['Space_Grotesk'] text-[14px] text-[#747878]">
-                  {checkoutSummary.isDevTest
-                    ? "Localhost dev test order · 100 paise"
-                    : "Monthly subscription · Instant credit grant"}
-                </p>
-              </div>
-              <span className="font-['Space_Grotesk'] text-[26px] font-bold text-[#1B1C18]">
-                {formatInr(checkoutSummary.priceInr)}
-              </span>
-            </div>
-
-            <dl className="mt-4 space-y-2.5 font-['Space_Grotesk'] text-[14px]">
-              <div className="flex items-center justify-between">
-                <dt className="text-[#666A68]">Workspace</dt>
-                <dd className="font-medium text-[#1B1C18]">{companyName.trim() || profile.workspaceName}</dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-[#666A68]">Credits granted</dt>
-                <dd className="font-semibold text-[#1B1C18]">
-                  {checkoutSummary.creditsLabel}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-[#666A68]">Talk time estimate</dt>
-                <dd className="text-[#444748]">{checkoutSummary.estimateLabel}</dd>
-              </div>
-            </dl>
-
-            <button
-              type="button"
-              onClick={() => void handlePayNow()}
-              disabled={isBusy}
-              className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[14.5px] font-semibold text-white transition hover:bg-[#34352F] disabled:opacity-60"
-            >
-              {stage === "creating_order"
-                ? "Preparing Razorpay order..."
-                : stage === "checkout_open"
-                  ? "Complete payment in Razorpay..."
-                  : stage === "verifying"
-                    ? "Verifying payment signature..."
-                    : `Pay ${formatInr(checkoutSummary.priceInr)} with Razorpay`}
-            </button>
-          </div>
-        </aside>
       </div>
 
       {/* Payment History */}
@@ -1032,10 +897,200 @@ export function BillingDashboard({
           <p className="mt-3 font-['Space_Grotesk'] text-[14px] text-[#747878]">
             {isBackendUnconfigured
               ? "Payment history will appear here once the backend billing endpoint is connected."
-              : "No subscription payments recorded yet. Select Growth, Pro, or Scale above and click Pay with Razorpay to subscribe."}
+              : "No subscription payments recorded yet. Choose a plan above to subscribe."}
           </p>
         )}
       </section>
+
+      {/* Focused Checkout Modal */}
+      {isCheckoutOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1C18]/45 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseCheckout();
+          }}
+        >
+          <div className="relative w-full max-w-[460px] rounded-2xl border border-[#E6E4DC] bg-[#FFFEFB] p-6 shadow-[0_24px_64px_rgba(27,28,24,0.18)]">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-4 border-b border-[#ECEBE4] pb-4">
+              <div>
+                <p className="font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.09em] text-[#747878]">
+                  Checkout
+                </p>
+                <h2
+                  id="checkout-modal-title"
+                  className="mt-1 font-['Newsreader'] text-[28px] leading-tight text-[#1B1C18]"
+                >
+                  {checkoutSummary.name}
+                </h2>
+                <p className="mt-0.5 font-['Space_Grotesk'] text-[13px] text-[#747878]">
+                  {checkoutSummary.isDevTest
+                    ? "Localhost dev test order · 100 paise"
+                    : "Monthly subscription · Instant credit grant"}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCloseCheckout}
+                disabled={isBusy}
+                aria-label="Close checkout"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#666A68] transition hover:bg-[#F3F2EC] hover:text-[#1B1C18] disabled:opacity-40"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Order Summary */}
+            <dl className="mt-4 space-y-2.5 font-['Space_Grotesk'] text-[14px]">
+              <div className="flex items-center justify-between">
+                <dt className="text-[#666A68]">Workspace</dt>
+                <dd className="font-medium text-[#1B1C18]">
+                  {companyName.trim() || profile.workspaceName}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-[#666A68]">Credits granted</dt>
+                <dd className="font-semibold text-[#1B1C18]">
+                  {checkoutSummary.creditsLabel}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-[#666A68]">Talk time estimate</dt>
+                <dd className="text-[#444748]">{checkoutSummary.estimateLabel}</dd>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-[#ECEBE4] pt-3">
+                <dt className="font-semibold text-[#1B1C18]">Total due today</dt>
+                <dd className="text-[24px] font-bold tracking-[-0.5px] text-[#1B1C18]">
+                  {formatInr(checkoutSummary.priceInr)}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Collapsible Optional Invoice / GST Details */}
+            <div className="mt-4 border-t border-[#ECEBE4] pt-3">
+              <button
+                type="button"
+                onClick={() => setShowInvoiceFields((prev) => !prev)}
+                className="flex w-full items-center justify-between font-['Space_Grotesk'] text-[13px] font-semibold text-[#666A68] transition hover:text-[#1B1C18]"
+              >
+                <span>Invoice &amp; GST details (optional)</span>
+                <span className="text-[12px]">{showInvoiceFields ? "Hide" : "Add"}</span>
+              </button>
+
+              {showInvoiceFields ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
+                      Contact name
+                    </span>
+                    <input
+                      type="text"
+                      value={billingName}
+                      onChange={(e) => setBillingName(e.target.value)}
+                      placeholder="Full name"
+                      className="mt-1 h-9 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-2.5 font-['Space_Grotesk'] text-[13px] text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
+                      Phone (UPI / receipt)
+                    </span>
+                    <input
+                      type="tel"
+                      value={billingPhone}
+                      onChange={(e) => setBillingPhone(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="mt-1 h-9 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-2.5 font-['Space_Grotesk'] text-[13px] text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
+                      Company name
+                    </span>
+                    <input
+                      type="text"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Organization"
+                      className="mt-1 h-9 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-2.5 font-['Space_Grotesk'] text-[13px] text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
+                      GSTIN
+                    </span>
+                    <input
+                      type="text"
+                      value={gstin}
+                      onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                      placeholder="22AAAAA0000A1Z5"
+                      maxLength={20}
+                      className="mt-1 h-9 w-full rounded-lg border border-[#E5E4DC] bg-[#FBFAF6] px-2.5 font-mono text-[13px] uppercase text-[#1B1C18] outline-none transition focus:border-[#1B1C18] focus:bg-white"
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Inline Error / Cancelled Feedback */}
+            {(stage === "failed" || stage === "cancelled") && feedbackMessage ? (
+              <div
+                role="alert"
+                className={`mt-4 rounded-xl border p-3 ${
+                  stage === "failed"
+                    ? "border-[#EF4444]/30 bg-[#FFF1F0] text-[#991B1B]"
+                    : "border-[#E6E4DC] bg-[#F8F7F2] text-[#444748]"
+                }`}
+              >
+                <p className="font-['Space_Grotesk'] text-[13px] leading-[1.45]">
+                  {feedbackMessage}
+                </p>
+                {scriptBlockedHint ? (
+                  <p className="mt-1.5 font-['Space_Grotesk'] text-[12px] opacity-90">
+                    Tip: Disable ad-blockers for this site or use Chrome/Safari instead of an in-app browser.
+                  </p>
+                ) : null}
+                {stage === "failed" ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDiagnostics()}
+                    className="mt-2 font-['Space_Grotesk'] text-[12px] font-semibold underline underline-offset-2"
+                  >
+                    {copiedDiagnostics ? "Diagnostics copied" : "Copy diagnostic info"}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Primary Pay CTA */}
+            <button
+              type="button"
+              onClick={() => void handlePayNow()}
+              disabled={isBusy}
+              className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[14.5px] font-semibold text-white transition hover:bg-[#34352F] disabled:opacity-60"
+            >
+              {stage === "creating_order"
+                ? "Preparing Razorpay order..."
+                : stage === "checkout_open"
+                  ? "Complete payment in Razorpay..."
+                  : stage === "verifying"
+                    ? "Verifying payment signature..."
+                    : `Pay ${formatInr(checkoutSummary.priceInr)} with Razorpay`}
+            </button>
+
+            <p className="mt-3 text-center font-['Space_Grotesk'] text-[12px] text-[#85877F]">
+              Secured by Razorpay · UPI, cards, and netbanking supported
+            </p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
