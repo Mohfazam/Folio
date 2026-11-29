@@ -8,6 +8,7 @@ import { activeCallRegistry } from "../session/ActiveCallRegistry.js";
 import { requireCallingServiceAuth } from "../middleware/serviceAuth.js";
 import { requirePlivoWebhookAuth } from "../middleware/plivoAuth.js";
 import { previewAudioRouter } from "./preview-audio.js";
+import { getProviderHealthReport } from "../monitoring/providerHealth.js";
 
 export function registerRoutes(app: Express) {
   // Public audio preview endpoint for wideband web playback
@@ -30,6 +31,17 @@ export function registerRoutes(app: Express) {
 
   // Comprehensive metrics & monitoring
   app.get("/metrics", requireCallingServiceAuth, metricsRoute);
+
+  // Provider health, balance & model availability probe (admin-only via backend)
+  app.get("/health/providers", requireCallingServiceAuth, async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === "1" || req.query.refresh === "true";
+      const report = await getProviderHealthReport(forceRefresh);
+      res.json({ ok: true, ...report });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message ?? "Provider health probe failed" });
+    }
+  });
 
   // Health check endpoint
   app.get("/health", (_req, res) => {
