@@ -338,16 +338,16 @@ export function createConversationSession(
     const controller = new AbortController();
     const turnStartedAt = performance.now();
 
-    // ── Dynamic language detection ──────────────────────────────
-    // Priority: STT-detected language > text-based detection > previous language
-    const sttDetected = language ? normalizeLanguageCode(language) : null;
-    const textDetected = detectLanguageFromText(trimmed);
-    const activeLanguage = sttDetected || textDetected || currentLanguage;
+    // ── Locked per-call language with explicit switch support ────
+    // Keep the call's configured language locked to prevent TTS reconnect spikes on short utterances,
+    // switching only when the caller explicitly requests a different language.
+    const explicitSwitch = isLanguageSwitchIntent(trimmed) ? detectLanguageFromText(trimmed) : null;
+    const activeLanguage = explicitSwitch || currentLanguage;
 
-    // Update session-wide language if we detected an actual change
+    // Update session-wide language only when caller explicitly requests a switch
     const isLanguageSwitch = activeLanguage !== previousLanguage;
     if (isLanguageSwitch) {
-      console.log(`${tag} 🌐 Language switched: ${previousLanguage} → ${activeLanguage}`);
+      console.log(`${tag} 🌐 Explicit language switch: ${previousLanguage} → ${activeLanguage}`);
       currentLanguage = activeLanguage;
     }
 
@@ -778,7 +778,7 @@ export function createConversationSession(
           if (session && stt === session) handleSttFailure(message, session);
           else connectionError = message;
         },
-      });
+      }, currentLanguage);
 
       if (connectionError) throw new Error(connectionError);
       if (closed) {
