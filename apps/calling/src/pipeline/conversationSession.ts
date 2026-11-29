@@ -585,8 +585,10 @@ export function createConversationSession(
   }
 
   function interruptForCallerSpeech(force = false) {
+    if (!force && !turnInProgress && !isAgentSpeaking()) return;
     if (!force && turnInProgress && turnInterrupted) return;
     if (turnInProgress) turnInterrupted = true;
+    agentSpeakingUntil = 0;
     generationId++;
     activeTurn?.abort();
     activeTurn = null;
@@ -837,6 +839,7 @@ export function createConversationSession(
     close() {
       if (closed) return; // idempotent
       closed = true;
+      agentSpeakingUntil = 0;
       clearTimeout(maxDurationTimer);
       if (sttReconnectTimer) clearTimeout(sttReconnectTimer);
       silenceWatchdog?.stop();
