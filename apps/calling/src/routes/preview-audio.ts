@@ -82,9 +82,42 @@ previewAudioRouter.get("/preview/audio", async (req: Request, res: Response) => 
 
     const range = req.headers.range;
     if (range) {
-      const parts = range.replace(/bytes=/, "").split("-");
-      const start = parseInt(parts[0] || "0", 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : wavBuffer.length - 1;
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+      if (!match || (!match[1] && !match[2])) {
+        res.set("Content-Range", `bytes */${wavBuffer.length}`);
+        return res.status(416).end();
+      }
+
+      const rawStart = match[1];
+      const rawEnd = match[2];
+      let start: number;
+      let end: number;
+
+      if (!rawStart && rawEnd) {
+        // Suffix byte range: bytes=-500
+        const suffixLen = Number.parseInt(rawEnd, 10);
+        if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+          res.set("Content-Range", `bytes */${wavBuffer.length}`);
+          return res.status(416).end();
+        }
+        start = Math.max(0, wavBuffer.length - suffixLen);
+        end = wavBuffer.length - 1;
+      } else {
+        start = Number.parseInt(rawStart!, 10);
+        end = rawEnd ? Math.min(Number.parseInt(rawEnd, 10), wavBuffer.length - 1) : wavBuffer.length - 1;
+      }
+
+      if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        start < 0 ||
+        start >= wavBuffer.length ||
+        start > end
+      ) {
+        res.set("Content-Range", `bytes */${wavBuffer.length}`);
+        return res.status(416).end();
+      }
+
       const chunkSize = end - start + 1;
       const sliced = wavBuffer.subarray(start, end + 1);
 
