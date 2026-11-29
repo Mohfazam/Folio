@@ -81,17 +81,15 @@ export async function initiateOutboundCall(params?: InitiateCallParams) {
       answer_method: "POST",
       hangup_url: hangupUrl,
       hangup_method: "POST",
+      ring_timeout: 45,
       time_limit: Math.min(Math.max(Math.floor(maxDurationSeconds ?? 900), 30), 900),
     };
 
     if (recordCall) {
       callCreateOptions.record = true;
       callCreateOptions.record_when_answer = true;
-      callCreateOptions.recordWhenAnswer = true;
       callCreateOptions.recording_callback_url = `${env.publicUrl}/plivo-recording`;
-      callCreateOptions.recordingCallbackUrl = `${env.publicUrl}/plivo-recording`;
       callCreateOptions.recording_callback_method = "POST";
-      callCreateOptions.recordingCallbackMethod = "POST";
     }
 
     const plivoResponse = await plivoClient.calls.create(
