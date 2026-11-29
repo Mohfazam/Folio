@@ -41,9 +41,15 @@ const STT_RECONNECT_MAX_ATTEMPTS = 2;
 const STT_RECONNECT_DELAY_MS = 1500;
 const EMPTY_REPLY_FALLBACK_EN = "I'm sorry, I didn't catch that. Could you please repeat?";
 const EMPTY_REPLY_FALLBACK_HI = "Maaf kijiye, kya aap ek baar phir se bol sakte hain?";
+const PROVIDER_OUTAGE_EXIT_EN = "We are experiencing a brief system update right now. Let me have our team call you right back.";
+const PROVIDER_OUTAGE_EXIT_HI = "Abhi hamare system me ek chhota update chal raha hai. Hamari team aapko turant wapas call karegi.";
 
 function getEmptyReplyFallback(lang?: string): string {
   return lang?.toLowerCase().startsWith("hi") ? EMPTY_REPLY_FALLBACK_HI : EMPTY_REPLY_FALLBACK_EN;
+}
+
+function getProviderOutageExit(lang?: string): string {
+  return lang?.toLowerCase().startsWith("hi") ? PROVIDER_OUTAGE_EXIT_HI : PROVIDER_OUTAGE_EXIT_EN;
 }
 
 function isNoiseOrFiller(text: string): boolean {
@@ -82,6 +88,7 @@ export function createConversationSession(
   let sttConnectedOnce = false;
   let greetingStarted = false;
   let greetingDelivered = false;
+  let consecutiveModelFailures = 0;
   let currentLanguage = normalizeLanguageCode(options?.language ?? options?.sessionState?.language);
   const speaker = options?.speaker ?? options?.sessionState?.voiceId ?? "priya";
   const speechRate = typeof options?.speechRate === "number"
@@ -442,12 +449,22 @@ export function createConversationSession(
 
       if (closed || generationId !== currentGen) return;
 
-      // ── Empty reply safety net: if Gemini returned nothing, speak a fallback ──
+      // ── Empty reply safety net / circuit breaker ──
       if (!reply.trim() && sentenceCount === 0 && !turnInterrupted && !controller.signal.aborted) {
-        console.warn(`${tag} ⚠️ Gemini returned empty reply — speaking fallback`);
+        consecutiveModelFailures++;
+        console.warn(`${tag} ⚠️ Gemini returned empty reply (${consecutiveModelFailures}/2) — speaking fallback`);
         metricsCollector.recordEmptyReplyFallback();
         options?.sessionState?.recordError("model", "model_empty", "Gemini returned empty response");
-        const fallbackText = getEmptyReplyFallback(activeLanguage);
+
+        const isOutage = consecutiveModelFailures >= 2;
+        if (isOutage) {
+          console.error(`${tag} 🚨 [CRITICAL PROVIDER FAILURE] Consecutive Gemini empty/failed responses — tripping circuit breaker and ending call`);
+        }
+
+        const fallbackText = isOutage
+          ? getProviderOutageExit(activeLanguage)
+          : getEmptyReplyFallback(activeLanguage);
+
         const fallbackAudio = await convertTextToSpeech(fallbackText, {
           speaker,
           languageCode: activeLanguage,
@@ -457,9 +474,17 @@ export function createConversationSession(
           playAgentAudio(fallbackAudio);
           history.push({ role: "assistant", content: fallbackText });
           options?.sessionState?.addAssistantTurn(fallbackText);
+          if (isOutage && callbacks.hangup) {
+            const waitMs = Math.max(800, Math.round((fallbackAudio.length / 8000) * 1000) + 250);
+            setTimeout(() => {
+              if (!closed) callbacks.hangup?.("Upstream LLM provider failure circuit breaker");
+            }, waitMs);
+          }
         }
         return;
       }
+
+      consecutiveModelFailures = 0;
 
       if (tts) {
         await tts.finish();
