@@ -4,10 +4,14 @@ export function ToastNotice({
   message,
   tone = "success",
   onDismiss,
+  actionLabel,
+  onAction,
 }: {
   message: string | null | undefined;
   tone?: "success" | "error";
   onDismiss?: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   if (!message) return null;
 
@@ -25,6 +29,15 @@ export function ToastNotice({
           aria-hidden="true"
         />
         <span>{message}</span>
+        {actionLabel && onAction ? (
+          <button
+            type="button"
+            onClick={onAction}
+            className="ml-1 shrink-0 rounded-full px-2 py-1 font-semibold text-[#C4B5FD] transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C4B5FD]"
+          >
+            {actionLabel}
+          </button>
+        ) : null}
         {onDismiss ? (
           <button
             type="button"
