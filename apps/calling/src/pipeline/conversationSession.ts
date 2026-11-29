@@ -39,12 +39,19 @@ const MAX_BUFFERED_CHUNKS = 500; // ~10 seconds of 20ms chunks
 const MAX_CALL_DURATION_MS = 12 * 60 * 1000; // 12 minutes (Plivo limit is 15min)
 const STT_RECONNECT_MAX_ATTEMPTS = 2;
 const STT_RECONNECT_DELAY_MS = 1500;
-const EMPTY_REPLY_FALLBACK = "I'm sorry, I didn't catch that. Could you please repeat?";
+const EMPTY_REPLY_FALLBACK_EN = "I'm sorry, I didn't catch that. Could you please repeat?";
+const EMPTY_REPLY_FALLBACK_HI = "Maaf kijiye, kya aap ek baar phir se bol sakte hain?";
+
+function getEmptyReplyFallback(lang?: string): string {
+  return lang?.toLowerCase().startsWith("hi") ? EMPTY_REPLY_FALLBACK_HI : EMPTY_REPLY_FALLBACK_EN;
+}
 
 function isNoiseOrFiller(text: string): boolean {
-  const clean = text.replace(/\[.*?\]/g, "").replace(/[^\w\s]/g, "").trim().toLowerCase();
+  const clean = text.replace(/\[.*?\]/g, "").replace(/[^\p{L}\p{N}\s]/gu, "").trim().toLowerCase();
   if (!clean) return true; // pure punctuation or tags like [noise]
-  if (clean.length <= 2 && !["no", "hi", "ok", "ya"].includes(clean)) return true;
+  // Only filter ultra-short ASCII fragments (1-2 chars); allow single-char/short Indic words
+  const isAscii = /^[\x00-\x7F]+$/.test(clean);
+  if (isAscii && clean.length <= 2 && !["no", "hi", "ok", "ya", "ha", "ji"].includes(clean)) return true;
   if (["uh", "um", "ah", "er", "hmm", "hm", "mhm", "huh"].includes(clean)) return true;
   return false;
 }
@@ -436,19 +443,20 @@ export function createConversationSession(
       if (closed || generationId !== currentGen) return;
 
       // ── Empty reply safety net: if Gemini returned nothing, speak a fallback ──
-      if (!reply.trim() && sentenceCount === 0) {
+      if (!reply.trim() && sentenceCount === 0 && !turnInterrupted && !controller.signal.aborted) {
         console.warn(`${tag} ⚠️ Gemini returned empty reply — speaking fallback`);
         metricsCollector.recordEmptyReplyFallback();
         options?.sessionState?.recordError("model", "model_empty", "Gemini returned empty response");
-        const fallbackAudio = await convertTextToSpeech(EMPTY_REPLY_FALLBACK, {
+        const fallbackText = getEmptyReplyFallback(activeLanguage);
+        const fallbackAudio = await convertTextToSpeech(fallbackText, {
           speaker,
           languageCode: activeLanguage,
           pace: speechRate,
         });
         if (!closed && generationId === currentGen) {
           playAgentAudio(fallbackAudio);
-          history.push({ role: "assistant", content: EMPTY_REPLY_FALLBACK });
-          options?.sessionState?.addAssistantTurn(EMPTY_REPLY_FALLBACK);
+          history.push({ role: "assistant", content: fallbackText });
+          options?.sessionState?.addAssistantTurn(fallbackText);
         }
         return;
       }
@@ -525,14 +533,15 @@ export function createConversationSession(
         options?.sessionState?.recordError("model", "model_request", err?.message ?? "Pipeline error");
         // Safety audio fallback so caller never experiences dead air
         try {
-          const fallbackAudio = await convertTextToSpeech(EMPTY_REPLY_FALLBACK, {
+          const fallbackText = getEmptyReplyFallback(activeLanguage);
+          const fallbackAudio = await convertTextToSpeech(fallbackText, {
             speaker,
             languageCode: activeLanguage,
             pace: speechRate,
           });
           if (!closed && generationId === currentGen) {
             playAgentAudio(fallbackAudio);
-            history.push({ role: "assistant", content: EMPTY_REPLY_FALLBACK });
+            history.push({ role: "assistant", content: fallbackText });
           }
         } catch {}
       }
