@@ -22,6 +22,9 @@ export interface InitiateCallParams {
 
 export async function initiateOutboundCall(params?: InitiateCallParams) {
   const targetPhone = params?.phoneNumber || env.myTestPhoneNumber;
+  if (!targetPhone) {
+    throw new Error("Missing phoneNumber (and MY_TEST_PHONE_NUMBER is not set)");
+  }
   const clientId = params?.clientId || "default-client";
   const contactId = params?.contactId || "test-contact";
   const campaignId = params?.campaignId;
