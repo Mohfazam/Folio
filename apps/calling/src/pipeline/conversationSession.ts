@@ -654,7 +654,8 @@ export function createConversationSession(
           // Do not barge-in before the opening greeting has actually started playing
           if (!greetingDelivered) return;
           const trimmed = text?.trim();
-          if (!trimmed || isNoiseOrFiller(trimmed) || !turnInProgress) return;
+          if (!trimmed || isNoiseOrFiller(trimmed)) return;
+          if (!turnInProgress && !isAgentSpeaking()) return;
 
           // Filter acoustic echo, passive backchannels, room chatter, and TV noise
           // while allowing clear interruption commands and substantive caller turns
