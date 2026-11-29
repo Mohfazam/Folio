@@ -1656,7 +1656,7 @@ export function ContactsDashboard({
     if (deletingId || pendingDeleteContact || pendingContactDeletion) return;
     const confirmationMessage = contact.optOut
       ? `Delete ${displayName(contact)} from this workspace? This also removes the contact's do-not-call suppression record after the 5-second undo window. Proceed only if your retention policy allows it.`
-      : `Delete ${displayName(contact)} from this workspace? You can undo this deletion for 5 seconds.`;
+      : `Delete ${displayName(contact)} from this workspace?`;
     setPendingDeleteContact({ contact, confirmationMessage });
   }
 
