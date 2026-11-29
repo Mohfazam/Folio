@@ -24,7 +24,7 @@ export interface SttSession {
 // that moment arrives as a "transcript.final" message.
 export async function openSttSession(handlers: SttHandlers, languageCode = "en-IN"): Promise<SttSession> {
   const socket = await sarvam.speechToTextRealtimeStreaming.connect({
-    language_code: languageCode,
+    language_code: languageCode as any,
     model: "saaras:v3-realtime",
     encoding: "mulaw",
     sample_rate: "8000",
