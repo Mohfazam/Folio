@@ -489,8 +489,9 @@ export function createConversationSession(
         history.filter((h) => h.role === "assistant").length;
 
       const hasHangupToken = /\[(?:HANGUP|END_CALL|HANG_UP)\]/i.test(reply);
+      const allowAiHangup = hasHangupToken && assistantTurns >= 3;
       const isLanguageIntent = isLanguageSwitch || isLanguageSwitchIntent(trimmed);
-      const shouldHangup = (isExplicitCallerExit || hasHangupToken) && !isLanguageIntent;
+      const shouldHangup = (isExplicitCallerExit || allowAiHangup) && !isLanguageIntent;
 
       const cleanReply = reply.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
 
