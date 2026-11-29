@@ -68,6 +68,7 @@ export function createConversationSession(
   let activeTurn: AbortController | null = null;
   let turnInProgress = false; // serialize turns to prevent history corruption
   let turnInterrupted = false;
+  let agentSpeakingUntil = 0; // epoch ms when queued Plivo audio playback completes
   let queuedTurn: { text: string; language?: string } | null = null;
   let sttReconnectAttempts = 0;
   let sttConnecting = false;
@@ -93,6 +94,17 @@ export function createConversationSession(
   const history: { role: "user" | "assistant"; content: string }[] = [];
 
   const sessionStartTime = performance.now();
+
+  function isAgentSpeaking(): boolean {
+    return Date.now() < agentSpeakingUntil;
+  }
+
+  function playAgentAudio(audio: Buffer): void {
+    const now = Date.now();
+    const durationMs = Math.round((audio.length / 8000) * 1000);
+    agentSpeakingUntil = (agentSpeakingUntil > now ? agentSpeakingUntil : now) + durationMs;
+    callbacks.playAudio(audio);
+  }
 
   silenceWatchdog = new SilenceWatchdog(
     {
