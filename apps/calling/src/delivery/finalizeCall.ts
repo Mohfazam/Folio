@@ -16,28 +16,26 @@ export async function dispatchEndedRecord(
   record: ActiveCallRecord,
   options?: FinalizeCallOptions
 ): Promise<void> {
-  const status = record.sessionState.status ?? "completed";
-  const durSec = options?.durationSeconds ?? record.sessionState.durationSeconds ?? 0;
+  if (options?.recordingUrl) {
+    record.sessionState.setRecording({
+      available: true,
+      storageKey: options.recordingUrl,
+      durationSeconds: options.durationSeconds || undefined,
+      mimeType: "audio/mp3",
+    });
+  }
+
+  const result = await dispatchCallCompleted(record.sessionState);
+  const durSec = options?.durationSeconds ?? result.durationSeconds ?? 0;
 
   metricsCollector.recordCallEnded(
-    status,
+    result.status,
     durSec,
     options?.hangupCause,
     record.requestId,
     record.phoneNumber,
     record.sessionState.transcript.length
   );
-
-  if (options?.recordingUrl) {
-    record.sessionState.setRecording({
-      available: true,
-      storageKey: options.recordingUrl,
-      durationSeconds: durSec || undefined,
-      mimeType: "audio/mp3",
-    });
-  }
-
-  await dispatchCallCompleted(record.sessionState);
 }
 
 /**

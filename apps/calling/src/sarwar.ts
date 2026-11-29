@@ -9,7 +9,7 @@ import { dispatchEndedRecord, finalizeCall } from "./delivery/finalizeCall.js";
 export function startServer() {
   activeCallRegistry.setAutoEndedHandler((record) => {
     void dispatchEndedRecord(record, {
-      hangupCause: record.sessionState.terminationReason || "Stale call expired",
+      hangupCause: "Stale call expired",
     }).catch((err) => {
       console.error(`[server] Stale call delivery error:`, err?.message ?? err);
     });
