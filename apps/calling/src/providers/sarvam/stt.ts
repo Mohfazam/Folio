@@ -32,7 +32,7 @@ export async function openSttSession(handlers: SttHandlers): Promise<SttSession>
     threshold: "0.40",
     min_speech_duration_ms: "150",
     prefix_padding_ms: "120",
-    silence_duration_ms: "260",
+    silence_duration_ms: "600",
     "Api-Subscription-Key": KEY,
     debug: false,
   });
