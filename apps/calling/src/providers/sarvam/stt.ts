@@ -22,9 +22,9 @@ export interface SttSession {
 // Opens ONE realtime STT connection for ONE call.
 // Sarvam's own voice-activity detection decides when the caller's turn ends:
 // that moment arrives as a "transcript.final" message.
-export async function openSttSession(handlers: SttHandlers): Promise<SttSession> {
+export async function openSttSession(handlers: SttHandlers, languageCode = "en-IN"): Promise<SttSession> {
   const socket = await sarvam.speechToTextRealtimeStreaming.connect({
-    language_code: "auto",
+    language_code: languageCode,
     model: "saaras:v3-realtime",
     encoding: "mulaw",
     sample_rate: "8000",
