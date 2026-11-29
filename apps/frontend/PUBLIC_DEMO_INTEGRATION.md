@@ -23,7 +23,7 @@ Set these values in the backend deployment:
 - `PUBLIC_DEMO_AGENT_VOICE_ID` optional Sarvam Bulbul v3 speaker ID. Defaults to `priya`. Supported IDs are validated by the calling service.
 - `PUBLIC_DEMO_AGENT_NAME` optional showcase persona name. Defaults to `Aarohi`.
 
-Set `PUBLIC_DEMO_CLIENT_ID` on the calling service too. The calling service uses it to mask public-demo destination numbers in operational logs. Set `PUBLIC_DEMO_GEMINI_MODEL=gemini-2.5-flash` there to use the higher-capability showcase model. If it is unavailable for your API key, the runtime falls back to the existing primary model. The public showcase uses the existing Sarvam `saaras:v3-realtime` STT and `bulbul:v3` TTS pipeline with a server-owned voice speaker; no visitor can change these settings.
+Set `PUBLIC_DEMO_CLIENT_ID` on the calling service too. The calling service uses it to mask public-demo destination numbers in operational logs. Set `PUBLIC_DEMO_GEMINI_MODEL=gemini-3.5-flash` there to use the higher-capability showcase model. If it is unavailable for your API key, the runtime falls back to the existing primary model. The public showcase uses the existing Sarvam `saaras:v3-realtime` STT and `bulbul:v3` TTS pipeline with a server-owned voice speaker; no visitor can change these settings.
 
 Generate the shared secret with a password manager or `openssl rand -hex 32`. Do not commit it. Do not expose it through a `NEXT_PUBLIC_` variable.
 
