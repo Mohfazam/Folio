@@ -4,8 +4,17 @@ import cors from "cors";
 import { registerRoutes } from "./routes/index.js";
 import { attachMediaStream } from "./routes/media-stream.js";
 import { activeCallRegistry } from "./session/ActiveCallRegistry.js";
+import { dispatchEndedRecord, finalizeCall } from "./delivery/finalizeCall.js";
 
 export function startServer() {
+  activeCallRegistry.setAutoEndedHandler((record) => {
+    void dispatchEndedRecord(record, {
+      hangupCause: record.sessionState.terminationReason || "Stale call expired",
+    }).catch((err) => {
+      console.error(`[server] Stale call delivery error:`, err?.message ?? err);
+    });
+  });
+
   const app = express();
 
   // Trust first proxy hop (Railway, Fly.io, Cloudflare)
@@ -38,18 +47,20 @@ export function startServer() {
 
     const activeCalls = activeCallRegistry.getAllActive();
     if (activeCalls.length > 0) {
-      console.log(`[server] ⚠️ ${activeCalls.length} active call(s) in progress — marking as interrupted...`);
-      for (const call of activeCalls) {
-        activeCallRegistry.markEnded(
-          call.requestId,
-          "interrupted",
-          `Server shutdown (${signal})`
-        );
-      }
+      console.log(`[server] ⚠️ ${activeCalls.length} active call(s) in progress — finalizing and delivering results...`);
+      const deliveries = Promise.allSettled(
+        activeCalls.map((call) =>
+          finalizeCall(call.requestId, "interrupted", `Server shutdown (${signal})`, {
+            hangupCause: `Server shutdown (${signal})`,
+          })
+        )
+      );
 
-      // Give 3 seconds for webhook deliveries to fire
-      console.log(`[server] ⏳ Waiting 3s for webhook deliveries...`);
-      await new Promise((r) => setTimeout(r, 3000));
+      // Wait up to 3 seconds for webhook deliveries to complete
+      await Promise.race([
+        deliveries,
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
     }
 
     server.close(() => {
