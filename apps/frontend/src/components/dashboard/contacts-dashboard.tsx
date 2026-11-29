@@ -1282,9 +1282,18 @@ export function ContactsDashboard({
     mode: EditorMode;
     contact: ContactRecord | null;
   } | null>(null);
+  const contactEditorRef = useRef<HTMLDivElement | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingContactDeletion, setPendingContactDeletion] =
     useState<PendingContactDeletion | null>(null);
+
+  useEffect(() => {
+    if (!editor) return;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+    contactEditorRef.current?.scrollIntoView({ behavior, block: "start" });
+  }, [editor]);
 
   useEffect(() => {
     if (!notice || pendingContactDeletion?.undoable) return;
@@ -1838,13 +1847,15 @@ export function ContactsDashboard({
       ) : null}
 
       {editor ? (
-        <ContactEditor
-          key={`${editor.mode}-${editor.contact?.id ?? "new"}`}
-          mode={editor.mode}
-          contact={editor.contact}
-          onCancel={() => setEditor(null)}
-          onSaved={handleSaved}
-        />
+        <div ref={contactEditorRef} className="scroll-mt-6">
+          <ContactEditor
+            key={`${editor.mode}-${editor.contact?.id ?? "new"}`}
+            mode={editor.mode}
+            contact={editor.contact}
+            onCancel={() => setEditor(null)}
+            onSaved={handleSaved}
+          />
+        </div>
       ) : null}
 
       {showImport ? (
