@@ -3307,8 +3307,8 @@ export function CampaignsDashboard({
             </h2>
             <p className="mt-2 font-['Space_Grotesk'] text-[14px] leading-[1.55] text-[#565B5B]">
               {deletingCampaign.status === "active"
-                ? "This campaign is currently active. Deleting it will stop any queued calls and permanently remove it from your workspace after a 5-second undo window."
-                : "This campaign will be removed from your workspace after a 5-second undo window. Other campaigns will not be affected."}
+                ? "This campaign is currently active. Deleting it will stop any queued calls and permanently remove it from your workspace."
+                : "This campaign will be removed from your workspace. Other campaigns will not be affected."}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
