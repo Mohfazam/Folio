@@ -50,14 +50,14 @@ export function isAcousticEcho(partialText: string, assistantSpeech?: string): b
 
   const callerWords = partialText
     .toLowerCase()
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
     .trim()
     .split(/\s+/)
     .filter((w) => w.length > 2);
 
   if (callerWords.length === 0) return false;
 
-  const assistantTextLower = assistantSpeech.toLowerCase().replace(/[^\w\s]/g, " ");
+  const assistantTextLower = assistantSpeech.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ");
   const assistantWords = new Set(assistantTextLower.split(/\s+/).filter(Boolean));
 
   let matchCount = 0;
