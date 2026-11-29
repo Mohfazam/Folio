@@ -119,7 +119,7 @@ export function createConversationSession(
             pace: speechRate,
           });
           if (!closed && !turnInProgress) {
-            callbacks.playAudio(audio);
+            playAgentAudio(audio);
             history.push({ role: "assistant", content: promptText });
             silenceWatchdog?.pause(Math.round((audio.length / 8000) * 1000) + 2000);
           }
@@ -137,7 +137,7 @@ export function createConversationSession(
             pace: speechRate,
           });
           if (!closed) {
-            callbacks.playAudio(audio);
+            playAgentAudio(audio);
           }
         } catch {}
         setTimeout(() => {
@@ -241,7 +241,7 @@ export function createConversationSession(
       if (closed || generationId !== currentGen) return;
 
       console.log(`${tag} 🔊 Playing greeting to caller (${audio.length} bytes)`);
-      callbacks.playAudio(audio);
+      playAgentAudio(audio);
       history.push({ role: "assistant", content: greetingText });
       options?.sessionState?.addAssistantTurn(greetingText);
       greetingDelivered = true;
@@ -263,7 +263,7 @@ export function createConversationSession(
           pace: speechRate,
         });
         if (!closed && generationId === currentGen) {
-          callbacks.playAudio(retryAudio);
+          playAgentAudio(retryAudio);
           history.push({ role: "assistant", content: fallbackText });
           options?.sessionState?.addAssistantTurn(fallbackText);
           greetingDelivered = true;
@@ -296,7 +296,7 @@ export function createConversationSession(
       });
 
       if (!closed && generationId === currentGen) {
-        callbacks.playAudio(audio);
+        playAgentAudio(audio);
         const immDurationMs = Math.round((audio.length / 8000) * 1000);
         silenceWatchdog?.pause(immDurationMs + 2000);
       }
