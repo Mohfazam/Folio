@@ -254,11 +254,15 @@ export function CallsDashboard({
   total,
   filters,
   initialError,
+  refreshCalls,
+  refreshingCalls,
 }: {
   calls: CallRecord[];
   total: number;
   filters: CallFilters;
   initialError: string | null;
+  refreshCalls: () => Promise<unknown>;
+  refreshingCalls: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -268,6 +272,7 @@ export function CallsDashboard({
   const [interestInput, setInterestInput] = useState(filters.interestLevel);
   const [startDateInput, setStartDateInput] = useState(filters.startDate);
   const [endDateInput, setEndDateInput] = useState(filters.endDate);
+  const [callRefreshError, setCallRefreshError] = useState<string | null>(null);
 
   useEffect(() => {
     setSearchInput(filters.search);
@@ -330,6 +335,17 @@ export function CallsDashboard({
     setStartDateInput("");
     setEndDateInput("");
     router.push("/dashboard/calls");
+  };
+
+  const handleRefreshCalls = async () => {
+    setCallRefreshError(null);
+    try {
+      await refreshCalls();
+    } catch (error) {
+      setCallRefreshError(
+        error instanceof Error ? error.message : "Call history could not be refreshed.",
+      );
+    }
   };
 
   const [liveRefreshKey, setLiveRefreshKey] = useState(0);
@@ -615,11 +631,40 @@ export function CallsDashboard({
 
       <section className="overflow-hidden rounded-[8px] border border-[#ECEBE5] bg-white">
         <div className="border-b border-[#ECEBE5] p-4 sm:p-5">
-          <div className="mb-4">
-            <h2 className="font-['Space_Grotesk'] text-[15px] font-semibold text-[#1B1C18] sm:text-[16px]">Call history</h2>
-            <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#85877F]">
-              Search and filter calls recorded in this workspace.
-            </p>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-['Space_Grotesk'] text-[15px] font-semibold text-[#1B1C18] sm:text-[16px]">Call history</h2>
+              <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#85877F]">
+                Search and filter calls recorded in this workspace.
+              </p>
+              {callRefreshError ? (
+                <p role="alert" className="mt-1 font-['Space_Grotesk'] text-[12px] text-[#A33A32]">
+                  {callRefreshError}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleRefreshCalls()}
+              disabled={refreshingCalls}
+              className="inline-flex h-9 items-center gap-2 rounded-[5px] border border-[#DCDDD6] bg-white px-3 font-['Space_Grotesk'] text-[13px] font-semibold text-[#444748] transition-colors hover:bg-[#F7F6F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className={`h-3.5 w-3.5 ${refreshingCalls ? "animate-spin" : ""}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 7v5h-5" />
+                <path d="M4.9 9a7.5 7.5 0 0 1 12.4-2L20 12M4 17v-5h5" />
+                <path d="M19.1 15a7.5 7.5 0 0 1-12.4 2L4 12" />
+              </svg>
+              {refreshingCalls ? "Refreshing…" : "Refresh"}
+            </button>
           </div>
 
           <form onSubmit={handleApplyCallFilters} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">

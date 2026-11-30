@@ -92,6 +92,8 @@ export function CallsQueryContainer({
       total={total}
       filters={filters}
       initialError={initialError}
+      refreshCalls={() => callsQuery.refetch({ throwOnError: true })}
+      refreshingCalls={callsQuery.isFetching}
     />
   );
 }
