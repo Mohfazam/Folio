@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { CallRequest, CallResult, CallStatus } from "../types/callTypes.js";
 import { CallSessionState } from "./CallSessionState.js";
 
@@ -25,6 +24,11 @@ class ActiveCallRegistry {
   private readonly callsByPhone = new Map<string, ActiveCallRecord>();
   private readonly callsByPlivoId = new Map<string, ActiveCallRecord>();
   private readonly callsByRequestId = new Map<string, ActiveCallRecord>();
+  private onAutoEnded?: (record: ActiveCallRecord) => void;
+
+  setAutoEndedHandler(handler: (record: ActiveCallRecord) => void): void {
+    this.onAutoEnded = handler;
+  }
 
   private displayPhone(record: ActiveCallRecord): string {
     if (process.env.PUBLIC_DEMO_CLIENT_ID && record.clientId === process.env.PUBLIC_DEMO_CLIENT_ID) {
@@ -108,17 +112,6 @@ class ActiveCallRegistry {
       record = this.callsByPlivoId.get(plivoCallId);
     }
 
-    if (!record && phoneNumber) {
-      // If no record exists yet (e.g. inbound call or external trigger), create one
-      const req: CallRequest = {
-        requestId: randomUUID(),
-        contactId: "unknown",
-        clientId: "default",
-        phoneNumber,
-      };
-      record = this.registerInitiation(req, requestUuid);
-    }
-
     if (record) {
       record.plivoCallId = plivoCallId;
       record.lastActivityAt = new Date();
@@ -148,10 +141,11 @@ class ActiveCallRegistry {
 
   /**
    * Mark call as ended and release concurrency lock for that phone number.
+   * Idempotent: returns undefined if the call was not found or was already ended.
    */
   markEnded(identifier: string, status?: CallStatus, reason?: string): ActiveCallRecord | undefined {
     const record = this.get(identifier);
-    if (!record) return undefined;
+    if (!record || record.phase === "ended") return undefined;
 
     record.phase = "ended";
     record.lastActivityAt = new Date();
@@ -202,16 +196,19 @@ class ActiveCallRegistry {
       // If initiating for more than 90 seconds without progress, assume call failed to connect
       if (record.phase === "initiating" && elapsed > 90_000) {
         console.warn(`[registry] ⚠️ Expiring stale initiating call ${record.requestId} for ${this.displayPhone(record)}`);
-        this.markEnded(record.requestId, "no_answer", "Initiation timed out before answer");
+        const ended = this.markEnded(record.requestId, "no_answer", "Initiation timed out before answer");
+        if (ended) this.onAutoEnded?.(ended);
       }
       // If in-progress for more than 15 minutes (Plivo time_limit), assume hangup webhook was lost
       if (record.phase === "in-progress" && elapsed > 15 * 60 * 1000) {
         console.warn(`[registry] ⚠️ Expiring stale in-progress call ${record.requestId} for ${this.displayPhone(record)} (${Math.round(elapsed / 60000)}min)`);
-        this.markEnded(record.requestId, "interrupted", "Call exceeded 15-minute in-progress limit (hangup webhook likely lost)");
+        const ended = this.markEnded(record.requestId, "interrupted", "Call exceeded 15-minute in-progress limit (hangup webhook likely lost)");
+        if (ended) this.onAutoEnded?.(ended);
       }
       // If call is older than 2 hours, clean it up regardless of phase
       if (elapsed > 2 * 60 * 60 * 1000) {
-        this.markEnded(record.requestId, "failed", "Call exceeded max allowed lifetime");
+        const ended = this.markEnded(record.requestId, "failed", "Call exceeded max allowed lifetime");
+        if (ended) this.onAutoEnded?.(ended);
       }
     }
   }

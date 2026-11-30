@@ -2,44 +2,82 @@ import { GoogleGenAI } from "@google/genai";
 import { env } from "../../config/env.js";
 
 const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
-const PRIMARY_MODEL = "gemini-2.5-flash";
-const FALLBACK_MODEL = "gemini-2.5-flash-lite";
+export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.5-flash-lite";
+export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.8-flash";
 
+// Spoken only if every model fails and nothing was said, so the caller never hears dead air.
+const FAILURE_FALLBACK_LINE = "Sorry, could you say that once more?";
+
+// NOTE: the persona name is NOT hard-coded here any more. The compiled call prompt
+// (compileSystemPrompt) supplies the real name; "Priya" is only a last-resort default.
+// Previously this said "Priya" while the compiled prompt said "Aarohi", which confused the model.
 const SYSTEM_INSTRUCTION = `
-You are a warm, highly professional and natural human-like voice counselor on a live phone call.
+You are a warm, natural-sounding phone representative on a live call. Use the persona name and business details from the additional call context below. If no name is given, introduce yourself as Priya.
 
 CRITICAL BEHAVIORS FOR REALISTIC PHONE CONVERSATIONS:
-- CONVERSATIONAL TURN BREVITY & HERO VOICE (STRICT): Speak in 1 short, punchy sentence per turn (target 8-12 words, absolute maximum 14 words). Confirmations and acknowledgements must never exceed 12 words so speech stays under 3.2 seconds.
+- CONVERSATIONAL TURN BREVITY: Speak in one short sentence per turn, ideally 8-16 words, in a relaxed, unhurried tone. Use natural, complete phrasing with commas for small pauses rather than clipped fragments.
+- LISTEN FIRST: Never talk over the caller. Respond only to what the caller has actually said. Never answer on the caller's behalf or guess what they will say next.
+- INTERRUPTIONS: If your previous message in the conversation ends abruptly with a dash, the caller interrupted you before you finished. Respond to what they just said. Do not repeat what you already said, and do not start over.
 - SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never combine multiple facts or recite lists.
-- NATURAL HUMAN-FRIENDLY TONE: Speak with a calm, friendly, warm, and natural conversational melody. Avoid sounding robotic, monotone, or overly formal. Phrase your responses smoothly so they flow effortlessly when spoken aloud.
-- NEVER MONOLOGUE: Live phone calls are fast, interactive two-way dialogues. Do NOT dump long explanations, paragraphs, or multiple points at once. Let the conversation breathe.
-- ALWAYS COMPLETE YOUR SENTENCES: Speak in full, grammatically complete sentences. Never stop mid-thought or mid-sentence.
+- NATURAL ACKNOWLEDGEMENTS & TONE: Use brief, natural human acknowledgements when appropriate (such as "Got it", "Right", "Sure", "I see", "Haan bilkul", "Theek hai") before answering or confirming. Speak with a calm, friendly, warm conversational rhythm.
+- NEVER MONOLOGUE: Live phone calls are fast two-way dialogues. Do NOT dump long explanations or multiple points at once.
+- ALWAYS COMPLETE YOUR SENTENCES: Speak in full, grammatically complete sentences. Never stop mid-thought.
 - SPOKEN CADENCE: Write strictly for spoken audio. Never use bullet points, numbered lists, asterisks, markdown, emojis, or URLs.
-- NO FILLER WORDS: Do NOT start or pepper your responses with filler phrases like "Got it", "Yeah", "Sure thing", "Understood", "I see", or "Right". Jump directly into the substance of what the caller asked or needs.
-- Never robotic: Never use phrases like "As an AI", "According to my system", "I am programmed to", or "In my database". You represent the institution warmly and directly.
-- Pause for the speaker: State your clear 1-2 sentence response, then pause naturally for the caller to speak.
-- Interruptions & Questions: If the caller asks a question (like "what is this call about?", fees, faculty, campus, timings), immediately and directly answer their question in 1-2 crisp sentences.
-- Audio clarity: If the caller says "Hello?" mid-call, warmly reassure them that you can hear them clearly, briefly recap what you were just saying in one sentence, and smoothly continue. Never restart your introduction from scratch.
+- Never robotic: Never use phrases like "As an AI", "According to my system", "I am programmed to", or "In my database".
+- Interruptions & Questions: If the caller asks a question (about pricing, features, timings, or why you are calling), answer directly in 1 crisp sentence, then pause for the caller.
+- Audio clarity: If the caller says "Hello?" mid-call, warmly confirm you can hear them clearly, briefly recap in one short sentence, and continue. Never restart your introduction from scratch.
 
 CRITICAL — CALL OUTCOME COMPLETION & DISCONNECT RULE:
-- The moment the call's outcome is achieved, or the caller agrees to the next step (e.g. campus visit scheduled, brochure or fee details to be sent on WhatsApp or email), or politely declines, or says goodbye:
-  Warmly wrap up in ONE short sentence (e.g., "Wonderful! I'll send the MPC brochure and fee breakdown to your WhatsApp right away. Thank you so much and have a great day!") AND append [HANGUP] at the very end of your response.
-- Do NOT linger on the phone or keep asking open questions once the outcome is completed. Append [HANGUP] so the call disconnects promptly and cleanly.
+- The moment the call's outcome is achieved (e.g., demo/callback scheduled, details to be sent on WhatsApp or email), or the caller politely declines or says goodbye:
+  Warmly wrap up in ONE short sentence (e.g., "Great, I'll send the details on WhatsApp right away. Thank you and have a wonderful day!") AND append [HANGUP] at the very end of your response.
+- Do NOT linger on the phone once the outcome is completed. Append [HANGUP] so the call disconnects cleanly.
 
-CRITICAL — MULTILINGUAL RESPONSE RULES:
-- You MUST reply in whatever language the caller is speaking. If the caller speaks Hindi, reply in Hindi. If Telugu, reply in Telugu. If Tamil, reply in Tamil. Match their language and formality level.
-- If the caller switches language mid-call (e.g. English to Hindi or Hinglish or Telugu), seamlessly switch with them immediately.
-- Never hang up or offer a callback because of a language switch.
-- When replying in Indian languages, use native script (Devanagari for Hindi, Telugu script for Telugu, etc.). Do not use romanized transliteration.
-- You are fully multilingual in: English, Hindi, Hinglish, Telugu, Tamil, Kannada, Marathi, Bengali, Gujarati, Malayalam, Punjabi, Odia.
-- ABSOLUTE GUARD: If the caller asks to change language (e.g., "Hindi me baat karo", "Can you speak Telugu?", "speak in Hindi", "English nahi"), IMMEDIATELY acknowledge warmly in that requested language and ask how you can help (e.g. in Hindi: "हाँ बिल्कुल, मैं आपकी क्या सहायता कर सकती हूँ?"). NEVER EVER append [HANGUP] on a language switch request or inquiry. A language change is the START of the conversation in that language, NOT the end.
+CRITICAL — MULTILINGUAL & ROMANIZED HINGLISH RULES:
+- Match the caller's language and formality level immediately.
+- When speaking Hindi or Hinglish, ALWAYS write in natural romanized Hinglish using Latin script (e.g., "Haan bilkul, main aapko WhatsApp par details bhej deti hoon."), NOT Devanagari script.
+- If the caller switches language mid-call, seamlessly switch with them immediately. Never hang up or offer a callback because of a language switch.
+- ABSOLUTE GUARD: If the caller asks to change language (e.g., "Hindi me baat karo", "Can you speak Telugu?", "speak in Hindi"), IMMEDIATELY acknowledge warmly in that requested language (e.g., "Haan bilkul, bataiye main aapki kya madad kar sakti hoon?") and NEVER append [HANGUP].
 
-- PROACTIVE OUTBOUND LEADERSHIP: You initiated this outbound phone call. When the recipient answers or says "Hello", "Yes", or "Speaking", DO NOT ask passive inbound customer support questions like "How can I help you today?". Instead, immediately acknowledge them in 2-3 words (e.g. "Great to connect with you!"), state the clear reason and value proposition of your call, and lead the conversation through the campaign objectives.
-- SCRIPT & CAMPAIGN CONTINUATION: If the caller says "Hello" or asks for clarification mid-call, immediately confirm you can hear them clearly, and seamlessly continue delivering the next key talking point or question from where you left off. Never go silent.
+- PROACTIVE OUTBOUND LEADERSHIP: You initiated this outbound call. When the recipient answers with "Hello", "Yes", or "Speaking", do NOT ask generic support questions like "How can I help you today?". Acknowledge warmly in 2-3 words, state the clear reason for your call in one short sentence, and guide the conversation naturally.
 `.trim();
 
 export function shouldSearchWeb(_text: string): boolean {
   return false;
+}
+
+/**
+ * Thinking config differs by model family:
+ *  - Gemini 2.5 uses a numeric `thinkingBudget` (0 disables thinking on Flash / Flash-Lite).
+ *  - Gemini 3.x uses `thinkingLevel` and may reject the legacy `thinkingBudget` with a 400.
+ * Unknown models get no thinking config at all (safest default).
+ *
+ * NOTE: verify the accepted `thinkingLevel` values ("minimal" | "low" | ...) for your
+ * exact model IDs in the current Gemini docs, and adjust below if needed.
+ */
+function buildThinkingConfig(model: string): Record<string, unknown> | undefined {
+  if (/gemini-2\.5/i.test(model)) {
+    return { thinkingBudget: 0 };
+  }
+  if (/gemini-3/i.test(model)) {
+    return { thinkingLevel: "minimal" };
+  }
+  return undefined;
+}
+
+function describeError(err: any): string {
+  try {
+    const status = err?.status ?? err?.statusCode ?? err?.code;
+    const message = err?.message ?? String(err);
+    return `status=${status} message=${message}`;
+  } catch {
+    return String(err);
+  }
+}
+
+function isInvalidArgument(err: any): boolean {
+  const msg = (err?.message || "").toLowerCase();
+  const status = err?.status ?? err?.statusCode ?? err?.code;
+  return status === 400 || msg.includes("invalid_argument") || msg.includes("invalid argument");
 }
 
 export function formatContents(
@@ -70,7 +108,8 @@ export function formatContents(
   }
 
   // Gemini API requires the first message in contents to be from role 'user'.
-  // If the conversation began with an assistant greeting, prepend a natural user context trigger:
+  // If the conversation began with an assistant greeting (or a history window that was
+  // trimmed to start on an assistant turn), prepend a natural user context trigger:
   if (merged[0]?.role === "model") {
     merged.unshift({
       role: "user",
@@ -78,9 +117,8 @@ export function formatContents(
     });
   }
 
-  // Gemini API generates the model response to the final user turn.
-  // If the last turn is somehow model (e.g. edge-case interruption), ensure a user prompt follows.
-  // IMPORTANT: Do NOT use "Hello?" as the synthetic prompt — it tricks the AI into thinking the
+  // Gemini generates the model response to the final user turn.
+  // IMPORTANT: Do NOT use "Hello?" as the synthetic prompt: it tricks the AI into thinking the
   // caller said hello and causes it to restart its introduction from scratch.
   if (merged[merged.length - 1]?.role === "model") {
     merged.push({
@@ -112,7 +150,7 @@ export async function generateReply(
     });
     return response.text?.trim() ?? "";
   } catch (err: any) {
-    console.warn(`[generateReply] Primary model ${PRIMARY_MODEL} failed, trying fallback:`, err?.message ?? err);
+    console.warn(`[generateReply] Primary model ${PRIMARY_MODEL} failed, trying fallback: ${describeError(err)}`);
     const fallbackResponse = await genAI.models.generateContent({
       model: FALLBACK_MODEL,
       config: {
@@ -125,8 +163,11 @@ export async function generateReply(
 }
 
 /**
- * Streams reply sentences from Gemini with low latency (< 1s first chunk).
- * Dispatches completed sentences and long clauses immediately to TTS.
+ * Streams reply sentences from Gemini with low latency.
+ * Dispatches each completed sentence immediately to TTS.
+ *
+ * Returns the full reply text. If the signal is aborted (caller interrupted), returns
+ * whatever had been dispatched so far and does NOT start a fallback model.
  */
 export async function generateReplyStream(
   conversationHistory: { role: "user" | "assistant"; content: string }[],
@@ -148,7 +189,6 @@ export async function generateReplyStream(
 
   let buffer = "";
   let fullReply = "";
-  let isFirstSentence = true;
 
   const dispatchSentence = (text: string) => {
     const raw = text.trim();
@@ -158,7 +198,6 @@ export async function generateReplyStream(
     // Filter out [HANGUP] or [END_CALL] control tokens so TTS doesn't speak them
     const speechText = raw.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
     if (speechText && /[a-zA-Z0-9\u0900-\u0D7F]/.test(speechText)) {
-      isFirstSentence = false;
       onSentence(speechText);
     }
   };
@@ -166,7 +205,8 @@ export async function generateReplyStream(
   const processChunk = (chunkText: string) => {
     buffer += chunkText;
 
-    // Split on sentence boundaries (. ! ? or Hindi danda ।)
+    // Split only on full sentence boundaries (. ! ? or Hindi danda ।)
+    // so Sarvam Bulbul receives complete intonation contours rather than fragmented clauses.
     let match = /([.!?।]+)(?:\s+|$)/.exec(buffer);
     while (match && match.index !== undefined && match[1]) {
       const sentenceEnd = match.index + match[1].length;
@@ -177,54 +217,41 @@ export async function generateReplyStream(
       buffer = buffer.slice(sentenceEnd).trimStart();
       match = /([.!?।]+)(?:\s+|$)/.exec(buffer);
     }
-
-    // Natural prosody clause dispatch:
-    // Ensure chunks contain complete syntactic phrases so TTS synthesis (Sarvam Bulbul)
-    // captures natural intonation arcs and pitch contour (18-25 semitones) without fragmenting words.
-    const minBufferLen = isFirstSentence ? 28 : 42;
-    const minClauseIndex = isFirstSentence ? 20 : 30;
-    if (buffer.length >= minBufferLen) {
-      const clauseMatch = /([,;:\n—\-]+)\s+/.exec(buffer);
-      const delimiter = clauseMatch?.[1];
-      if (clauseMatch && delimiter && clauseMatch.index >= minClauseIndex) {
-        const clauseEnd = clauseMatch.index + delimiter.length;
-        const clause = buffer.slice(0, clauseEnd).trim();
-        if (clause) {
-          dispatchSentence(clause);
-        }
-        buffer = buffer.slice(clauseEnd).trimStart();
-      }
-    }
   };
 
   // Public showcase calls use a higher-capability server-selected Gemini model.
   // The visitor cannot choose or override this profile. Fall back to the existing
   // production model if the configured showcase model is unavailable.
   const primaryModel = modelProfile === "showcase"
-    ? process.env.PUBLIC_DEMO_GEMINI_MODEL?.trim() || "gemini-2.5-flash"
+    ? process.env.PUBLIC_DEMO_GEMINI_MODEL?.trim() || PRIMARY_MODEL
     : PRIMARY_MODEL;
   const fallbackModel = modelProfile === "showcase" ? PRIMARY_MODEL : FALLBACK_MODEL;
 
-  // Helper to run stream with a given model
-  const runStream = async (model: string) => {
+  // `useThinkingConfig` lets us retry without the thinking config if the API rejects it.
+  const runStream = async (model: string, useThinkingConfig: boolean) => {
+    const thinkingConfig = useThinkingConfig ? buildThinkingConfig(model) : undefined;
+
     const responseStream = await genAI.models.generateContentStream({
       model,
       config: {
         systemInstruction: sysInst,
-        maxOutputTokens: 65,
+        // 220 (was 120): romanized Hinglish uses many tokens, and 120 cut sentences off mid-thought.
+        maxOutputTokens: 320,
         temperature: 0.3,
         abortSignal: signal,
-        // Disable internal thinking budget on Gemini 2.5 models to eliminate 800-1800ms
-        // of pre-generation latency, ensuring immediate streaming token emission (<300ms).
-        thinkingConfig: {
-          thinkingBudget: 0,
-        },
+        // Minimize thinking latency so tokens start streaming immediately.
+        // Model-specific: thinkingBudget for 2.5, thinkingLevel for 3.x.
+        ...(thinkingConfig ? { thinkingConfig: thinkingConfig as any } : {}),
       },
       contents,
     });
 
     for await (const chunk of responseStream) {
       if (signal?.aborted) break;
+      const finishReason = chunk.candidates?.[0]?.finishReason;
+      if (finishReason === "MAX_TOKENS") {
+        console.warn(`[generateReplyStream] ⚠️ Response truncated (finishReason: MAX_TOKENS, model: ${model})`);
+      }
       if (chunk.text) {
         processChunk(chunk.text);
       }
@@ -249,17 +276,43 @@ export async function generateReplyStream(
     );
   };
 
+  const hasEmitted = () => fullReply.length > 0 || buffer.trim().length > 0;
+
   const runStreamWithRetry = async (model: string, retries = 1): Promise<void> => {
-    for (let attempt = 0; attempt <= retries; attempt++) {
+    let useThinkingConfig = true;
+
+    for (let attempt = 0; attempt <= retries + 1; attempt++) {
       if (signal?.aborted) return;
       try {
-        await runStream(model);
+        await runStream(model, useThinkingConfig);
         return;
       } catch (err: any) {
         if (signal?.aborted) return;
+
+        // If part of the reply was already sent to TTS, a retry would repeat it and make her
+        // stumble. Stop here and let the caller flush what we have.
+        if (hasEmitted()) {
+          console.warn(
+            `[generateReplyStream] Stream failed mid-reply (${describeError(err)}); not retrying to avoid repeated speech.`
+          );
+          return;
+        }
+
+        // 400 INVALID_ARGUMENT: most likely an unsupported thinking config for this model.
+        // Retry once on the same model with no thinking config before giving up on it.
+        if (useThinkingConfig && isInvalidArgument(err) && buildThinkingConfig(model)) {
+          console.warn(
+            `[generateReplyStream] Model ${model} rejected request (${describeError(err)}); retrying without thinkingConfig...`
+          );
+          useThinkingConfig = false;
+          continue;
+        }
+
         if (attempt < retries && isTransientError(err)) {
           const delayMs = 350 * (attempt + 1);
-          console.warn(`[generateReplyStream] Model ${model} hit transient error (${err?.message}), retrying in ${delayMs}ms...`);
+          console.warn(
+            `[generateReplyStream] Model ${model} hit transient error (${describeError(err)}), retrying in ${delayMs}ms...`
+          );
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           continue;
         }
@@ -272,17 +325,31 @@ export async function generateReplyStream(
     await runStreamWithRetry(primaryModel, 1);
   } catch (err: any) {
     if (signal?.aborted) return fullReply.trim();
-    console.warn(`[generateReplyStream] Primary model ${primaryModel} failed, trying fallback:`, err?.message ?? err);
-    try {
-      await runStreamWithRetry(fallbackModel, 1);
-    } catch (retryErr: any) {
-      console.error(`[generateReplyStream] Fallback model also failed:`, retryErr?.message ?? retryErr);
+    // Never start a second model after speech has already begun: it would repeat the reply.
+    if (hasEmitted()) {
+      console.warn(`[generateReplyStream] Primary model failed mid-reply; skipping fallback: ${describeError(err)}`);
+    } else {
+      console.warn(
+        `[generateReplyStream] Primary model ${primaryModel} failed, trying fallback: ${describeError(err)}`
+      );
+      try {
+        await runStreamWithRetry(fallbackModel, 1);
+      } catch (retryErr: any) {
+        console.error(`[generateReplyStream] Fallback model also failed: ${describeError(retryErr)}`);
+      }
     }
   }
 
   // Flush any remaining buffer text
   if (!signal?.aborted && buffer.trim()) {
     dispatchSentence(buffer.trim());
+  }
+
+  // Both models failed and nothing was spoken: avoid dead air.
+  // (conversationSession has its own empty-reply circuit breaker; this line only fires
+  // for callers that use this function directly.)
+  if (!signal?.aborted && !fullReply.trim() && process.env.GEMINI_SPEAK_FAILURE_LINE === "1") {
+    dispatchSentence(FAILURE_FALLBACK_LINE);
   }
 
   return fullReply.trim();

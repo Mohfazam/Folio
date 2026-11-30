@@ -17,6 +17,8 @@ export const PASSIVE_LISTENING_TOKENS = new Set([
   "ah",
   "er",
   "huh",
+  "हूँ",
+  "हम्म",
 ]);
 
 /**
@@ -44,6 +46,13 @@ export const AFFIRMATIVE_TOKENS = new Set([
   "sahi",
   "bilkul",
   "cool",
+  "हाँ",
+  "हां",
+  "जी",
+  "ठीक",
+  "सही",
+  "बिल्कुल",
+  "अच्छा",
 ]);
 
 /**
@@ -57,7 +66,7 @@ const BACKCHANNEL_WORDS = new Set([
 export function isAffirmativeResponse(text: string): boolean {
   const clean = text
     .replace(/\[.*?\]/g, "")
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
     .trim()
     .toLowerCase();
 
@@ -71,7 +80,7 @@ export function isAffirmativeResponse(text: string): boolean {
 export function isPassiveMurmur(text: string): boolean {
   const clean = text
     .replace(/\[.*?\]/g, "")
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
     .trim()
     .toLowerCase();
 
@@ -82,7 +91,7 @@ export function isPassiveMurmur(text: string): boolean {
 export function isBackchannel(text: string): boolean {
   const clean = text
     .replace(/\[.*?\]/g, "")
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
     .trim()
     .toLowerCase();
 

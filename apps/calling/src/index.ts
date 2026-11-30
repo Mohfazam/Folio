@@ -13,9 +13,8 @@ process.on("unhandledRejection", (reason, promise) => {
 });
 
 process.on("uncaughtException", (error) => {
-  console.error("[FATAL] Uncaught Exception:", error);
-  // Log but don't crash for recoverable errors
-  // For truly unrecoverable errors, the process will crash naturally
+  console.error("[FATAL] Uncaught Exception — exiting for clean restart:", error);
+  process.exit(1);
 });
 
 startServer();

@@ -65,6 +65,7 @@ import {
   launchCampaignRoute,
   skipTestCallSetupRoute,
 } from "./workspaceSetup.js";
+import { getAdminProviderStatusRoute } from "./adminProviderStatus.js";
 import { messengerInternalRouter } from "./messengerInternal.js";
 
 export function registerRoutes(app: Express) {
@@ -89,6 +90,7 @@ export function registerRoutes(app: Express) {
   api.get("/support/tickets", requireAuth, requireInternalAdmin, getSupportTicketsRoute);
   api.patch("/support/tickets/:id", requireAuth, requireInternalAdmin, updateSupportTicketStatusRoute);
   api.post("/support/tickets/:id/reply", requireAuth, requireInternalAdmin, replySupportTicketRoute);
+  api.get("/admin/provider-status", requireAuth, requireInternalAdmin, getAdminProviderStatusRoute);
 
   // Billing endpoints (webhook is public, others require auth)
   api.post("/billing/webhook", billingWebhookRoute);

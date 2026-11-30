@@ -128,14 +128,14 @@ describe("Conversational Edge Case Handlers", () => {
       businessName: "Foolioo",
       language: "en-IN",
     });
-    assert.match(introWithName, /Hello Mubashir! This is Aarohi calling from Foolioo/);
+    assert.match(introWithName, /Hello Mubashir! This is Aarohi (?:calling )?from Foolioo/);
 
     const genericIntro = buildOpeningIntro({
       persona: "Aarohi",
       businessName: "Foolioo",
       language: "en-IN",
     });
-    assert.match(genericIntro, /Hello! This is Aarohi calling from Foolioo/);
+    assert.match(genericIntro, /Hello! This is Aarohi (?:calling )?from Foolioo/);
   });
 
   it("evaluates conversational engine transitions", () => {

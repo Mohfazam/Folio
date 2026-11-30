@@ -1,7 +1,5 @@
 import type { Request, Response } from "express";
-import { activeCallRegistry } from "../session/ActiveCallRegistry.js";
-import { dispatchCallCompleted } from "../delivery/callDelivery.js";
-import { metricsCollector } from "../monitoring/metricsCollector.js";
+import { finalizeCall } from "../delivery/finalizeCall.js";
 import type { CallStatus } from "../types/callTypes.js";
 
 function mapHangupCauseToStatus(cause?: string, callStatus?: string): CallStatus {
@@ -27,34 +25,22 @@ export function plivoHangupRoute(req: Request, res: Response) {
 
   if (callUuid) {
     const status = mapHangupCauseToStatus(hangupCause, callStatus);
-    const record = activeCallRegistry.markEnded(callUuid, status, hangupCause || "Hangup received from Plivo");
-    if (record) {
-      console.log(`[plivo-hangup] 🏁 Call ${callUuid} finalized with status "${status}"`);
-
-      const durSec = parseInt(duration, 10) || 0;
-      metricsCollector.recordCallEnded(
-        status,
-        durSec,
-        hangupCause,
-        record.requestId,
-        record.phoneNumber,
-        record.sessionState.transcript.length
-      );
-
-      if (recordingUrl) {
-        record.sessionState.setRecording({
-          available: true,
-          storageKey: recordingUrl,
-          durationSeconds: durSec || undefined,
-          mimeType: "audio/mp3",
-        });
-      }
-
-      // Asynchronously run post-call AI analysis & webhook delivery
-      void dispatchCallCompleted(record.sessionState).catch((err) => {
+    const durSec = parseInt(duration, 10) || 0;
+    void finalizeCall(callUuid, status, hangupCause || "Hangup received from Plivo", {
+      durationSeconds: durSec,
+      hangupCause,
+      recordingUrl: recordingUrl || undefined,
+    })
+      .then((record) => {
+        if (record) {
+          console.log(`[plivo-hangup] 🏁 Call ${callUuid} finalized with status "${status}"`);
+        } else {
+          console.log(`[plivo-hangup] ℹ️ Ignoring duplicate/unknown hangup for CallUUID=${callUuid}`);
+        }
+      })
+      .catch((err) => {
         console.error(`[plivo-hangup] Post-call delivery error:`, err?.message ?? err);
       });
-    }
   }
 
   res.status(200).send("OK");

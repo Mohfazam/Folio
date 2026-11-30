@@ -129,6 +129,12 @@ export interface StreamingTtsSession {
   sendText: (text: string) => void;
   finish: () => Promise<void>;
   close: () => void;
+  /**
+   * Hard-stops this session: drops any audio still in flight, unblocks anyone
+   * awaiting finish(), and closes the socket. Use it when the caller interrupts.
+   * A cancelled session reports isReady() === false so it gets replaced by a fresh one.
+   */
+  cancel: () => void;
   languageCode: string;
   setLanguage?: (languageCode: string) => void;
   setAudioHandler: (handler: (chunk: Buffer) => void) => void;
@@ -152,6 +158,10 @@ export async function openSarvamTtsStream(
   let resolveCompletion!: () => void;
   let rejectCompletion!: (error: Error) => void;
   let closed = false;
+  let cancelled = false;
+  // Set when a turn timed out waiting for Sarvam's "final" event. Late events from that turn
+  // could corrupt the next turn's counters, so the session must be replaced, not reused.
+  let poisoned = false;
   let finishCalled = false;
   let pendingFlushes = 0;
   let currentAudioHandler = onAudioChunk;
@@ -179,6 +189,7 @@ export async function openSarvamTtsStream(
   };
 
   socket.on("message", (message) => {
+    if (cancelled) return; // drop anything that arrives after cancel()
     if (message.type === "audio") {
       currentAudioHandler(Buffer.from(message.data.audio, "base64"));
     } else if (message.type === "event" && message.data.event_type === "final") {
@@ -243,13 +254,13 @@ export async function openSarvamTtsStream(
   return {
     languageCode,
     isReady() {
-      return !closed && (socket as any).readyState === 1;
+      return !closed && !poisoned && !cancelled && (socket as any).readyState === 1;
     },
     setAudioHandler(handler) {
       currentAudioHandler = handler;
     },
     sendText(text) {
-      if (closed || options?.signal?.aborted) return;
+      if (closed || cancelled || options?.signal?.aborted) return;
       const clean = sanitizeTextForSpeech(text);
       if (!clean) return;
       pendingFlushes++;
@@ -267,13 +278,28 @@ export async function openSarvamTtsStream(
       // callers recreate a clean stream with the new language instead.
     },
     async finish() {
-      if (pendingFlushes === 0) return;
+      if (pendingFlushes === 0 || cancelled) return;
       finishCalled = true;
       // Safety timeout: give up to 8000ms for Sarvam TTS to finish streaming audio
+      let timedOut = false;
+      let timer: NodeJS.Timeout | null = null;
       const timeoutPromise = new Promise<void>((resolve) => {
-        setTimeout(resolve, 8000).unref();
+        timer = setTimeout(() => {
+          timedOut = true;
+          resolve();
+        }, 8000);
+        timer.unref();
       });
-      await Promise.race([completion, timeoutPromise]);
+      try {
+        await Promise.race([completion, timeoutPromise]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (timedOut) {
+        // Late "final" events from this turn may still arrive: never reuse this session.
+        poisoned = true;
+        console.warn("[tts.ts] finish() timed out waiting for Sarvam; session will be replaced");
+      }
       // Reset for next turn so socket stays warm across turns
       finishCalled = false;
       pendingFlushes = 0;
@@ -282,6 +308,20 @@ export async function openSarvamTtsStream(
         rejectCompletion = reject;
       });
       void completion.catch(() => {});
+    },
+    cancel() {
+      if (cancelled) return;
+      cancelled = true;
+      currentAudioHandler = () => {};
+      options?.signal?.removeEventListener("abort", abort);
+      closed = true;
+      pendingFlushes = 0;
+      resolveCompletion(); // unblock anyone awaiting finish()
+      try {
+        socket.close();
+      } catch {
+        // ignore
+      }
     },
     close() {
       options?.signal?.removeEventListener("abort", abort);

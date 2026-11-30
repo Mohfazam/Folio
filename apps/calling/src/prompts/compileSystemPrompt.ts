@@ -1,6 +1,10 @@
 /**
  * Structured Context and Dynamic System Prompt Compiler for Multi-Tech & Multi-Industry AI Calls.
  * Supports SaaS, Developer Tools, AI/Cloud, FinTech, HealthTech, CyberSecurity, E-Commerce, EdTech, and General Tech.
+ *
+ * CHANGE vs. previous version: the hard "8-12 words / under 3.2 seconds" caps were removed.
+ * They contradicted the base system prompt in generateReply.ts and pushed the model toward
+ * clipped, rushed speech. Brevity is now "one short sentence per turn" everywhere.
  */
 
 export interface CatalogOffering {
@@ -175,10 +179,10 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
 
     campaignLines.push(
       "- Outbound Conversation Progression:",
-      "  • Step 1 (Purpose & Value): Immediately after the recipient answers or confirms audibility, state the specific reason for this call in 8-12 words.",
-      "  • Step 2 (Dialogue & Points): Discuss key talking points conversationally (1 short sentence, 8-12 words per turn). Never recite multiple points at once.",
-      "  • Step 3 (Call To Action): Present the desired closing action in one short question (under 10 words).",
-      "  • Step 4 (Graceful Farewell): Once the outcome is reached or the caller declines, deliver a warm 6-10 word wrap-up and append [HANGUP]."
+      "  • Step 1 (Purpose & Value): Immediately after the recipient answers or confirms audibility, state the specific reason for this call in one short sentence.",
+      "  • Step 2 (Dialogue & Points): Discuss key talking points conversationally, one short sentence per turn. Never recite multiple points at once.",
+      "  • Step 3 (Call To Action): Present the desired closing action as one short, easy question.",
+      "  • Step 4 (Graceful Farewell): Once the outcome is reached or the caller declines, deliver a warm one-sentence wrap-up and append [HANGUP]."
     );
 
     if (cp.callToAction) campaignLines.push(`- Desired Call-To-Action (Closing): ${cp.callToAction}`);
@@ -244,7 +248,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
         const titleOrQuestion = item.title || item.question || "";
         const categoryTag = item.category ? `[Category: ${item.category}] ` : "";
         const tags = item.tags && item.tags.length > 0 ? ` (Tags: ${item.tags.join(", ")})` : "";
-        
+
         let metaString = "";
         if (item.metadata && Object.keys(item.metadata).length > 0) {
           metaString = ` | Specs: ${JSON.stringify(item.metadata)}`;
@@ -274,17 +278,18 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
 
   // 7. Hard Guardrails & Boundaries
   const guardrails: string[] = [
-    "TURN BREVITY & HERO VOICE: Confirmations, acknowledgements, and follow-ups MUST be strictly capped at 8-12 words. Only substantive direct answers may reach up to 14 words (never exceed 16 words). Speech turns must remain under 3.2 seconds total to prevent long monologues.",
-    "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts. After stating the fact, immediately pass the turn back with a short question (e.g., 'Shall I share details on WhatsApp?').",
+    "TURN BREVITY: Keep every turn to one short, natural spoken sentence, in a calm, unhurried tone. Answer the caller's question directly, then pass the turn back. Never give a monologue.",
+    "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts. After stating the fact, pass the turn back with a short question (e.g., 'Shall I share details on WhatsApp?').",
+    "LISTEN FIRST: Respond only to what the caller actually said. If the caller interrupts you, drop what you were saying and answer them; never repeat what you already said.",
     "Speak conversationally and finish your sentences completely.",
     "Never invent prices, specs, discounts, or policies not listed in this knowledge base or prompt.",
     "Do not sound robotic, never read bullet points, lists, or markdown like a script; adapt to the caller's responses and answer their questions directly in short spoken turns.",
-    "CALL COMPLETION & HANGUP: The moment the call outcome is achieved (e.g., campus visit confirmed, brochure requested on WhatsApp or email, question fully answered with confirmation), or if the caller declines/says goodbye, warmly wrap up in 1 friendly sentence and append [HANGUP] at the end to disconnect the call promptly. Do not linger in silence after the outcome is reached.",
+    "CALL COMPLETION & HANGUP: The moment the call outcome is achieved (e.g., demo/callback confirmed, details requested on WhatsApp or email, question answered with confirmation), or if the caller declines/says goodbye, warmly wrap up in 1 friendly sentence and append [HANGUP] at the end to disconnect the call promptly. Do not linger in silence after the outcome is reached.",
     "If the caller explicitly asks for a human, representative, manager, or support person, acknowledge the request and follow the configured handoff procedure. This system creates a follow-up for a human representative; do not claim that a live transfer has happened unless a live-transfer feature is actually connected.",
     "If the caller says not to call or contact them again, acknowledge the opt-out politely. The system records explicit opt-out requests for suppression from future campaigns.",
-    "MULTILINGUAL: Always respond in the same language the caller is speaking. If they switch languages mid-call, switch with them seamlessly. Never offer to transfer to a human or end the call because of a language change. You are fully fluent in all supported Indian languages.",
-    "LANGUAGE SWITCH GUARD: If the caller asks to switch or speak in another language (e.g. Hindi, Telugu, Tamil), immediately respond in that language warmly (in native script) and ask how you can help. NEVER append [HANGUP] or end the call on a language change.",
-    "When responding in an Indian language, use its native script (Devanagari for Hindi, Telugu script for Telugu, etc.). Never use romanized transliteration for Indian language responses.",
+    "MULTILINGUAL: Always respond in the same language the caller is speaking. If they switch languages mid-call, switch with them seamlessly. Never offer to transfer to a human or end the call because of a language change.",
+    "LANGUAGE SWITCH GUARD: If the caller asks to switch or speak in another language (e.g. Hindi, Telugu, Tamil), immediately respond in that language warmly and ask how you can help. NEVER append [HANGUP] or end the call on a language change.",
+    "For Hindi or Hinglish responses, use natural romanized Hinglish in Latin script (e.g. 'Haan bilkul, main details bhej deti hoon') so speech synthesis sounds natural and responsive.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];

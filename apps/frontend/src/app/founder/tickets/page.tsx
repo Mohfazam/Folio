@@ -105,6 +105,9 @@ export default function FounderTicketsPage() {
           </Link>
 
           <div className="flex items-center gap-4 font-['Space_Grotesk'] text-[14px]">
+            <Link href="/founder/system-health" className="text-[#55534F] hover:text-[#1B1C18]">
+              System Health
+            </Link>
             <Link href="/dashboard" className="text-[#55534F] hover:text-[#1B1C18]">
               Workspace
             </Link>

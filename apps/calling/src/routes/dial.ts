@@ -26,7 +26,9 @@ export async function dialRoute(req: Request, res: Response) {
     (rawContext?.business?.greeting as string) ||
     undefined;
   const callbackUrl = process.env.CALLBACK_URL?.trim();
-  const recordCall = params.recordCall !== undefined ? Boolean(params.recordCall) : false;
+  const recordCall =
+    params.recordCall === true ||
+    (typeof params.recordCall === "string" && params.recordCall.trim().toLowerCase() === "true");
   const agentSettings = rawContext && typeof rawContext === "object" && !Array.isArray(rawContext)
     ? (rawContext as Record<string, any>).agentSettings
     : undefined;
@@ -101,12 +103,12 @@ export async function dialRoute(req: Request, res: Response) {
     });
   }
 
-  // Basic E.164 validation: must be digits, optionally with leading +
+  // Strict E.164 validation: must start with + followed by country code (1-9) and 6-14 digits
   const targetPhone = phoneNumber || (params.to as string) || undefined;
-  if (targetPhone && !/^\+?\d{7,15}$/.test(targetPhone.replace(/[\s\-()]/g, ""))) {
+  if (targetPhone && !/^\+[1-9]\d{6,14}$/.test(targetPhone.replace(/[\s\-()]/g, ""))) {
     return res.status(400).json({
       ok: false,
-      error: `Invalid phone number format: "${targetPhone}". Expected E.164 format (e.g., +91XXXXXXXXXX).`,
+      error: `Invalid phone number format: "${targetPhone}". Expected strict E.164 format with country code (e.g., +91XXXXXXXXXX).`,
       code: "INVALID_PHONE_NUMBER",
     });
   }
