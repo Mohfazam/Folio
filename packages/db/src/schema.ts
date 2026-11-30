@@ -310,7 +310,7 @@ export const calls = pgTable("calls", {
   contactId: uuid("contact_id").notNull().references(() => contacts.id),
   clientId: uuid("client_id").notNull().references(() => clients.id),
   campaignId: uuid("campaign_id").references(() => campaigns.id),
-  queueEntryId: uuid("queue_entry_id").references(() => callQueue.id),
+  queueEntryId: uuid("queue_entry_id").references(() => callQueue.id, { onDelete: "set null" }),
   contactName: text("contact_name"),
   phoneNumber: text("phone_number"),
   attemptNumber: integer("attempt_number").notNull(),
