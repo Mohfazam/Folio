@@ -5,15 +5,19 @@ const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
 export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.5-flash-lite";
 export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.8-flash";
 
-// Spoken if both models fail, so the caller never hears dead air.
+// Spoken only if every model fails and nothing was said, so the caller never hears dead air.
 const FAILURE_FALLBACK_LINE = "Sorry, could you say that once more?";
 
+// NOTE: the persona name is NOT hard-coded here any more. The compiled call prompt
+// (compileSystemPrompt) supplies the real name; "Priya" is only a last-resort default.
+// Previously this said "Priya" while the compiled prompt said "Aarohi", which confused the model.
 const SYSTEM_INSTRUCTION = `
-You are Priya, a warm, crisp, and natural-sounding phone representative on a live call.
+You are a warm, natural-sounding phone representative on a live call. Use the persona name and business details from the additional call context below. If no name is given, introduce yourself as Priya.
 
 CRITICAL BEHAVIORS FOR REALISTIC PHONE CONVERSATIONS:
 - CONVERSATIONAL TURN BREVITY: Speak in one short sentence per turn, ideally 8-16 words, in a relaxed, unhurried tone. Use natural, complete phrasing with commas for small pauses rather than clipped fragments.
 - LISTEN FIRST: Never talk over the caller. Respond only to what the caller has actually said. Never answer on the caller's behalf or guess what they will say next.
+- INTERRUPTIONS: If your previous message in the conversation ends abruptly with a dash, the caller interrupted you before you finished. Respond to what they just said. Do not repeat what you already said, and do not start over.
 - SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never combine multiple facts or recite lists.
 - NATURAL ACKNOWLEDGEMENTS & TONE: Use brief, natural human acknowledgements when appropriate (such as "Got it", "Right", "Sure", "I see", "Haan bilkul", "Theek hai") before answering or confirming. Speak with a calm, friendly, warm conversational rhythm.
 - NEVER MONOLOGUE: Live phone calls are fast two-way dialogues. Do NOT dump long explanations or multiple points at once.
@@ -104,7 +108,8 @@ export function formatContents(
   }
 
   // Gemini API requires the first message in contents to be from role 'user'.
-  // If the conversation began with an assistant greeting, prepend a natural user context trigger:
+  // If the conversation began with an assistant greeting (or a history window that was
+  // trimmed to start on an assistant turn), prepend a natural user context trigger:
   if (merged[0]?.role === "model") {
     merged.unshift({
       role: "user",
@@ -112,9 +117,8 @@ export function formatContents(
     });
   }
 
-  // Gemini API generates the model response to the final user turn.
-  // If the last turn is somehow model (e.g. edge-case interruption), ensure a user prompt follows.
-  // IMPORTANT: Do NOT use "Hello?" as the synthetic prompt — it tricks the AI into thinking the
+  // Gemini generates the model response to the final user turn.
+  // IMPORTANT: Do NOT use "Hello?" as the synthetic prompt: it tricks the AI into thinking the
   // caller said hello and causes it to restart its introduction from scratch.
   if (merged[merged.length - 1]?.role === "model") {
     merged.push({
@@ -159,8 +163,11 @@ export async function generateReply(
 }
 
 /**
- * Streams reply sentences from Gemini with low latency (< 1s first chunk).
- * Dispatches completed sentences and long clauses immediately to TTS.
+ * Streams reply sentences from Gemini with low latency.
+ * Dispatches each completed sentence immediately to TTS.
+ *
+ * Returns the full reply text. If the signal is aborted (caller interrupted), returns
+ * whatever had been dispatched so far and does NOT start a fallback model.
  */
 export async function generateReplyStream(
   conversationHistory: { role: "user" | "assistant"; content: string }[],
@@ -220,7 +227,6 @@ export async function generateReplyStream(
     : PRIMARY_MODEL;
   const fallbackModel = modelProfile === "showcase" ? PRIMARY_MODEL : FALLBACK_MODEL;
 
-  // Helper to run stream with a given model.
   // `useThinkingConfig` lets us retry without the thinking config if the API rejects it.
   const runStream = async (model: string, useThinkingConfig: boolean) => {
     const thinkingConfig = useThinkingConfig ? buildThinkingConfig(model) : undefined;
@@ -229,6 +235,7 @@ export async function generateReplyStream(
       model,
       config: {
         systemInstruction: sysInst,
+        // 220 (was 120): romanized Hinglish uses many tokens, and 120 cut sentences off mid-thought.
         maxOutputTokens: 220,
         temperature: 0.3,
         abortSignal: signal,
@@ -269,6 +276,8 @@ export async function generateReplyStream(
     );
   };
 
+  const hasEmitted = () => fullReply.length > 0 || buffer.trim().length > 0;
+
   const runStreamWithRetry = async (model: string, retries = 1): Promise<void> => {
     let useThinkingConfig = true;
 
@@ -280,9 +289,9 @@ export async function generateReplyStream(
       } catch (err: any) {
         if (signal?.aborted) return;
 
-        // If part of the reply was already sent to TTS, a retry would repeat it
-        // and make her stumble. Stop here and let the caller flush what we have.
-        if (fullReply.length > 0 || buffer.trim().length > 0) {
+        // If part of the reply was already sent to TTS, a retry would repeat it and make her
+        // stumble. Stop here and let the caller flush what we have.
+        if (hasEmitted()) {
           console.warn(
             `[generateReplyStream] Stream failed mid-reply (${describeError(err)}); not retrying to avoid repeated speech.`
           );
@@ -316,13 +325,18 @@ export async function generateReplyStream(
     await runStreamWithRetry(primaryModel, 1);
   } catch (err: any) {
     if (signal?.aborted) return fullReply.trim();
-    console.warn(
-      `[generateReplyStream] Primary model ${primaryModel} failed, trying fallback: ${describeError(err)}`
-    );
-    try {
-      await runStreamWithRetry(fallbackModel, 1);
-    } catch (retryErr: any) {
-      console.error(`[generateReplyStream] Fallback model also failed: ${describeError(retryErr)}`);
+    // Never start a second model after speech has already begun: it would repeat the reply.
+    if (hasEmitted()) {
+      console.warn(`[generateReplyStream] Primary model failed mid-reply; skipping fallback: ${describeError(err)}`);
+    } else {
+      console.warn(
+        `[generateReplyStream] Primary model ${primaryModel} failed, trying fallback: ${describeError(err)}`
+      );
+      try {
+        await runStreamWithRetry(fallbackModel, 1);
+      } catch (retryErr: any) {
+        console.error(`[generateReplyStream] Fallback model also failed: ${describeError(retryErr)}`);
+      }
     }
   }
 
@@ -331,8 +345,10 @@ export async function generateReplyStream(
     dispatchSentence(buffer.trim());
   }
 
-  // If every model failed and nothing was spoken, avoid dead air on the call.
-  if (!signal?.aborted && !fullReply.trim()) {
+  // Both models failed and nothing was spoken: avoid dead air.
+  // (conversationSession has its own empty-reply circuit breaker; this line only fires
+  // for callers that use this function directly.)
+  if (!signal?.aborted && !fullReply.trim() && process.env.GEMINI_SPEAK_FAILURE_LINE === "1") {
     dispatchSentence(FAILURE_FALLBACK_LINE);
   }
 

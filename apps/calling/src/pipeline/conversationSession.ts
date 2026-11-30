@@ -7,11 +7,9 @@ import { normalizeLanguageCode, detectLanguageFromText, isLanguageSwitchIntent }
 import { SilenceWatchdog } from "../conversational/silenceWatchdog.js";
 import { buildOpeningIntro } from "../conversational/introManager.js";
 import { ConversationalEngine } from "../conversational/conversationalEngine.js";
-import { isBackchannel } from "../conversational/backchannelDetector.js";
-import { isGenericGreeting } from "../conversational/genericGreetingTracker.js";
 import { isCallEndIntent, buildFastFarewell } from "../conversational/callEndDetector.js";
 import { shouldBargeIn } from "../conversational/bargeInDetector.js";
-import { filterAndBoostAudio } from "../utils/audioFilter.js";
+import { createAudioFilter } from "../utils/audioFilter.js";
 
 import type { CallSessionState } from "../session/CallSessionState.js";
 
@@ -35,10 +33,26 @@ export interface ConversationSessionOptions {
   sessionState?: CallSessionState;
 }
 
+type HistoryEntry = { role: "user" | "assistant"; content: string };
+
+/**
+ * Tracks what the agent is saying / just said, so that when the caller interrupts we can work
+ * out roughly how much of it was actually HEARD and put only that into the conversation history.
+ */
+interface AgentUtterance {
+  /** Text dispatched to TTS for this utterance so far. */
+  text: string;
+  /** Audio bytes received for it so far (8000 bytes = 1 second of 8kHz mu-law). */
+  audioBytes: number;
+  /** The history entry that holds this utterance once the turn has been committed. */
+  historyEntry: HistoryEntry | null;
+}
+
 const MAX_BUFFERED_CHUNKS = 500; // ~10 seconds of 20ms chunks
 const MAX_CALL_DURATION_MS = 12 * 60 * 1000; // 12 minutes (Plivo limit is 15min)
 const STT_RECONNECT_MAX_ATTEMPTS = 2;
 const STT_RECONNECT_DELAY_MS = 1500;
+const HISTORY_WINDOW = 20; // only the most recent entries are sent to Gemini (keeps latency flat on long calls)
 const EMPTY_REPLY_FALLBACK_EN = "I'm sorry, I didn't catch that. Could you please repeat?";
 const EMPTY_REPLY_FALLBACK_HI = "Maaf kijiye, kya aap ek baar phir se bol sakte hain?";
 const PROVIDER_OUTAGE_EXIT_EN = "We are experiencing a brief system update right now. Let me have our team call you right back.";
@@ -50,6 +64,10 @@ function getEmptyReplyFallback(lang?: string): string {
 
 function getProviderOutageExit(lang?: string): string {
   return lang?.toLowerCase().startsWith("hi") ? PROVIDER_OUTAGE_EXIT_HI : PROVIDER_OUTAGE_EXIT_EN;
+}
+
+function stripControlTokens(text: string): string {
+  return text.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
 }
 
 function isNoiseOrFiller(text: string): boolean {
@@ -80,6 +98,7 @@ export function createConversationSession(
   let activeTurn: AbortController | null = null;
   let turnInProgress = false; // serialize turns to prevent history corruption
   let turnInterrupted = false;
+  let turnAudioStarted = false; // has the agent actually started speaking in the current turn?
   let agentSpeakingUntil = 0; // epoch ms when queued Plivo audio playback completes
   let sttReconnectAttempts = 0;
   let sttConnecting = false;
@@ -91,9 +110,19 @@ export function createConversationSession(
   let consecutiveModelFailures = 0;
   let currentLanguage = normalizeLanguageCode(options?.language ?? options?.sessionState?.language);
   const speaker = options?.speaker ?? options?.sessionState?.voiceId ?? "priya";
-  const speechRate = typeof options?.speechRate === "number"
+
+  // Speech pace. The configured rate is scaled by TTS_PACE_SCALE (default 0.95) because the
+  // default Bulbul pace sounded rushed on phone audio. Set TTS_PACE_SCALE=1 to disable.
+  const configuredRate = typeof options?.speechRate === "number"
     ? Math.max(0.8, Math.min(1.2, options.speechRate))
     : options?.sessionState?.speechRate ?? 1;
+  const paceScaleEnv = Number(process.env.TTS_PACE_SCALE);
+  const paceScale = Number.isFinite(paceScaleEnv) && paceScaleEnv > 0 ? paceScaleEnv : 0.95;
+  const speechRate = Math.max(0.75, Math.min(1.2, configuredRate * paceScale));
+
+  // Per-call audio pre-processor (stateful AGC). Set AUDIO_FILTER=off to bypass for A/B testing.
+  const audioFilter = createAudioFilter();
+  const audioFilterEnabled = process.env.AUDIO_FILTER?.trim().toLowerCase() !== "off";
 
   let silenceWatchdog: SilenceWatchdog | null = null;
   const conversationalEngine = new ConversationalEngine({
@@ -103,9 +132,26 @@ export function createConversationSession(
   });
 
   const pending: Buffer[] = []; // audio buffered while STT connection establishes
-  const history: { role: "user" | "assistant"; content: string }[] = [];
+  const history: HistoryEntry[] = [];
+
+  // What the agent is/was saying (rolling text) - used for echo detection during barge-in.
+  let recentAgentSpeech = "";
+  // The utterance currently being spoken (see AgentUtterance).
+  let utterance: AgentUtterance | null = null;
+  // The most recent caller entry in history, used to merge a caller sentence that STT split in two.
+  let lastUserEntry: HistoryEntry | null = null;
 
   const sessionStartTime = performance.now();
+
+  function pushHistory(role: "user" | "assistant", content: string): HistoryEntry {
+    const entry: HistoryEntry = { role, content };
+    history.push(entry);
+    return entry;
+  }
+
+  function rememberAgentSpeech(text: string): void {
+    recentAgentSpeech = `${recentAgentSpeech} ${text}`.trim().slice(-600);
+  }
 
   function isAgentSpeaking(): boolean {
     return Date.now() < agentSpeakingUntil;
@@ -132,7 +178,9 @@ export function createConversationSession(
           });
           if (!closed && !turnInProgress) {
             playAgentAudio(audio);
-            history.push({ role: "assistant", content: promptText });
+            const entry = pushHistory("assistant", promptText);
+            rememberAgentSpeech(promptText);
+            utterance = { text: promptText, audioBytes: audio.length, historyEntry: entry };
             silenceWatchdog?.pause(Math.round((audio.length / 8000) * 1000) + 2000);
           }
         } catch (e: any) {
@@ -218,8 +266,89 @@ export function createConversationSession(
     }
   }
 
+  /**
+   * Throws away the current warm TTS socket (cancelling any synthesis still in flight so stale
+   * audio can never leak into the next turn) and starts connecting a fresh one in the background.
+   */
+  function recycleWarmTts(): void {
+    const old = warmTts;
+    warmTts = null;
+    if (old) {
+      try {
+        old.cancel();
+      } catch {}
+    }
+    if (!closed) {
+      void getWarmTtsStream().catch((e) => console.warn(`${tag} Warm TTS re-connect notice:`, e?.message ?? e));
+    }
+  }
+
   // Pre-connect streaming TTS WebSocket at session start alongside STT
   void getWarmTtsStream().catch((e) => console.warn(`${tag} Warm TTS pre-connect notice:`, e?.message ?? e));
+
+  /**
+   * When the caller interrupts, work out roughly how much of the agent's utterance they actually
+   * heard (from how much queued audio had not yet played) and store ONLY that in the history,
+   * ending with a dash. Gemini is told in its system prompt that a trailing dash means "I was
+   * interrupted", so it answers the caller instead of repeating or restarting.
+   */
+  function reconcileInterruptedUtterance(): void {
+    const u = utterance;
+    utterance = null;
+    if (!u) return;
+
+    const text = u.text.trim();
+    if (!text) return;
+
+    const remainingMs = Math.max(0, agentSpeakingUntil - Date.now());
+    if (u.historyEntry && remainingMs <= 0) return; // committed and fully played: nothing was cut off
+
+    const totalMs = u.audioBytes / 8;
+    const fraction = totalMs <= 0 ? 0 : Math.max(0, Math.min(1, 1 - remainingMs / totalMs));
+    if (u.historyEntry && fraction >= 0.97) return;
+
+    const words = text.split(/\s+/);
+    const heardCount = Math.floor(words.length * fraction);
+    const heardText = words.slice(0, heardCount).join(" ").trim();
+
+    if (u.historyEntry) {
+      if (heardText) {
+        u.historyEntry.content = `${heardText} —`;
+      } else {
+        const idx = history.lastIndexOf(u.historyEntry);
+        if (idx >= 0) history.splice(idx, 1);
+      }
+    } else if (heardText) {
+      pushHistory("assistant", `${heardText} —`);
+      options?.sessionState?.addAssistantTurn(heardText, false);
+    }
+    console.log(`${tag} ✂️ Interrupted after ~${Math.round(fraction * 100)}% of agent utterance: "${heardText}"`);
+  }
+
+  function interruptForCallerSpeech(force = false) {
+    const turnActive = turnInProgress;
+    if (!force && !turnActive && !isAgentSpeaking()) return;
+
+    reconcileInterruptedUtterance();
+
+    if (turnActive) turnInterrupted = true;
+    agentSpeakingUntil = 0;
+    generationId++;
+    activeTurn?.abort();
+    activeTurn = null;
+    callbacks.clearAudio();
+
+    if (turnActive) {
+      // A reply was still being synthesized: cancel it and swap in a fresh TTS socket,
+      // otherwise its late audio / "final" events would corrupt the next turn.
+      recycleWarmTts();
+    } else {
+      warmTts?.setAudioHandler(() => {});
+    }
+    // The interrupted turn is invalid now. (Previously this flag stayed true until the next turn,
+    // which also silenced the silence-watchdog.)
+    turnInProgress = false;
+  }
 
   // Plays a welcome greeting and introduction when the call connects
   async function speakGreeting() {
@@ -254,7 +383,9 @@ export function createConversationSession(
 
       console.log(`${tag} 🔊 Playing greeting to caller (${audio.length} bytes)`);
       playAgentAudio(audio);
-      history.push({ role: "assistant", content: greetingText });
+      const entry = pushHistory("assistant", greetingText);
+      rememberAgentSpeech(greetingText);
+      utterance = { text: greetingText, audioBytes: audio.length, historyEntry: entry };
       options?.sessionState?.addAssistantTurn(greetingText);
       greetingDelivered = true;
       conversationalEngine.markIntroCompleted();
@@ -276,7 +407,9 @@ export function createConversationSession(
         });
         if (!closed && generationId === currentGen) {
           playAgentAudio(retryAudio);
-          history.push({ role: "assistant", content: fallbackText });
+          const entry = pushHistory("assistant", fallbackText);
+          rememberAgentSpeech(fallbackText);
+          utterance = { text: fallbackText, audioBytes: retryAudio.length, historyEntry: entry };
           options?.sessionState?.addAssistantTurn(fallbackText);
           greetingDelivered = true;
           conversationalEngine.markIntroCompleted();
@@ -288,16 +421,34 @@ export function createConversationSession(
     }
   }
 
-  async function speakImmediateResponse(responseText: string, lang: string, shouldHangup = false) {
+  /**
+   * Speaks a canned/edge-case response (audibility check, busy, opt-out, farewell...).
+   * `callerText` is the caller utterance that triggered it. FIX: it is now recorded in the
+   * history, so Gemini keeps the full context. Previously these exchanges only stored the agent's
+   * side, leaving holes in the conversation.
+   */
+  async function speakImmediateResponse(
+    responseText: string,
+    lang: string,
+    shouldHangup = false,
+    callerText?: string
+  ) {
     interruptForCallerSpeech(true);
     const currentGen = ++generationId;
     turnInterrupted = false;
     turnInProgress = true;
+    turnAudioStarted = false;
     silenceWatchdog?.reset(true);
-    const cleanText = responseText.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
-    history.push({ role: "assistant", content: cleanText });
+    const cleanText = stripControlTokens(responseText);
+
+    if (callerText) {
+      lastUserEntry = pushHistory("user", callerText);
+      options?.sessionState?.addUserTurn(callerText, lang);
+    }
+    const entry = pushHistory("assistant", cleanText);
     options?.sessionState?.addAssistantTurn(cleanText);
     conversationalEngine.setLastAssistantReply(cleanText);
+    rememberAgentSpeech(cleanText);
 
     try {
       console.log(`${tag} 🤖 AI Immediate: "${cleanText}" ${shouldHangup ? "🛑 [AUTO-HANGUP]" : ""}`);
@@ -309,22 +460,23 @@ export function createConversationSession(
 
       if (!closed && generationId === currentGen) {
         playAgentAudio(audio);
+        turnAudioStarted = true;
+        utterance = { text: cleanText, audioBytes: audio.length, historyEntry: entry };
         const immDurationMs = Math.round((audio.length / 8000) * 1000);
         silenceWatchdog?.pause(immDurationMs + 2000);
-      }
 
-      if (shouldHangup && callbacks.hangup) {
-        const audioDurationMs = Math.round((audio.length / 8000) * 1000);
-        const waitMs = Math.max(600, audioDurationMs + 200);
-        setTimeout(() => {
-          if (!closed) callbacks.hangup?.("Call ended by edge-case handler");
-        }, waitMs);
+        if (shouldHangup && callbacks.hangup) {
+          const waitMs = Math.max(600, immDurationMs + 200);
+          setTimeout(() => {
+            if (!closed) callbacks.hangup?.("Call ended by edge-case handler");
+          }, waitMs);
+        }
       }
     } catch (err: any) {
       console.error(`${tag} Immediate speech error:`, err?.message ?? err);
       options?.sessionState?.recordError("tts", "tts_synthesis", err?.message ?? "Immediate speech error");
     } finally {
-      turnInProgress = false;
+      if (generationId === currentGen) turnInProgress = false;
     }
   }
 
@@ -334,16 +486,30 @@ export function createConversationSession(
     if (!trimmed) return;
     silenceWatchdog?.registerSpeech();
 
-    // ── Turn serialization & fresh interrupt handling ──
-    // If a turn is currently in progress and the caller speaks again,
-    // interrupt the in-progress AI response immediately and start processing the new utterance.
-    if (turnInProgress) {
-      console.log(`${tag} 🔄 Interrupted ongoing turn with fresh caller utterance: "${trimmed.slice(0, 50)}..."`);
-      interruptForCallerSpeech(true);
-      turnInProgress = false;
+    // ── Merge a caller sentence that STT split in two ──
+    // If the previous caller utterance is still the last history entry and the agent has not
+    // started speaking yet, the new fragment is the continuation of the same thought. Merge them
+    // into one turn instead of answering each half separately (which sounds like fumbling).
+    let effectiveText = trimmed;
+    if (
+      turnInProgress &&
+      !turnAudioStarted &&
+      lastUserEntry &&
+      history[history.length - 1] === lastUserEntry
+    ) {
+      console.log(`${tag} 🔗 Merging split caller utterance: "${lastUserEntry.content}" + "${trimmed}"`);
+      history.pop();
+      effectiveText = `${lastUserEntry.content} ${trimmed}`.trim();
+      lastUserEntry = null;
     }
+
+    // Stop whatever the agent is doing/saying (no-op if nothing is active).
+    // This also records how much of an interrupted utterance the caller actually heard.
+    interruptForCallerSpeech();
+
     turnInterrupted = false;
     turnInProgress = true;
+    turnAudioStarted = false;
 
     const previousLanguage = currentLanguage;
     const currentGen = ++generationId;
@@ -353,7 +519,7 @@ export function createConversationSession(
     // ── Locked per-call language with explicit switch support ────
     // Keep the call's configured language locked to prevent TTS reconnect spikes on short utterances,
     // switching only when the caller explicitly requests a different language.
-    const explicitSwitch = isLanguageSwitchIntent(trimmed) ? detectLanguageFromText(trimmed) : null;
+    const explicitSwitch = isLanguageSwitchIntent(effectiveText) ? detectLanguageFromText(effectiveText) : null;
     const activeLanguage = explicitSwitch || currentLanguage;
 
     // Update session-wide language only when caller explicitly requests a switch
@@ -364,44 +530,65 @@ export function createConversationSession(
     }
 
     activeTurn = controller;
-    console.log(`${tag} 🗣️ Caller: "${trimmed}" (detected: ${activeLanguage})`);
-    history.push({ role: "user", content: trimmed });
+    console.log(`${tag} 🗣️ Caller: "${effectiveText}" (detected: ${activeLanguage})`);
+    lastUserEntry = pushHistory("user", effectiveText);
     options?.sessionState?.addUserTurn(trimmed, activeLanguage);
 
+    const myUtterance: AgentUtterance = { text: "", audioBytes: 0, historyEntry: null };
+    utterance = myUtterance;
+
     let tts: StreamingTtsSession | null = null;
+    let ownedTts: StreamingTtsSession | null = null; // a one-off stream we must close ourselves
+    let ttsUnavailable = false;
     let firstSentenceLogged = false;
+    let firstAudioLogged = false;
     let turnAudioBytes = 0;
     let sentenceCount = 0;
+    const pendingSentences: string[] = [];
+
+    const isStale = () => closed || generationId !== currentGen;
 
     try {
-      const pendingSentences: string[] = [];
-      let firstAudioLogged = false;
+      const onAudio = (audioChunk: Buffer) => {
+        if (isStale()) return;
+        if (!firstAudioLogged) {
+          firstAudioLogged = true;
+          const audioMs = Math.round(performance.now() - turnStartedAt);
+          options?.sessionState?.recordFirstAudioTime(audioMs);
+          metricsCollector.recordTurnLatency(undefined, audioMs);
+          console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final`);
+        }
+        turnAudioBytes += audioChunk.length;
+        myUtterance.audioBytes = turnAudioBytes;
+        turnAudioStarted = true;
+        playAgentAudio(audioChunk);
+      };
 
-      // Acquire warm TTS stream immediately (already connected from session start — 0ms connect delay)
-      try {
-        tts = await getWarmTtsStream(activeLanguage);
-        tts.setAudioHandler((audioChunk) => {
-          if (!firstAudioLogged) {
-            firstAudioLogged = true;
-            const audioMs = Math.round(performance.now() - turnStartedAt);
-            options?.sessionState?.recordFirstAudioTime(audioMs);
-            metricsCollector.recordTurnLatency(undefined, audioMs);
-            console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final`);
-          }
-          turnAudioBytes += audioChunk.length;
-          if (!closed && generationId === currentGen) playAgentAudio(audioChunk);
-        });
-        console.log(`${tag} ⏱️ Warm TTS active (${activeLanguage}): ${Math.round(performance.now() - turnStartedAt)}ms after transcript final`);
-      } catch (warmErr: any) {
-        console.warn(`${tag} ⚠️ Warm TTS unavailable (${warmErr?.message}), creating fresh stream`);
-        tts = null;
-      }
+      const safeSend = (sentence: string) => {
+        try {
+          tts?.sendText(sentence);
+        } catch (e: any) {
+          console.warn(`${tag} ⚠️ TTS sendText failed: ${e?.message ?? e}`);
+        }
+      };
 
+      const attachTts = (session: StreamingTtsSession) => {
+        if (isStale()) return; // interrupted while connecting: do not hijack the new turn's handler
+        session.setAudioHandler(onAudio);
+        tts = session;
+        for (const s of pendingSentences) safeSend(s);
+        pendingSentences.length = 0;
+      };
+
+      // ── Start the LLM and the TTS connection IN PARALLEL ──
+      // Sentences that arrive before TTS is attached are queued, then flushed in order.
+      // (Previously the LLM call waited for the TTS socket, adding connect latency after every
+      // interruption.)
       console.log(`${tag} 🧠 Streaming Gemini reply...`);
       const replyPromise = generateReplyStream(
-        history,
+        history.slice(-HISTORY_WINDOW),
         (sentence) => {
-          if (closed || generationId !== currentGen) return;
+          if (isStale()) return;
           sentenceCount++;
           if (!firstSentenceLogged) {
             firstSentenceLogged = true;
@@ -410,7 +597,9 @@ export function createConversationSession(
             metricsCollector.recordTurnLatency(sentenceMs, undefined);
             console.log(`${tag} ⏱️ First sentence: ${sentenceMs}ms after transcript final`);
           }
-          if (tts) tts.sendText(sentence);
+          myUtterance.text = `${myUtterance.text} ${sentence}`.trim();
+          rememberAgentSpeech(sentence);
+          if (tts) safeSend(sentence);
           else pendingSentences.push(sentence);
         },
         controller.signal,
@@ -420,34 +609,34 @@ export function createConversationSession(
       );
       void replyPromise.catch(() => {});
 
-      if (!tts) {
+      const ttsSetup = (async () => {
         try {
-          tts = await openSarvamTtsStream((audioChunk) => {
-            if (!firstAudioLogged) {
-              firstAudioLogged = true;
-              const audioMs = Math.round(performance.now() - turnStartedAt);
-              options?.sessionState?.recordFirstAudioTime(audioMs);
-              metricsCollector.recordTurnLatency(undefined, audioMs);
-              console.log(`${tag} ⏱️ First audio: ${audioMs}ms after transcript final (turn turnaround)`);
-            }
-            turnAudioBytes += audioChunk.length;
-            if (!closed && generationId === currentGen) playAgentAudio(audioChunk);
-          }, {
+          const warm = await getWarmTtsStream(activeLanguage);
+          attachTts(warm);
+          console.log(`${tag} ⏱️ Warm TTS active (${activeLanguage}): ${Math.round(performance.now() - turnStartedAt)}ms after transcript final`);
+          return;
+        } catch (warmErr: any) {
+          console.warn(`${tag} ⚠️ Warm TTS unavailable (${warmErr?.message}), creating fresh stream`);
+        }
+        try {
+          const fresh = await openSarvamTtsStream(onAudio, {
             speaker,
             languageCode: activeLanguage,
             pace: speechRate,
             signal: controller.signal,
           });
-          for (const sentence of pendingSentences) tts.sendText(sentence);
+          ownedTts = fresh;
+          attachTts(fresh);
         } catch (ttsErr: any) {
           console.warn(`${tag} ⚠️ Streaming TTS unavailable (${ttsErr?.message}), using batch TTS fallback`);
-          tts = null;
+          ttsUnavailable = true;
         }
-      }
+      })();
+      void ttsSetup.catch(() => {});
 
       const reply = await replyPromise;
 
-      if (closed || generationId !== currentGen) return;
+      if (isStale()) return;
 
       // ── Empty reply safety net / circuit breaker ──
       if (!reply.trim() && sentenceCount === 0 && !turnInterrupted && !controller.signal.aborted) {
@@ -470,9 +659,13 @@ export function createConversationSession(
           languageCode: activeLanguage,
           pace: speechRate,
         });
-        if (!closed && generationId === currentGen) {
+        if (!isStale()) {
           playAgentAudio(fallbackAudio);
-          history.push({ role: "assistant", content: fallbackText });
+          const entry = pushHistory("assistant", fallbackText);
+          rememberAgentSpeech(fallbackText);
+          myUtterance.text = fallbackText;
+          myUtterance.audioBytes = fallbackAudio.length;
+          myUtterance.historyEntry = entry;
           options?.sessionState?.addAssistantTurn(fallbackText);
           if (isOutage && callbacks.hangup) {
             const waitMs = Math.max(800, Math.round((fallbackAudio.length / 8000) * 1000) + 250);
@@ -486,27 +679,35 @@ export function createConversationSession(
 
       consecutiveModelFailures = 0;
 
-      if (tts) {
-        await tts.finish();
+      // Make sure the TTS connection attempt has finished and queued sentences were flushed.
+      await ttsSetup;
+      if (isStale()) return;
+
+      const activeTts = tts as StreamingTtsSession | null;
+      if (activeTts && !ttsUnavailable) {
+        await activeTts.finish();
       }
-      if (closed || generationId !== currentGen) return;
+      if (isStale()) return;
 
       // If streaming TTS produced no audio bytes (or was unavailable), synthesize reply via batch TTS
       if (turnAudioBytes === 0 && reply.trim()) {
         console.warn(`${tag} ⚠️ Streaming TTS produced 0 audio bytes — activating batch TTS fallback`);
-        const cleanForAudio = reply.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
+        const cleanForAudio = stripControlTokens(reply);
         if (cleanForAudio) {
           const fallbackAudio = await convertTextToSpeech(cleanForAudio, {
             speaker,
             languageCode: activeLanguage,
             pace: speechRate,
           });
-          if (!closed && generationId === currentGen) {
+          if (!isStale()) {
             playAgentAudio(fallbackAudio);
             turnAudioBytes += fallbackAudio.length;
+            myUtterance.audioBytes = turnAudioBytes;
+            turnAudioStarted = true;
           }
         }
       }
+      if (isStale()) return;
 
       // Check if conversation concluded (via [HANGUP] token or explicit exit keywords)
       // IMPORTANT:
@@ -514,8 +715,8 @@ export function createConversationSession(
       // 2. Only allow caller exit if utterance is concise (<=45 chars) with explicit intent to end.
       // 3. Prevent premature AI hallucinated [HANGUP] on early turns (require at least 3 assistant turns).
       const isExplicitCallerExit =
-        trimmed.length <= 45 &&
-        /\b(bye|goodbye|bye bye|byee|ok bye|okay bye|thank you bye|thanks bye|disconnect|cut the call|end the call|not interested|dont call|don't call|do not call|stop calling|remove my number|unsubscribe)\b/i.test(trimmed);
+        effectiveText.length <= 45 &&
+        /\b(bye|goodbye|bye bye|byee|ok bye|okay bye|thank you bye|thanks bye|disconnect|cut the call|end the call|not interested|dont call|don't call|do not call|stop calling|remove my number|unsubscribe)\b/i.test(effectiveText);
 
       const assistantTurns =
         options?.sessionState?.transcript.filter((t) => t.speaker === "assistant").length ??
@@ -523,13 +724,15 @@ export function createConversationSession(
 
       const hasHangupToken = /\[(?:HANGUP|END_CALL|HANG_UP)\]/i.test(reply);
       const allowAiHangup = hasHangupToken && assistantTurns >= 3;
-      const isLanguageIntent = isLanguageSwitch || isLanguageSwitchIntent(trimmed);
+      const isLanguageIntent = isLanguageSwitch || isLanguageSwitchIntent(effectiveText);
       const shouldHangup = (isExplicitCallerExit || allowAiHangup) && !isLanguageIntent;
 
-      const cleanReply = reply.replace(/\[(?:HANGUP|END_CALL|HANG_UP)\]/gi, "").trim();
+      const cleanReply = stripControlTokens(reply);
 
       console.log(`${tag} 🤖 AI: "${cleanReply}" ${shouldHangup ? "🛑 [AUTO-HANGUP QUEUED]" : ""}`);
-      history.push({ role: "assistant", content: cleanReply });
+      const replyEntry = pushHistory("assistant", cleanReply);
+      myUtterance.text = cleanReply;
+      myUtterance.historyEntry = replyEntry;
       options?.sessionState?.addAssistantTurn(cleanReply);
       conversationalEngine.setLastAssistantReply(cleanReply);
       const turnPlaybackDurationMs = Math.round((turnAudioBytes / 8000) * 1000);
@@ -540,9 +743,8 @@ export function createConversationSession(
       // If call is concluded, wait for audio playback to reach the phone and hang up
       if (shouldHangup && callbacks.hangup) {
         // 8000 bytes = 1.0s of 8kHz mu-law audio
-        const audioDurationMs = Math.round((turnAudioBytes / 8000) * 1000);
-        const waitMs = Math.max(600, audioDurationMs + 200);
-        console.log(`${tag} ⏳ Waiting ${waitMs}ms (${audioDurationMs}ms playback + buffer) before hanging up...`);
+        const waitMs = Math.max(600, turnPlaybackDurationMs + 200);
+        console.log(`${tag} ⏳ Waiting ${waitMs}ms (${turnPlaybackDurationMs}ms playback + buffer) before hanging up...`);
 
         setTimeout(() => {
           if (!closed) {
@@ -553,7 +755,7 @@ export function createConversationSession(
     } catch (err: any) {
       const wasAborted = controller.signal.aborted;
       controller.abort();
-      if (!wasAborted) {
+      if (!wasAborted && !isStale()) {
         console.error(`${tag} Pipeline error:`, err?.message ?? err);
         options?.sessionState?.recordError("model", "model_request", err?.message ?? "Pipeline error");
         // Safety audio fallback so caller never experiences dead air
@@ -564,30 +766,24 @@ export function createConversationSession(
             languageCode: activeLanguage,
             pace: speechRate,
           });
-          if (!closed && generationId === currentGen) {
+          if (!isStale()) {
             playAgentAudio(fallbackAudio);
-            history.push({ role: "assistant", content: fallbackText });
+            pushHistory("assistant", fallbackText);
           }
         } catch {}
       }
     } finally {
+      // A one-off TTS stream is never reused, so always close it (it used to leak).
+      if (ownedTts) {
+        try {
+          (ownedTts as StreamingTtsSession).close();
+        } catch {}
+      }
       if (activeTurn === controller) activeTurn = null;
       if (generationId === currentGen) {
         turnInProgress = false;
       }
     }
-  }
-
-  function interruptForCallerSpeech(force = false) {
-    if (!force && !turnInProgress && !isAgentSpeaking()) return;
-    if (!force && turnInProgress && turnInterrupted) return;
-    if (turnInProgress) turnInterrupted = true;
-    agentSpeakingUntil = 0;
-    generationId++;
-    activeTurn?.abort();
-    activeTurn = null;
-    callbacks.clearAudio();
-    warmTts?.setAudioHandler(() => {});
   }
 
   // ── STT Connection with auto-reconnect ─────────────────────────
@@ -630,6 +826,18 @@ export function createConversationSession(
     }, STT_RECONNECT_DELAY_MS);
   }
 
+  function runCallerTurn(text: string, language?: string) {
+    void handleCallerTurn(text, language).catch((err: any) => {
+      console.error(`${tag} handleCallerTurn crashed:`, err?.message ?? err);
+    });
+  }
+
+  function runImmediate(text: string, lang: string, hangup: boolean, callerText: string) {
+    void speakImmediateResponse(text, lang, hangup, callerText).catch((err: any) => {
+      console.error(`${tag} speakImmediateResponse crashed:`, err?.message ?? err);
+    });
+  }
+
   async function connectStt() {
     if (closed || sttConnecting) return;
     sttConnecting = true;
@@ -651,10 +859,11 @@ export function createConversationSession(
           if (!trimmed || isNoiseOrFiller(trimmed)) return;
           if (!turnInProgress && !isAgentSpeaking()) return;
 
-          // Filter acoustic echo, passive backchannels, room chatter, and TV noise
-          // while allowing clear interruption commands and substantive caller turns
-          const lastAssistant = conversationalEngine.getState().lastAssistantReply || "";
-          if (!shouldBargeIn(trimmed, { lastAssistantReply: lastAssistant, currentLanguage })) {
+          // Compare against what the agent is saying RIGHT NOW (current + recent speech), not just the
+          // previous completed reply, so echo of the live utterance is recognised.
+          const agentSpeech =
+            recentAgentSpeech || conversationalEngine.getState().lastAssistantReply || "";
+          if (!shouldBargeIn(trimmed, { lastAssistantReply: agentSpeech, currentLanguage })) {
             return;
           }
 
@@ -675,7 +884,7 @@ export function createConversationSession(
           if (isCallEndIntent(finalTrimmed)) {
             console.log(`${tag} 🛑 Customer requested to end call: "${finalTrimmed}" — executing fast farewell and hangup`);
             const farewellText = buildFastFarewell(activeLang);
-            speakImmediateResponse(farewellText, activeLang, true);
+            runImmediate(farewellText, activeLang, true, finalTrimmed);
             return;
           }
           const action = conversationalEngine.evaluateUtterance(finalTrimmed, activeLang);
@@ -687,11 +896,16 @@ export function createConversationSession(
           }
 
           if (action.type === "continue_intro") {
+            // An early "hello" while the greeting is still playing: let the greeting finish
+            // instead of cutting it off and talking over it.
+            if (isAgentSpeaking()) {
+              console.log(`${tag} 🔇 Early greeting during intro ("${finalTrimmed}") — letting the intro finish`);
+              return;
+            }
             console.log(`${tag} 🗣️ Early greeting during intro ("${finalTrimmed}") — acknowledging immediately`);
             greetingDelivered = true;
             conversationalEngine.markIntroCompleted();
-            interruptForCallerSpeech();
-            handleCallerTurn(finalTrimmed, language);
+            runCallerTurn(finalTrimmed, language);
             return;
           }
 
@@ -701,14 +915,14 @@ export function createConversationSession(
           if (action.type === "audibility_check") {
             metricsCollector.recordAudibilityCheck();
             console.log(`${tag} 🔍 Audibility verification triggered: "${finalTrimmed}"`);
-            speakImmediateResponse(action.replyText, activeLang, false);
+            runImmediate(action.replyText, activeLang, false, finalTrimmed);
             return;
           }
 
           if (action.type === "busy_callback") {
             metricsCollector.recordBusyCallback();
             console.log(`${tag} 📅 Busy / Callback requested: "${finalTrimmed}"`);
-            speakImmediateResponse(action.replyText, activeLang, true);
+            runImmediate(action.replyText, activeLang, true, finalTrimmed);
             return;
           }
 
@@ -716,51 +930,51 @@ export function createConversationSession(
             metricsCollector.recordOptOutTriggered();
             console.log(`${tag} 🛑 Caller requested opt-out: "${finalTrimmed}"`);
             options?.sessionState?.markOptOut();
-            speakImmediateResponse(action.replyText, activeLang, true);
+            runImmediate(action.replyText, activeLang, true, finalTrimmed);
             return;
           }
 
           if (action.type === "ai_disclosure") {
             console.log(`${tag} 🤖 AI disclosure inquiry: "${finalTrimmed}"`);
-            speakImmediateResponse(action.replyText, activeLang, false);
+            runImmediate(action.replyText, activeLang, false, finalTrimmed);
             return;
           }
 
           if (action.type === "hold_wait") {
             console.log(`${tag} ⏸️ Caller requested hold/wait: "${finalTrimmed}"`);
             silenceWatchdog?.pause(25000);
-            speakImmediateResponse(action.replyText, activeLang, false);
+            runImmediate(action.replyText, activeLang, false, finalTrimmed);
             return;
           }
 
           if (action.type === "repeat_request") {
             console.log(`${tag} 🔁 Caller requested repeat: "${finalTrimmed}"`);
-            speakImmediateResponse(action.replyText, activeLang, false);
+            runImmediate(action.replyText, activeLang, false, finalTrimmed);
             return;
           }
 
           if (action.type === "transfer_agent") {
             console.log(`${tag} 👤 Caller requested human transfer: "${finalTrimmed}"`);
             options?.sessionState?.markHumanTransfer();
-            speakImmediateResponse(action.replyText, activeLang, false);
+            runImmediate(action.replyText, activeLang, false, finalTrimmed);
             return;
           }
 
           if (action.type === "clarification") {
             console.log(`${tag} 💡 Clarification requested: "${finalTrimmed}"`);
-            speakImmediateResponse(action.replyText, activeLang, false);
+            runImmediate(action.replyText, activeLang, false, finalTrimmed);
             return;
           }
 
           if (action.type === "escalation_warning") {
             console.warn(`${tag} ⚠️ Profanity/abuse detected (hangup: ${action.shouldHangup}): "${finalTrimmed}"`);
-            speakImmediateResponse(action.replyText, activeLang, action.shouldHangup);
+            runImmediate(action.replyText, activeLang, action.shouldHangup, finalTrimmed);
             return;
           }
 
-          // Passthrough to conversational LLM pipeline
-          interruptForCallerSpeech();
-          handleCallerTurn(finalTrimmed, language);
+          // Passthrough to conversational LLM pipeline.
+          // (handleCallerTurn itself stops any agent speech and records what was heard.)
+          runCallerTurn(finalTrimmed, language);
         },
         onError: (message) => {
           if (session && stt === session) handleSttFailure(message, session);
@@ -820,12 +1034,12 @@ export function createConversationSession(
   }
 
   // Parallel initialization: deliver opening greeting AND connect STT immediately
-  speakGreeting();
-  connectStt();
+  void speakGreeting();
+  void connectStt();
 
   return {
     handleAudio(chunk) {
-      const processed = filterAndBoostAudio(chunk);
+      const processed = audioFilterEnabled ? audioFilter.process(chunk) : chunk;
       if (stt?.sendAudio(processed)) return;
       if (pending.length < MAX_BUFFERED_CHUNKS) {
         pending.push(processed);
@@ -835,6 +1049,7 @@ export function createConversationSession(
       if (closed) return; // idempotent
       closed = true;
       agentSpeakingUntil = 0;
+      utterance = null;
       clearTimeout(maxDurationTimer);
       if (sttReconnectTimer) clearTimeout(sttReconnectTimer);
       silenceWatchdog?.stop();
