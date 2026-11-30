@@ -476,7 +476,24 @@ export async function deleteCampaignRoute(req: Request, res: Response) {
         return null;
       }
 
-      // 1. Remove unrun pending queue entries and reset those contacts back to pending
+      // Calls from an earlier retry attempt can still reference a queue entry that is pending again.
+      const pendingQueueEntries = await tx
+        .select({ id: callQueue.id })
+        .from(callQueue)
+        .where(and(
+          eq(callQueue.campaignId, id),
+          eq(callQueue.clientId, clientId),
+          eq(callQueue.status, "pending"),
+        ));
+      const pendingQueueIds = pendingQueueEntries.map((entry) => entry.id);
+      if (pendingQueueIds.length > 0) {
+        await tx
+          .update(calls)
+          .set({ queueEntryId: null })
+          .where(inArray(calls.queueEntryId, pendingQueueIds));
+      }
+
+      // Remove unrun pending queue entries and reset those contacts back to pending
       const removedPending = await tx
         .delete(callQueue)
         .where(and(

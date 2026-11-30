@@ -13,7 +13,6 @@ const OUTCOMES = new Set([
   "dropped_early",
   "failed",
 ]);
-const SENTIMENTS = new Set(["positive", "neutral", "negative"]);
 const INTEREST_LEVELS = new Set(["high", "medium", "low", "unknown"]);
 
 function first(value: string | string[] | undefined): string {
@@ -46,13 +45,11 @@ async function CallsPageContent({
       ? requestedCampaignId
       : "";
   const requestedOutcome = first(params.outcome);
-  const requestedSentiment = first(params.sentiment);
   const requestedInterest = first(params.interestLevel);
 
   const filters: CallFilters = {
     search: first(params.search).trim().slice(0, 200),
     outcome: OUTCOMES.has(requestedOutcome) ? requestedOutcome : "",
-    sentiment: SENTIMENTS.has(requestedSentiment) ? requestedSentiment : "",
     interestLevel: INTEREST_LEVELS.has(requestedInterest) ? requestedInterest : "",
     startDate: validDateParam(first(params.startDate)),
     endDate: validDateParam(first(params.endDate)),

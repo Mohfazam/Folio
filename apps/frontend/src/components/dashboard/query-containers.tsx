@@ -52,7 +52,6 @@ export function CallsQueryContainer({
     if (campaignId) params.set("campaignId", campaignId);
     if (filters.search) params.set("search", filters.search);
     if (filters.outcome) params.set("outcome", filters.outcome);
-    if (filters.sentiment) params.set("sentiment", filters.sentiment);
     if (filters.interestLevel) params.set("interestLevel", filters.interestLevel);
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", `${filters.endDate}T23:59:59.999Z`);
@@ -92,6 +91,8 @@ export function CallsQueryContainer({
       total={total}
       filters={filters}
       initialError={initialError}
+      refreshCalls={() => callsQuery.refetch({ throwOnError: true })}
+      refreshingCalls={callsQuery.isFetching}
     />
   );
 }
