@@ -33,6 +33,23 @@ pnpm install
 
 ## Local development
 
+### Run the web console with Docker
+
+With Docker Compose installed, start the web app from the repository root:
+
+```sh
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000). No `.env` file or provider credentials
+are required to start the console. Live calling remains disabled until the calling service URL,
+`CALLING_SERVICE_SECRET`, and webhook callback URL are configured. Set the corresponding
+`NEXT_PUBLIC_CALLING_SERVICE_URL` and `NEXT_PUBLIC_WEBHOOK_URL` values too so the console can show
+the configured endpoints. Copy `.env.example` to `.env` to provide these optional values; do not
+commit `.env`.
+
+Stop the app with `Ctrl+C`, then run `docker compose down` to remove the container.
+
 Create `apps/calling/.env` for local calling-service development. Do not commit this file. The service requires:
 
 ```text

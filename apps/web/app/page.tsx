@@ -25,13 +25,13 @@ const PRESETS: Preset[] = [
     businessName: "Apex Luxury Living",
     industry: "real_estate",
     personaName: "Priya",
-    contactName: "Mohammed Mustafa",
+    contactName: "Alex Morgan",
     tone: "Warm, professional, respectful, and articulate",
     campaignName: "Palm Villa Pre-Launch VIP Outreach",
-    hook: "Hi Mohammed, this is Priya calling from Apex Luxury Living. I noticed you recently downloaded the floor plans for our Palm Villa estate in Bangalore.",
+    hook: "Hi Alex, this is Priya calling from Apex Luxury Living. I noticed you recently downloaded the floor plans for our Palm Villa estate in Bangalore.",
     talkingPoints: "4-bedroom standalone villas, Private pool and landscaped gardens, Completion by end of 2026, Exclusive 7% inaugural pricing for first 10 buyers",
     callToAction: "Would you like me to book a complimentary VIP site visit with our senior architect this Saturday morning?",
-    greetingText: "Hi Mohammed, this is Priya from Apex Luxury Living. Hope I'm not catching you at a bad time!",
+    greetingText: "Hi Alex, this is Priya from Apex Luxury Living. Hope I'm not catching you at a bad time!",
   },
   {
     id: "edtech",
@@ -39,13 +39,13 @@ const PRESETS: Preset[] = [
     businessName: "NextGen Tech Institute",
     industry: "education",
     personaName: "Aman",
-    contactName: "Mohammed Mustafa",
+    contactName: "Alex Morgan",
     tone: "Encouraging, knowledgeable, friendly, and motivating",
     campaignName: "AI & Full Stack Fellowship Counseling",
-    hook: "Hey Mohammed! Aman here from NextGen Tech Institute. I saw you took our AI engineering aptitude assessment yesterday.",
+    hook: "Hey Alex! Aman here from NextGen Tech Institute. I saw you took our AI engineering aptitude assessment yesterday.",
     talkingPoints: "Live weekend mentorship from Google & Microsoft engineers, 100% placement track record, Hands-on capstone projects in GenAI, ₹15,000 early bird scholarship expiring in 48 hours",
     callToAction: "Would you be interested in having our admissions director review your portfolio for the scholarship seat?",
-    greetingText: "Hey Mohammed! This is Aman from NextGen Tech Institute. How are you doing today?",
+    greetingText: "Hey Alex! This is Aman from NextGen Tech Institute. How are you doing today?",
   },
   {
     id: "healthcare",
@@ -53,19 +53,19 @@ const PRESETS: Preset[] = [
     businessName: "Aura Dental Care",
     industry: "healthcare",
     personaName: "Sneha",
-    contactName: "Mohammed Mustafa",
+    contactName: "Alex Morgan",
     tone: "Empathetic, caring, clear, and reassuring",
     campaignName: "Bi-Annual Wellness Checkup Reminder",
-    hook: "Hello Mohammed, this is Sneha from Aura Dental Care. It's been about six months since your last routine dental checkup and cleaning.",
+    hook: "Hello Alex, this is Sneha from Aura Dental Care. It's been about six months since your last routine dental checkup and cleaning.",
     talkingPoints: "Comprehensive digital 3D scans included, Pain-free laser hygiene protocols, 20-minute slot with Dr. Sharma, Insurance cashless network available",
     callToAction: "We have an open slot this Thursday at 4 PM or Friday at 11 AM — which works better for you?",
-    greetingText: "Hello Mohammed, this is Sneha from Aura Dental Care. I hope you're having a pleasant day.",
+    greetingText: "Hello Alex, this is Sneha from Aura Dental Care. I hope you're having a pleasant day.",
   },
 ];
 
 export default function TestConsole() {
   const [selectedPreset, setSelectedPreset] = useState<string>("real-estate");
-  const [phoneNumber, setPhoneNumber] = useState("+916302026353");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [contactName, setContactName] = useState(PRESETS[0]!.contactName);
   const [businessName, setBusinessName] = useState(PRESETS[0]!.businessName);
   const [industry, setIndustry] = useState(PRESETS[0]!.industry);
@@ -80,10 +80,10 @@ export default function TestConsole() {
 
   // Connection & Endpoints
   const [callingEngineUrl, setCallingEngineUrl] = useState(
-    process.env.NEXT_PUBLIC_CALLING_SERVICE_URL || "https://folio-calling-production.up.railway.app"
+    process.env.NEXT_PUBLIC_CALLING_SERVICE_URL || ""
   );
   const [webhookUrl, setWebhookUrl] = useState(
-    process.env.NEXT_PUBLIC_WEBHOOK_URL || "https://shavonda-perkier-ruminantly.ngrok-free.dev/api/webhooks/calls"
+    process.env.NEXT_PUBLIC_WEBHOOK_URL || ""
   );
 
   // Live status
@@ -119,10 +119,17 @@ export default function TestConsole() {
 
   // Poll Engine Health & Active Calls
   const checkEngineHealth = useCallback(async () => {
+    if (!callingEngineUrl.trim()) {
+      setIsEngineOnline(false);
+      setEngineLatency(null);
+      setActiveCalls([]);
+      return;
+    }
+
     try {
-      const res = await fetch(`/api/engine-status?engineUrl=${encodeURIComponent(callingEngineUrl)}`);
+      const res = await fetch("/api/engine-status");
       const data = await res.json();
-      setIsEngineOnline(data.ok);
+      setIsEngineOnline(res.ok && data.ok);
       setEngineLatency(data.latencyMs);
       setActiveCalls(data.activeCalls || []);
     } catch {
@@ -168,8 +175,6 @@ export default function TestConsole() {
 
     const payload = {
       phoneNumber,
-      callingServiceUrl: callingEngineUrl,
-      callbackUrl: webhookUrl,
       recordCall,
       greetingText,
       instructions: `Tone: ${tone}. When the customer answers, initiate the conversation smoothly according to the campaign objective.`,
@@ -279,7 +284,9 @@ export default function TestConsole() {
                 isEngineOnline === null ? "warning" : isEngineOnline ? "" : "danger"
               }`}
             />
-            {isEngineOnline === null
+            {!callingEngineUrl || !webhookUrl
+              ? "Calling Setup Required"
+              : isEngineOnline === null
               ? "Connecting..."
               : isEngineOnline
               ? "Calling Engine Online"
@@ -477,10 +484,10 @@ export default function TestConsole() {
               <span className={styles.checkboxLabel}>Record call audio with Plivo</span>
             </div>
 
-            {/* Advanced URL Overrides */}
+            {/* Configured endpoints are supplied by the deployment environment. */}
             <details style={{ marginBottom: "16px", cursor: "pointer" }}>
               <summary className={styles.label} style={{ color: "var(--accent-primary)" }}>
-                ⚙️ Advanced Network Endpoints
+                ⚙️ Network Endpoints
               </summary>
               <div style={{ marginTop: "10px" }}>
                 <div className={styles.inputGroup}>
@@ -489,7 +496,8 @@ export default function TestConsole() {
                     type="url"
                     className={styles.input}
                     value={callingEngineUrl}
-                    onChange={(e) => setCallingEngineUrl(e.target.value)}
+                    placeholder="Not configured"
+                    readOnly
                   />
                 </div>
                 <div className={styles.inputGroup}>
@@ -498,7 +506,8 @@ export default function TestConsole() {
                     type="url"
                     className={styles.input}
                     value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
+                    placeholder="Not configured"
+                    readOnly
                   />
                 </div>
               </div>
@@ -508,7 +517,12 @@ export default function TestConsole() {
             <button
               type="submit"
               className={styles.dialBtn}
-              disabled={isDialing || isEngineOnline === false}
+              disabled={
+                isDialing ||
+                isEngineOnline !== true ||
+                !callingEngineUrl.trim() ||
+                !webhookUrl.trim()
+              }
             >
               {isDialing ? (
                 <>
@@ -520,6 +534,12 @@ export default function TestConsole() {
                 </>
               )}
             </button>
+            {(!callingEngineUrl || !webhookUrl || isEngineOnline !== true) && (
+              <p role="status" style={{ marginTop: "10px", color: "var(--text-secondary)" }}>
+                Live calling is disabled until the calling service, credentials, and webhook
+                callback are configured and available.
+              </p>
+            )}
 
             {/* Feedback message */}
             {dialFeedback && (

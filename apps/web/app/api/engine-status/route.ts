@@ -1,19 +1,32 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-const DEFAULT_CALLING_SERVICE =
-  process.env.CALLING_SERVICE_URL ||
-  process.env.NEXT_PUBLIC_CALLING_SERVICE_URL ||
-  "https://folio-calling-production.up.railway.app";
+export async function GET() {
+  const configuredUrl = process.env.CALLING_SERVICE_URL?.trim();
+  const serviceSecret = process.env.CALLING_SERVICE_SECRET?.trim();
+  if (!configuredUrl || !serviceSecret) {
+    return NextResponse.json(
+      {
+        ok: false,
+        configured: false,
+        error: "Calling service URL or credentials are not configured",
+        activeCalls: [],
+        activeCount: 0,
+      },
+      { status: 503 }
+    );
+  }
 
-export async function GET(req: NextRequest) {
-  const urlParam = req.nextUrl.searchParams.get("engineUrl");
-  const baseUrl = (urlParam || DEFAULT_CALLING_SERVICE).replace(/\/$/, "");
+  const baseUrl = configuredUrl.replace(/\/$/, "");
+  const headers = { Authorization: `Bearer ${serviceSecret}` };
 
   const start = Date.now();
   try {
     const [healthRes, activeRes] = await Promise.all([
       fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(5000) }),
-      fetch(`${baseUrl}/active-calls`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${baseUrl}/active-calls`, {
+        headers,
+        signal: AbortSignal.timeout(5000),
+      }),
     ]);
 
     const latencyMs = Date.now() - start;
@@ -22,6 +35,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: healthRes.ok,
+      configured: true,
       engineUrl: baseUrl,
       latencyMs,
       health,
@@ -29,13 +43,14 @@ export async function GET(req: NextRequest) {
       activeCount: active?.count ?? 0,
       timestamp: new Date().toISOString(),
     });
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
       {
         ok: false,
+        configured: true,
         engineUrl: baseUrl,
         latencyMs: Date.now() - start,
-        error: err?.message || "Unreachable",
+        error: err instanceof Error ? err.message : "Unreachable",
         activeCalls: [],
         activeCount: 0,
         timestamp: new Date().toISOString(),

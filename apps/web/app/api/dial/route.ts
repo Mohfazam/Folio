@@ -1,46 +1,48 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const DEFAULT_CALLING_SERVICE =
-  process.env.CALLING_SERVICE_URL ||
-  process.env.NEXT_PUBLIC_CALLING_SERVICE_URL ||
-  "https://folio-calling-production.up.railway.app";
-
-const DEFAULT_WEBHOOK_URL =
-  process.env.WEBHOOK_CALLBACK_URL ||
-  process.env.NEXT_PUBLIC_WEBHOOK_URL ||
-  "https://shavonda-perkier-ruminantly.ngrok-free.dev/api/webhooks/calls";
-
 export async function POST(req: NextRequest) {
+  const callingServiceUrl = process.env.CALLING_SERVICE_URL?.trim();
+  const callbackUrl = process.env.WEBHOOK_CALLBACK_URL?.trim();
+  const serviceSecret = process.env.CALLING_SERVICE_SECRET?.trim();
+  if (!callingServiceUrl || !callbackUrl || !serviceSecret) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Outbound calling is not configured for this deployment",
+      },
+      { status: 503 }
+    );
+  }
+
   try {
     const body = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ ok: false, error: "Invalid request body" }, { status: 400 });
+    }
 
-    const targetEngineUrl = (body.callingServiceUrl || DEFAULT_CALLING_SERVICE).replace(/\/$/, "");
-    const dialEndpoint = `${targetEngineUrl}/dial`;
-
-    // Ensure callbackUrl is set so calling service posts results back here
-    const callbackUrl = body.callbackUrl || DEFAULT_WEBHOOK_URL;
-
+    const dialEndpoint = `${callingServiceUrl.replace(/\/$/, "")}/dial`;
     const payload = {
-      ...body,
+      phoneNumber: body.phoneNumber,
+      recordCall: body.recordCall,
+      greetingText: body.greetingText,
+      instructions: body.instructions,
+      context: body.context,
       callbackUrl,
     };
-
-    console.log(`[dial-proxy] Initiating outbound call via: ${dialEndpoint}`);
-    console.log(`[dial-proxy] Destination: ${payload.phoneNumber || payload.to}`);
-    console.log(`[dial-proxy] Webhook callback: ${callbackUrl}`);
 
     const res = await fetch(dialEndpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${serviceSecret}`,
       },
       body: JSON.stringify(payload),
     });
 
-    const data = await res.json();
-    return NextResponse.json(data, { status: res.status });
-  } catch (err: any) {
-    console.error("[dial-proxy] Dial request failed:", err?.message ?? err);
+    const responseBody = await res.json();
+    return NextResponse.json(responseBody, { status: res.status });
+  } catch (err) {
+    console.error("[dial-proxy] Dial request failed:", err);
     return NextResponse.json(
       {
         ok: false,
