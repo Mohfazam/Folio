@@ -15,15 +15,24 @@ export const backendApi = {
     const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/opt-out/check?clientId=${encodeURIComponent(clientId)}&phoneNumber=${encodeURIComponent(phoneNumber)}&channel=${encodeURIComponent(channel)}`;
     try {
       const res = await fetch(url, {
-        headers: { "x-worker-secret": env.backendWorkerSecret },
+        headers: {
+          "x-worker-secret": env.backendWorkerSecret,
+          Authorization: `Bearer ${env.backendWorkerSecret}`,
+        },
         signal: AbortSignal.timeout(5000),
       });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        const errorBody = await res.text().catch(() => "");
+        throw new Error(`Backend opt-out check returned ${res.status}: ${errorBody.slice(0, 200)}`);
+      }
       const data: BackendApiResponse = await res.json();
-      return Boolean(data.optedOut);
+      if (typeof data.optedOut !== "boolean") {
+        throw new Error("Backend opt-out check returned an invalid response");
+      }
+      return data.optedOut;
     } catch (err: unknown) {
       console.warn("[backendApi.checkOptOut] Failed:", err instanceof Error ? err.message : err);
-      return false;
+      throw err;
     }
   },
 
@@ -49,6 +58,7 @@ export const backendApi = {
         headers: {
           "Content-Type": "application/json",
           "x-worker-secret": env.backendWorkerSecret,
+          Authorization: `Bearer ${env.backendWorkerSecret}`,
         },
         body: JSON.stringify(record),
         signal: AbortSignal.timeout(6000),
@@ -70,6 +80,7 @@ export const backendApi = {
         headers: {
           "Content-Type": "application/json",
           "x-worker-secret": env.backendWorkerSecret,
+          Authorization: `Bearer ${env.backendWorkerSecret}`,
         },
         body: JSON.stringify({ providerMessageId, status, rawPayload }),
         signal: AbortSignal.timeout(5000),
@@ -87,6 +98,7 @@ export const backendApi = {
         headers: {
           "Content-Type": "application/json",
           "x-worker-secret": env.backendWorkerSecret,
+          Authorization: `Bearer ${env.backendWorkerSecret}`,
         },
         body: JSON.stringify({ fromNumber, reason }),
         signal: AbortSignal.timeout(5000),
