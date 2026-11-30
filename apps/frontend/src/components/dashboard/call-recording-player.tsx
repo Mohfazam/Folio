@@ -41,7 +41,7 @@ export function CallRecordingPlayer({
     checkNow,
     restartCountdown,
   } = useRecordingStatus(callId, {
-    countdownSeconds: 60,
+    countdownSeconds: 10,
     pollIntervalMs: 8000,
     initialHasRecording,
     callEndedAt,
