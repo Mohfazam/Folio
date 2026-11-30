@@ -236,7 +236,7 @@ export async function generateReplyStream(
       config: {
         systemInstruction: sysInst,
         // 220 (was 120): romanized Hinglish uses many tokens, and 120 cut sentences off mid-thought.
-        maxOutputTokens: 220,
+        maxOutputTokens: 320,
         temperature: 0.3,
         abortSignal: signal,
         // Minimize thinking latency so tokens start streaming immediately.
