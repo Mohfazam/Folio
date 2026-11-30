@@ -54,7 +54,6 @@ type LiveCallStatus = {
 export type CallFilters = {
   search: string;
   outcome: string;
-  sentiment: string;
   interestLevel: string;
   startDate: string;
   endDate: string;
@@ -238,7 +237,6 @@ function filterHref(filters: CallFilters, changes: Partial<CallFilters>) {
   const query = new URLSearchParams();
   if (next.search) query.set("search", next.search);
   if (next.outcome) query.set("outcome", next.outcome);
-  if (next.sentiment) query.set("sentiment", next.sentiment);
   if (next.interestLevel) query.set("interestLevel", next.interestLevel);
   if (next.startDate) query.set("startDate", next.startDate);
   if (next.endDate) query.set("endDate", next.endDate);
@@ -254,25 +252,28 @@ export function CallsDashboard({
   total,
   filters,
   initialError,
+  refreshCalls,
+  refreshingCalls,
 }: {
   calls: CallRecord[];
   total: number;
   filters: CallFilters;
   initialError: string | null;
+  refreshCalls: () => Promise<unknown>;
+  refreshingCalls: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState(filters.search);
   const [outcomeInput, setOutcomeInput] = useState(filters.outcome);
-  const [sentimentInput, setSentimentInput] = useState(filters.sentiment);
   const [interestInput, setInterestInput] = useState(filters.interestLevel);
   const [startDateInput, setStartDateInput] = useState(filters.startDate);
   const [endDateInput, setEndDateInput] = useState(filters.endDate);
+  const [callRefreshError, setCallRefreshError] = useState<string | null>(null);
 
   useEffect(() => {
     setSearchInput(filters.search);
     setOutcomeInput(filters.outcome);
-    setSentimentInput(filters.sentiment);
     setInterestInput(filters.interestLevel);
     setStartDateInput(filters.startDate);
     setEndDateInput(filters.endDate);
@@ -281,7 +282,6 @@ export function CallsDashboard({
   const hasSelectedCallFilter = Boolean(
     searchInput.trim() ||
       outcomeInput ||
-      sentimentInput ||
       interestInput ||
       startDateInput ||
       endDateInput,
@@ -290,7 +290,6 @@ export function CallsDashboard({
   const hasCallFilterChanges =
     searchInput.trim() !== filters.search ||
     outcomeInput !== filters.outcome ||
-    sentimentInput !== filters.sentiment ||
     interestInput !== filters.interestLevel ||
     startDateInput !== filters.startDate ||
     endDateInput !== filters.endDate;
@@ -300,7 +299,6 @@ export function CallsDashboard({
     hasSelectedCallFilter ||
       filters.search ||
       filters.outcome ||
-      filters.sentiment ||
       filters.interestLevel ||
       filters.startDate ||
       filters.endDate,
@@ -313,7 +311,6 @@ export function CallsDashboard({
       filterHref(filters, {
         search: searchInput.trim(),
         outcome: outcomeInput,
-        sentiment: sentimentInput,
         interestLevel: interestInput,
         startDate: startDateInput,
         endDate: endDateInput,
@@ -325,11 +322,21 @@ export function CallsDashboard({
   const handleClearCallFilters = () => {
     setSearchInput("");
     setOutcomeInput("");
-    setSentimentInput("");
     setInterestInput("");
     setStartDateInput("");
     setEndDateInput("");
     router.push("/dashboard/calls");
+  };
+
+  const handleRefreshCalls = async () => {
+    setCallRefreshError(null);
+    try {
+      await refreshCalls();
+    } catch (error) {
+      setCallRefreshError(
+        error instanceof Error ? error.message : "Call history could not be refreshed.",
+      );
+    }
   };
 
   const [liveRefreshKey, setLiveRefreshKey] = useState(0);
@@ -615,11 +622,40 @@ export function CallsDashboard({
 
       <section className="overflow-hidden rounded-[8px] border border-[#ECEBE5] bg-white">
         <div className="border-b border-[#ECEBE5] p-4 sm:p-5">
-          <div className="mb-4">
-            <h2 className="font-['Space_Grotesk'] text-[15px] font-semibold text-[#1B1C18] sm:text-[16px]">Call history</h2>
-            <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#85877F]">
-              Search and filter calls recorded in this workspace.
-            </p>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-['Space_Grotesk'] text-[15px] font-semibold text-[#1B1C18] sm:text-[16px]">Call history</h2>
+              <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#85877F]">
+                Search and filter calls recorded in this workspace.
+              </p>
+              {callRefreshError ? (
+                <p role="alert" className="mt-1 font-['Space_Grotesk'] text-[12px] text-[#A33A32]">
+                  {callRefreshError}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleRefreshCalls()}
+              disabled={refreshingCalls}
+              className="inline-flex h-9 items-center gap-2 rounded-[5px] border border-[#DCDDD6] bg-white px-3 font-['Space_Grotesk'] text-[13px] font-semibold text-[#444748] transition-colors hover:bg-[#F7F6F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className={`h-3.5 w-3.5 ${refreshingCalls ? "animate-spin" : ""}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 7v5h-5" />
+                <path d="M4.9 9a7.5 7.5 0 0 1 12.4-2L20 12M4 17v-5h5" />
+                <path d="M19.1 15a7.5 7.5 0 0 1-12.4 2L4 12" />
+              </svg>
+              {refreshingCalls ? "Refreshing…" : "Refresh"}
+            </button>
           </div>
 
           <form onSubmit={handleApplyCallFilters} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
@@ -646,16 +682,6 @@ export function CallsDashboard({
                 <option value="voicemail">Voicemail</option>
                 <option value="dropped_early">Dropped early</option>
                 <option value="failed">Failed</option>
-              </select>
-            </label>
-
-            <label>
-              <span className="mb-1.5 block font-['Space_Grotesk'] text-[12px] font-semibold text-[#747878]">SENTIMENT</span>
-              <select name="sentiment" value={sentimentInput} onChange={(event) => setSentimentInput(event.target.value)} className="h-10 w-full rounded-[5px] border border-[#E5E4DC] bg-[#FFFEFB] px-2.5 font-['Space_Grotesk'] text-[13px] text-[#1B1C18] outline-none focus:border-[#7852D6]">
-                <option value="">All sentiments</option>
-                <option value="positive">Positive</option>
-                <option value="neutral">Neutral</option>
-                <option value="negative">Negative</option>
               </select>
             </label>
 
