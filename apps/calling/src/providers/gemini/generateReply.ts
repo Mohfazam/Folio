@@ -5,6 +5,9 @@ const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
 export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.5-flash-lite";
 export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.8-flash";
 
+// Spoken if both models fail, so the caller never hears dead air.
+const FAILURE_FALLBACK_LINE = "Sorry, could you say that once more?";
+
 const SYSTEM_INSTRUCTION = `
 You are Priya, a warm, crisp, and natural-sounding phone representative on a live call.
 
@@ -35,6 +38,41 @@ CRITICAL — MULTILINGUAL & ROMANIZED HINGLISH RULES:
 
 export function shouldSearchWeb(_text: string): boolean {
   return false;
+}
+
+/**
+ * Thinking config differs by model family:
+ *  - Gemini 2.5 uses a numeric `thinkingBudget` (0 disables thinking on Flash / Flash-Lite).
+ *  - Gemini 3.x uses `thinkingLevel` and may reject the legacy `thinkingBudget` with a 400.
+ * Unknown models get no thinking config at all (safest default).
+ *
+ * NOTE: verify the accepted `thinkingLevel` values ("minimal" | "low" | ...) for your
+ * exact model IDs in the current Gemini docs, and adjust below if needed.
+ */
+function buildThinkingConfig(model: string): Record<string, unknown> | undefined {
+  if (/gemini-2\.5/i.test(model)) {
+    return { thinkingBudget: 0 };
+  }
+  if (/gemini-3/i.test(model)) {
+    return { thinkingLevel: "minimal" };
+  }
+  return undefined;
+}
+
+function describeError(err: any): string {
+  try {
+    const status = err?.status ?? err?.statusCode ?? err?.code;
+    const message = err?.message ?? String(err);
+    return `status=${status} message=${message}`;
+  } catch {
+    return String(err);
+  }
+}
+
+function isInvalidArgument(err: any): boolean {
+  const msg = (err?.message || "").toLowerCase();
+  const status = err?.status ?? err?.statusCode ?? err?.code;
+  return status === 400 || msg.includes("invalid_argument") || msg.includes("invalid argument");
 }
 
 export function formatContents(
@@ -107,7 +145,7 @@ export async function generateReply(
     });
     return response.text?.trim() ?? "";
   } catch (err: any) {
-    console.warn(`[generateReply] Primary model ${PRIMARY_MODEL} failed, trying fallback:`, err?.message ?? err);
+    console.warn(`[generateReply] Primary model ${PRIMARY_MODEL} failed, trying fallback: ${describeError(err)}`);
     const fallbackResponse = await genAI.models.generateContent({
       model: FALLBACK_MODEL,
       config: {
@@ -181,8 +219,11 @@ export async function generateReplyStream(
     : PRIMARY_MODEL;
   const fallbackModel = modelProfile === "showcase" ? PRIMARY_MODEL : FALLBACK_MODEL;
 
-  // Helper to run stream with a given model
-  const runStream = async (model: string) => {
+  // Helper to run stream with a given model.
+  // `useThinkingConfig` lets us retry without the thinking config if the API rejects it.
+  const runStream = async (model: string, useThinkingConfig: boolean) => {
+    const thinkingConfig = useThinkingConfig ? buildThinkingConfig(model) : undefined;
+
     const responseStream = await genAI.models.generateContentStream({
       model,
       config: {
@@ -190,11 +231,9 @@ export async function generateReplyStream(
         maxOutputTokens: 120,
         temperature: 0.3,
         abortSignal: signal,
-        // Disable internal thinking budget on Gemini 2.5 models to eliminate 800-1800ms
-        // of pre-generation latency, ensuring immediate streaming token emission (<300ms).
-        thinkingConfig: {
-          thinkingBudget: 0,
-        },
+        // Minimize thinking latency so tokens start streaming immediately.
+        // Model-specific: thinkingBudget for 2.5, thinkingLevel for 3.x.
+        ...(thinkingConfig ? { thinkingConfig: thinkingConfig as any } : {}),
       },
       contents,
     });
@@ -230,16 +269,31 @@ export async function generateReplyStream(
   };
 
   const runStreamWithRetry = async (model: string, retries = 1): Promise<void> => {
-    for (let attempt = 0; attempt <= retries; attempt++) {
+    let useThinkingConfig = true;
+
+    for (let attempt = 0; attempt <= retries + 1; attempt++) {
       if (signal?.aborted) return;
       try {
-        await runStream(model);
+        await runStream(model, useThinkingConfig);
         return;
       } catch (err: any) {
         if (signal?.aborted) return;
+
+        // 400 INVALID_ARGUMENT: most likely an unsupported thinking config for this model.
+        // Retry once on the same model with no thinking config before giving up on it.
+        if (useThinkingConfig && isInvalidArgument(err) && buildThinkingConfig(model)) {
+          console.warn(
+            `[generateReplyStream] Model ${model} rejected request (${describeError(err)}); retrying without thinkingConfig...`
+          );
+          useThinkingConfig = false;
+          continue;
+        }
+
         if (attempt < retries && isTransientError(err)) {
           const delayMs = 350 * (attempt + 1);
-          console.warn(`[generateReplyStream] Model ${model} hit transient error (${err?.message}), retrying in ${delayMs}ms...`);
+          console.warn(
+            `[generateReplyStream] Model ${model} hit transient error (${describeError(err)}), retrying in ${delayMs}ms...`
+          );
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           continue;
         }
@@ -252,17 +306,24 @@ export async function generateReplyStream(
     await runStreamWithRetry(primaryModel, 1);
   } catch (err: any) {
     if (signal?.aborted) return fullReply.trim();
-    console.warn(`[generateReplyStream] Primary model ${primaryModel} failed, trying fallback:`, err?.message ?? err);
+    console.warn(
+      `[generateReplyStream] Primary model ${primaryModel} failed, trying fallback: ${describeError(err)}`
+    );
     try {
       await runStreamWithRetry(fallbackModel, 1);
     } catch (retryErr: any) {
-      console.error(`[generateReplyStream] Fallback model also failed:`, retryErr?.message ?? retryErr);
+      console.error(`[generateReplyStream] Fallback model also failed: ${describeError(retryErr)}`);
     }
   }
 
   // Flush any remaining buffer text
   if (!signal?.aborted && buffer.trim()) {
     dispatchSentence(buffer.trim());
+  }
+
+  // If every model failed and nothing was spoken, avoid dead air on the call.
+  if (!signal?.aborted && !fullReply.trim()) {
+    dispatchSentence(FAILURE_FALLBACK_LINE);
   }
 
   return fullReply.trim();
