@@ -54,7 +54,6 @@ type LiveCallStatus = {
 export type CallFilters = {
   search: string;
   outcome: string;
-  sentiment: string;
   interestLevel: string;
   startDate: string;
   endDate: string;
@@ -238,7 +237,6 @@ function filterHref(filters: CallFilters, changes: Partial<CallFilters>) {
   const query = new URLSearchParams();
   if (next.search) query.set("search", next.search);
   if (next.outcome) query.set("outcome", next.outcome);
-  if (next.sentiment) query.set("sentiment", next.sentiment);
   if (next.interestLevel) query.set("interestLevel", next.interestLevel);
   if (next.startDate) query.set("startDate", next.startDate);
   if (next.endDate) query.set("endDate", next.endDate);
@@ -268,7 +266,6 @@ export function CallsDashboard({
   const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState(filters.search);
   const [outcomeInput, setOutcomeInput] = useState(filters.outcome);
-  const [sentimentInput, setSentimentInput] = useState(filters.sentiment);
   const [interestInput, setInterestInput] = useState(filters.interestLevel);
   const [startDateInput, setStartDateInput] = useState(filters.startDate);
   const [endDateInput, setEndDateInput] = useState(filters.endDate);
@@ -277,7 +274,6 @@ export function CallsDashboard({
   useEffect(() => {
     setSearchInput(filters.search);
     setOutcomeInput(filters.outcome);
-    setSentimentInput(filters.sentiment);
     setInterestInput(filters.interestLevel);
     setStartDateInput(filters.startDate);
     setEndDateInput(filters.endDate);
@@ -286,7 +282,6 @@ export function CallsDashboard({
   const hasSelectedCallFilter = Boolean(
     searchInput.trim() ||
       outcomeInput ||
-      sentimentInput ||
       interestInput ||
       startDateInput ||
       endDateInput,
@@ -295,7 +290,6 @@ export function CallsDashboard({
   const hasCallFilterChanges =
     searchInput.trim() !== filters.search ||
     outcomeInput !== filters.outcome ||
-    sentimentInput !== filters.sentiment ||
     interestInput !== filters.interestLevel ||
     startDateInput !== filters.startDate ||
     endDateInput !== filters.endDate;
@@ -305,7 +299,6 @@ export function CallsDashboard({
     hasSelectedCallFilter ||
       filters.search ||
       filters.outcome ||
-      filters.sentiment ||
       filters.interestLevel ||
       filters.startDate ||
       filters.endDate,
@@ -318,7 +311,6 @@ export function CallsDashboard({
       filterHref(filters, {
         search: searchInput.trim(),
         outcome: outcomeInput,
-        sentiment: sentimentInput,
         interestLevel: interestInput,
         startDate: startDateInput,
         endDate: endDateInput,
@@ -330,7 +322,6 @@ export function CallsDashboard({
   const handleClearCallFilters = () => {
     setSearchInput("");
     setOutcomeInput("");
-    setSentimentInput("");
     setInterestInput("");
     setStartDateInput("");
     setEndDateInput("");
@@ -691,16 +682,6 @@ export function CallsDashboard({
                 <option value="voicemail">Voicemail</option>
                 <option value="dropped_early">Dropped early</option>
                 <option value="failed">Failed</option>
-              </select>
-            </label>
-
-            <label>
-              <span className="mb-1.5 block font-['Space_Grotesk'] text-[12px] font-semibold text-[#747878]">SENTIMENT</span>
-              <select name="sentiment" value={sentimentInput} onChange={(event) => setSentimentInput(event.target.value)} className="h-10 w-full rounded-[5px] border border-[#E5E4DC] bg-[#FFFEFB] px-2.5 font-['Space_Grotesk'] text-[13px] text-[#1B1C18] outline-none focus:border-[#7852D6]">
-                <option value="">All sentiments</option>
-                <option value="positive">Positive</option>
-                <option value="neutral">Neutral</option>
-                <option value="negative">Negative</option>
               </select>
             </label>
 
