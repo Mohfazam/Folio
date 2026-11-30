@@ -552,8 +552,22 @@ export async function launchCampaignRoute(req: Request, res: Response) {
       if (client.status === "suspended" || client.status === "paused") {
         return { error: "Outbound calling is unavailable for this workspace.", status: 403 as const };
       }
-      if (campaign.status !== "draft" && campaign.status !== "paused") {
-        return { error: "Only draft or paused campaigns can be launched. Active and completed campaigns cannot be launched again.", status: 409 as const };
+      const [queueProgress] = await tx.select({
+        total: sql<number>`count(*)::int`,
+        unfinished: sql<number>`count(*) filter (where ${callQueue.status} in ('pending', 'in_progress'))::int`,
+      }).from(callQueue).where(and(
+        eq(callQueue.clientId, req.clientId!),
+        eq(callQueue.campaignId, campaign.id),
+      ));
+      const finishedRun =
+        (queueProgress?.total ?? 0) > 0 && (queueProgress?.unfinished ?? 0) === 0;
+      if (
+        campaign.status !== "draft" &&
+        campaign.status !== "paused" &&
+        campaign.status !== "completed" &&
+        !(campaign.status === "active" && finishedRun)
+      ) {
+        return { error: "Only draft, paused or finished campaigns can be launched.", status: 409 as const };
       }
 
       const [profile] = await tx.select().from(businessProfiles)

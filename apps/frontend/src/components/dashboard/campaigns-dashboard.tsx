@@ -1490,6 +1490,15 @@ function CampaignDetailView({
                 <Icon kind="pause" className="h-3.5 w-3.5" />
                 {statusBusy ? "Pausing…" : "Pause"}
               </button>
+            ) : effectiveStatus === "completed" ? (
+              <button
+                type="button"
+                onClick={() => onLaunch(campaign)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[#1B1C18] px-3.5 font-['Space_Grotesk'] text-[14px] font-semibold text-white transition-colors hover:bg-[#34352F]"
+              >
+                <Icon kind="rocket" className="h-3.5 w-3.5" />
+                Restart campaign
+              </button>
             ) : null}
 
             {canEdit ? (
@@ -2862,7 +2871,8 @@ export function CampaignsDashboard({
                   id="launch-campaign-title"
                   className="mt-1 font-['Newsreader'] text-[30px] text-[#1B1C18]"
                 >
-                  Launch {cleanDisplayTitle(launchingCampaign.name)}
+                  {getEffectiveCampaignStatus(launchingCampaign) === "completed" ? "Restart" : "Launch"}{" "}
+                  {cleanDisplayTitle(launchingCampaign.name)}
                 </h2>
                 <p className="mt-1 font-['Space_Grotesk'] text-[14px] leading-[1.55] text-[#747878]">
                   Choose who to call and when the agent is allowed to place calls.
@@ -3704,6 +3714,25 @@ export function CampaignsDashboard({
                           <Icon kind="pause" className="h-3.5 w-3.5" />
                           {isRowStatusBusy ? "Pausing…" : "Pause"}
                         </button>
+                      ) : effectiveStatus === "completed" ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openLaunch(campaign)}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[#1B1C18] px-3.5 font-['Space_Grotesk'] text-[14px] font-semibold text-white transition-colors hover:bg-[#34352F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6]"
+                          >
+                            <Icon kind="rocket" className="h-3.5 w-3.5" />
+                            Restart
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openCampaignDetail(campaign.id, "overview")}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[#DCDDD6] bg-white px-3.5 font-['Space_Grotesk'] text-[14px] font-semibold text-[#3B3E3B] transition-colors hover:bg-[#F5F4ED]"
+                          >
+                            <Icon kind="eye" className="h-3.5 w-3.5" />
+                            Results
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"
