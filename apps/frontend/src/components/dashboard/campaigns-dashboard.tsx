@@ -2052,15 +2052,15 @@ export function CampaignsDashboard({
   const [creating, setCreating] = useState(false);
   const [duplicateSource, setDuplicateSource] = useState<Campaign | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pendingCampaignDelete, setPendingCampaignDelete] = useState<Campaign | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
-    if (!notice || pendingCampaignDelete) return;
+    if (!notice) return;
     const timer = window.setTimeout(() => {
       setNotice(null);
     }, 3000);
     return () => window.clearTimeout(timer);
-  }, [notice, pendingCampaignDelete]);
+  }, [notice]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [detailSelection, setDetailSelection] = useState<{
     campaignId: string;
@@ -2557,52 +2557,33 @@ export function CampaignsDashboard({
     [initialCampaigns],
   );
 
-  const undoPendingCampaignDelete = useCallback(() => {
-    if (!pendingCampaignDelete) return;
-    restoreCampaignToClientState(pendingCampaignDelete);
-    setPendingCampaignDelete(null);
-    setNotice(`Restored campaign "${cleanDisplayTitle(pendingCampaignDelete.name)}".`);
-    void queryClient.invalidateQueries({ queryKey: ["dashboard", "campaigns"] });
-  }, [pendingCampaignDelete, queryClient, restoreCampaignToClientState]);
-
-  useEffect(() => {
-    if (!pendingCampaignDelete) return;
-    const campaign = pendingCampaignDelete;
-    const timer = window.setTimeout(() => {
-      setPendingCampaignDelete(null);
-      setNotice(null);
-      void (async () => {
-        const result = await withTransientRetry(() => deleteDraftCampaignAction(campaign.id));
-        const alreadyGoneInDb =
-          !result.ok && (result.status === 404 || /not found/i.test(result.error));
-
-        if (!result.ok && !alreadyGoneInDb) {
-          restoreCampaignToClientState(campaign);
-          setNotice(`Could not delete campaign: ${result.error}`);
-        } else if (alreadyGoneInDb) {
-          setNotice(`Campaign "${cleanDisplayTitle(campaign.name)}" was already removed.`);
-        }
-        void Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["dashboard", "campaigns"] }),
-          queryClient.invalidateQueries({ queryKey: dashboardKeys.workspaceSetup() }),
-          queryClient.invalidateQueries({ queryKey: ["dashboard", "calls"] }),
-        ]);
-        router.refresh();
-      })();
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [pendingCampaignDelete, queryClient, restoreCampaignToClientState, router]);
-
-  const confirmDeleteCampaign = () => {
-    if (!deletingCampaign || pendingCampaignDelete) return;
+  const confirmDeleteCampaign = async () => {
+    if (!deletingCampaign || deleteBusy) return;
     const campaign = deletingCampaign;
     const targetId = campaign.id;
-    const deletedName = cleanDisplayTitle(deletingCampaign.name);
+    const deletedName = cleanDisplayTitle(campaign.name);
 
+    setDeleteBusy(true);
     purgeCampaignFromClientState(targetId);
+    const result = await withTransientRetry(() => deleteDraftCampaignAction(targetId));
+    const alreadyGoneInDb =
+      !result.ok && (result.status === 404 || /not found/i.test(result.error));
+
+    if (!result.ok && !alreadyGoneInDb) {
+      restoreCampaignToClientState(campaign);
+      setNotice(`Could not delete campaign: ${result.error}`);
+    } else {
+      setNotice(`Deleted campaign "${deletedName}".`);
+    }
+
     setDeletingCampaign(null);
-    setPendingCampaignDelete(campaign);
-    setNotice(`Deleted campaign "${deletedName}".`);
+    setDeleteBusy(false);
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "campaigns"] }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.workspaceSetup() }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "calls"] }),
+    ]);
+    router.refresh();
   };
 
   const statusCounts = useMemo(() => {
@@ -2753,21 +2734,12 @@ export function CampaignsDashboard({
     }
   }, [pendingLaunchCampaignId, campaigns]);
 
-  const showUndoDelete = Boolean(pendingCampaignDelete);
-  const toastMessage = pendingCampaignDelete
-    ? `Deleted campaign "${cleanDisplayTitle(pendingCampaignDelete.name)}".`
-    : notice;
-  const toastActionProps = showUndoDelete
-    ? { actionLabel: "Undo", onAction: undoPendingCampaignDelete }
-    : {};
-
   if (creating || duplicateSource) {
     return (
       <>
         <ToastNotice
-          message={toastMessage}
-          onDismiss={showUndoDelete ? undefined : () => setNotice(null)}
-          {...toastActionProps}
+          message={notice}
+          onDismiss={() => setNotice(null)}
         />
         <CampaignForm
           initialDraft={duplicateSource}
@@ -2782,9 +2754,8 @@ export function CampaignsDashboard({
     return (
       <>
         <ToastNotice
-          message={toastMessage}
-          onDismiss={showUndoDelete ? undefined : () => setNotice(null)}
-          {...toastActionProps}
+          message={notice}
+          onDismiss={() => setNotice(null)}
         />
         <CampaignDetailView
         campaign={selectedDetailCampaign}
@@ -3302,7 +3273,7 @@ export function CampaignsDashboard({
           aria-modal="true"
           aria-labelledby="delete-campaign-title"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDeletingCampaign(null);
+            if (event.target === event.currentTarget && !deleteBusy) setDeletingCampaign(null);
           }}
         >
           <div className="w-full max-w-[440px] rounded-[12px] border border-[#ECEBE5] bg-white p-5 shadow-xl sm:p-6">
@@ -3324,6 +3295,7 @@ export function CampaignsDashboard({
               <button
                 type="button"
                 onClick={() => setDeletingCampaign(null)}
+                disabled={deleteBusy}
                 className="h-9 rounded-[8px] border border-[#DCDDD6] bg-white px-4 font-['Space_Grotesk'] text-[14px] font-semibold text-[#444748] hover:bg-[#F5F4ED]"
               >
                 Cancel
@@ -3331,10 +3303,10 @@ export function CampaignsDashboard({
               <button
                 type="button"
                 onClick={confirmDeleteCampaign}
-                disabled={Boolean(pendingCampaignDelete)}
-                className="h-9 rounded-[8px] bg-[#A33A32] px-4 font-['Space_Grotesk'] text-[14px] font-semibold text-white hover:bg-[#8A2E27] disabled:opacity-50"
+                disabled={deleteBusy}
+                className="h-9 rounded-[8px] bg-[#A33A32] px-4 font-['Space_Grotesk'] text-[14px] font-semibold text-white hover:bg-[#8A2E27] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Delete campaign
+                {deleteBusy ? "Deleting…" : "Delete campaign"}
               </button>
             </div>
           </div>
@@ -3361,11 +3333,7 @@ export function CampaignsDashboard({
         </button>
       </header>
 
-      <ToastNotice
-        message={toastMessage}
-        onDismiss={showUndoDelete ? undefined : () => setNotice(null)}
-        {...toastActionProps}
-      />
+      <ToastNotice message={notice} onDismiss={() => setNotice(null)} />
 
       {initialError ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#F0D8D4] bg-[#FFF8F7] px-4 py-3">
