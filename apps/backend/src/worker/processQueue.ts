@@ -9,8 +9,61 @@ import { getWorkspaceAgentRuntimeSettings, isFooliooSystemContact } from "../ser
  * picking the same queue entries or exceeding client limits.
  */
 let isProcessingQueue = false;
+let rerunQueueRequested = false;
 const QUEUE_RECOVERY_INTERVAL_MS = 60_000;
+const ACTIVE_QUEUE_RECHECK_MS = 20_000;
+const QUEUE_RERUN_DELAY_MS = 1_000;
+// Pending work blocked by its schedule is retried occasionally without keeping compute continuously active.
+const IDLE_PENDING_RECHECK_MS = 15 * 60 * 1000;
+const QUEUE_ERROR_RETRY_MS = 60_000;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 let lastQueueRecoveryAt = 0;
+let queueWakeTimer: NodeJS.Timeout | null = null;
+
+function clearQueueWake(): void {
+  if (queueWakeTimer) {
+    clearTimeout(queueWakeTimer);
+    queueWakeTimer = null;
+  }
+}
+
+export function stopQueueScheduler(): void {
+  clearQueueWake();
+}
+
+function scheduleQueueWake(delayMs: number): void {
+  clearQueueWake();
+  queueWakeTimer = setTimeout(() => {
+    queueWakeTimer = null;
+    void processNextEligibleCall().catch((err) => {
+      console.error("[worker] Scheduled queue processing error:", err);
+    });
+  }, Math.max(1_000, Math.min(delayMs, MAX_TIMEOUT_MS)));
+  queueWakeTimer.unref();
+}
+
+async function scheduleNextPendingQueueWake(): Promise<void> {
+  const [nextPending] = await db
+    .select({ scheduledFor: callQueue.scheduledFor })
+    .from(callQueue)
+    .where(eq(callQueue.status, "pending"))
+    .orderBy(asc(callQueue.scheduledFor))
+    .limit(1);
+
+  if (!nextPending) return;
+
+  const untilScheduled = nextPending.scheduledFor.getTime() - Date.now();
+  scheduleQueueWake(untilScheduled > 0 ? untilScheduled : IDLE_PENDING_RECHECK_MS);
+}
+
+async function scheduleNextPendingQueueWakeSafely(): Promise<void> {
+  try {
+    await scheduleNextPendingQueueWake();
+  } catch (err) {
+    console.error("[worker] Failed to schedule next pending queue check:", err);
+    scheduleQueueWake(IDLE_PENDING_RECHECK_MS);
+  }
+}
 
 const systemCallQueueEntry = sql`${callQueue.campaignId} IS NULL AND EXISTS (
   SELECT 1 FROM ${contacts}
@@ -223,6 +276,7 @@ export interface ProcessQueueResult {
  */
 export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
   if (isProcessingQueue) {
+    rerunQueueRequested = true;
     return { action: "already_running" };
   }
 
@@ -234,6 +288,7 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
     return { action: "dial_failed", error };
   }
 
+  clearQueueWake();
   isProcessingQueue = true;
 
   try {
@@ -254,6 +309,7 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
       .groupBy(callQueue.clientId);
 
     if (pendingEntries.length === 0) {
+      await scheduleNextPendingQueueWakeSafely();
       return { action: "no_eligible_calls" };
     }
 
@@ -689,6 +745,7 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
             );
           }
 
+          scheduleQueueWake(ACTIVE_QUEUE_RECHECK_MS);
           return {
             action: "dial_failed",
             contactId: contact.id,
@@ -700,6 +757,7 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
 
         const dialResult = await dialResponse.json().catch(() => ({}));
         console.log(`[worker] ✅ Dial initiated:`, dialResult);
+        scheduleQueueWake(ACTIVE_QUEUE_RECHECK_MS);
 
         return {
           action: "dialed",
@@ -714,6 +772,7 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
           `[worker] Dial outcome for queue entry ${queueEntry.id} is unknown; retaining its claim to avoid an immediate duplicate call`,
         );
 
+        scheduleQueueWake(ACTIVE_QUEUE_RECHECK_MS);
         return {
           action: "dial_failed",
           contactId: contact.id,
@@ -724,8 +783,16 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
       }
     }
 
+    await scheduleNextPendingQueueWakeSafely();
     return { action: "no_eligible_calls" };
+  } catch (err) {
+    scheduleQueueWake(QUEUE_ERROR_RETRY_MS);
+    throw err;
   } finally {
     isProcessingQueue = false;
+    if (rerunQueueRequested) {
+      rerunQueueRequested = false;
+      scheduleQueueWake(QUEUE_RERUN_DELAY_MS);
+    }
   }
 }

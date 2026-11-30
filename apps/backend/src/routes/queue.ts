@@ -355,6 +355,10 @@ export async function updateQueueRoute(req: Request, res: Response) {
       return res.status(404).json({ ok: false, error: `Queue entry ${id} not found` });
     }
 
+    void processNextEligibleCall().catch((err) => {
+      console.error("[queue/update] Background worker trigger error:", err);
+    });
+
     return res.json({ ok: true, queueEntry: updated });
   } catch (err: unknown) {
     console.error("[queue/patch] Unexpected error:", err);
@@ -398,6 +402,10 @@ export async function deleteQueueRoute(req: Request, res: Response) {
     if (!deleted) {
       return res.status(404).json({ ok: false, error: `Queue entry ${id} not found` });
     }
+
+    void processNextEligibleCall().catch((err) => {
+      console.error("[queue/delete] Background worker trigger error:", err);
+    });
 
     return res.json({ ok: true, message: `Queue entry ${id} cancelled and removed` });
   } catch (err: unknown) {

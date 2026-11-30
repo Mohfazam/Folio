@@ -8,7 +8,7 @@ import { pool } from "./config/db.js";
 import { globalRateLimiter } from "./middleware/rateLimiters.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { setShuttingDown } from "./routes/health.js";
-import { processNextEligibleCall } from "./worker/processQueue.js";
+import { processNextEligibleCall, stopQueueScheduler } from "./worker/processQueue.js";
 import { cleanupExpiredPublicDemoData } from "./services/publicDemoRetention.js";
 
 export function createApp(): express.Express {
@@ -77,7 +77,6 @@ export interface RunningServer {
 
 export function startServer(): RunningServer {
   const app = createApp();
-  let queueInterval: NodeJS.Timeout | null = null;
   let retentionInterval: NodeJS.Timeout | null = null;
   let isClosing = false;
 
@@ -99,14 +98,6 @@ export function startServer(): RunningServer {
         console.error("[backend] Public demo retention cleanup failed:", err);
       });
     }, RETENTION_CLEANUP_INTERVAL_MS);
-
-    // Background interval: check every 20 seconds for pending/scheduled calls
-    const QUEUE_POLL_INTERVAL_MS = 20_000;
-    queueInterval = setInterval(() => {
-      void processNextEligibleCall().catch((err) => {
-        console.error("[backend] Periodic queue runner error:", err);
-      });
-    }, QUEUE_POLL_INTERVAL_MS);
   });
 
   const stop = async (): Promise<void> => {
@@ -116,10 +107,7 @@ export function startServer(): RunningServer {
     setShuttingDown(true);
     console.log("[backend] 🛑 Initiating graceful shutdown...");
 
-    if (queueInterval) {
-      clearInterval(queueInterval);
-      queueInterval = null;
-    }
+    stopQueueScheduler();
     if (retentionInterval) {
       clearInterval(retentionInterval);
       retentionInterval = null;
