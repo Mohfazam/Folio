@@ -2,8 +2,8 @@ import { GoogleGenAI } from "@google/genai";
 import { env } from "../../config/env.js";
 
 const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
-export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.8-flash";
-export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite";
+export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.5-flash-lite";
+export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.8-flash";
 
 const SYSTEM_INSTRUCTION = `
 You are Priya, a warm, crisp, and natural-sounding phone representative on a live call.
