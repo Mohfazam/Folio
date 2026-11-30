@@ -56,7 +56,7 @@ export function RecordingProcessingProgress({
           <span className="font-['Space_Grotesk'] text-[13px] font-semibold text-[#5A38B8]">
             {isTimeout
               ? "Plivo is finalizing audio file"
-              : "Processing recording… audio is typically available within ~60 seconds."}
+              : "Processing recording… checking for audio."}
           </span>
         </div>
 
@@ -71,7 +71,7 @@ export function RecordingProcessingProgress({
         )}
       </div>
 
-      {/* 60-Second Progress Bar */}
+      {/* 10-Second Progress Bar */}
       <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#E5DFFA]">
         <div
           className="h-full rounded-full bg-gradient-to-r from-[#7852D6] to-[#9973EB] transition-all duration-300 ease-out"

@@ -8,7 +8,7 @@ import type {
   RecordingStatusPhase,
 } from "../features/calls/types/recording";
 
-const DEFAULT_COUNTDOWN_SECONDS = 60;
+const DEFAULT_COUNTDOWN_SECONDS = 10;
 const DEFAULT_POLL_INTERVAL_MS = 8000; // 8 seconds
 
 export function useRecordingStatus(

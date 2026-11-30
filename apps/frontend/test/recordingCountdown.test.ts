@@ -18,12 +18,12 @@ function formatClock(seconds: number | null | undefined): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
-test("Recording countdown: calculates correct remaining percentage across 60 seconds", () => {
-  assert.equal(calculateProgress(60, 60), 0);
-  assert.equal(calculateProgress(45, 60), 25);
-  assert.equal(calculateProgress(30, 60), 50);
-  assert.equal(calculateProgress(15, 60), 75);
-  assert.equal(calculateProgress(0, 60), 100);
+test("Recording countdown: calculates correct remaining percentage across 10 seconds", () => {
+  assert.equal(calculateProgress(10, 10), 0);
+  assert.equal(calculateProgress(7.5, 10), 25);
+  assert.equal(calculateProgress(5, 10), 50);
+  assert.equal(calculateProgress(2.5, 10), 75);
+  assert.equal(calculateProgress(0, 10), 100);
 });
 
 test("Recording clock format: correctly formats various durations", () => {
@@ -41,7 +41,7 @@ test("Recording state: transitions correctly from processing to ready", () => {
     phase: "processing",
     available: false,
     recording: null,
-    secondsRemaining: 60,
+    secondsRemaining: 10,
     progressPercent: 0,
     error: null,
     isPolling: true,

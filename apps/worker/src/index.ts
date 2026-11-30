@@ -20,7 +20,7 @@ async function executeCycle() {
     // 1. Harvest & ingest Plivo recordings on every cycle
     await collectAndForwardPlivoRecordings();
 
-    // 2. Clean call queue every 3 cycles (~60 seconds)
+    // 2. Clean call queue every 3 cycles (~30 seconds)
     if (cycleCounter % 3 === 0) {
       await triggerQueueCleanup();
     }

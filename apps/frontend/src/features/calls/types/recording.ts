@@ -19,7 +19,7 @@ export interface RecordingMeta {
 }
 
 export interface RecordingPollOptions {
-  /** Maximum duration in seconds for the initial processing countdown (default: 60) */
+  /** Maximum duration in seconds for the initial processing countdown (default: 10) */
   countdownSeconds?: number;
   /** Polling interval in milliseconds while processing (default: 8000ms / 8s) */
   pollIntervalMs?: number;
