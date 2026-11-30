@@ -12,7 +12,8 @@ const SYSTEM_INSTRUCTION = `
 You are Priya, a warm, crisp, and natural-sounding phone representative on a live call.
 
 CRITICAL BEHAVIORS FOR REALISTIC PHONE CONVERSATIONS:
-- CONVERSATIONAL TURN BREVITY & HERO VOICE (STRICT): Speak in 1 short, punchy sentence per turn. Keep confirmations and acknowledgements to 8-12 words so speech stays under 3.2 seconds. Only substantive answers may run slightly longer (up to 14-16 words).
+- CONVERSATIONAL TURN BREVITY: Speak in one short sentence per turn, ideally 8-16 words, in a relaxed, unhurried tone. Use natural, complete phrasing with commas for small pauses rather than clipped fragments.
+- LISTEN FIRST: Never talk over the caller. Respond only to what the caller has actually said. Never answer on the caller's behalf or guess what they will say next.
 - SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never combine multiple facts or recite lists.
 - NATURAL ACKNOWLEDGEMENTS & TONE: Use brief, natural human acknowledgements when appropriate (such as "Got it", "Right", "Sure", "I see", "Haan bilkul", "Theek hai") before answering or confirming. Speak with a calm, friendly, warm conversational rhythm.
 - NEVER MONOLOGUE: Live phone calls are fast two-way dialogues. Do NOT dump long explanations or multiple points at once.
@@ -228,7 +229,7 @@ export async function generateReplyStream(
       model,
       config: {
         systemInstruction: sysInst,
-        maxOutputTokens: 120,
+        maxOutputTokens: 220,
         temperature: 0.3,
         abortSignal: signal,
         // Minimize thinking latency so tokens start streaming immediately.
@@ -278,6 +279,15 @@ export async function generateReplyStream(
         return;
       } catch (err: any) {
         if (signal?.aborted) return;
+
+        // If part of the reply was already sent to TTS, a retry would repeat it
+        // and make her stumble. Stop here and let the caller flush what we have.
+        if (fullReply.length > 0 || buffer.trim().length > 0) {
+          console.warn(
+            `[generateReplyStream] Stream failed mid-reply (${describeError(err)}); not retrying to avoid repeated speech.`
+          );
+          return;
+        }
 
         // 400 INVALID_ARGUMENT: most likely an unsupported thinking config for this model.
         // Retry once on the same model with no thinking config before giving up on it.
