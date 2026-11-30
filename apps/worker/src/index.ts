@@ -7,23 +7,18 @@ import { triggerQueueCleanup } from "./services/queueCleaner.js";
 const app = createWorkerServer();
 
 let isRunningTask = false;
-let cycleCounter = 0;
 let pollTimer: NodeJS.Timeout | null = null;
+let cleanupTimer: NodeJS.Timeout | null = null;
+const QUEUE_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 
 async function executeCycle() {
   if (isRunningTask) return;
   isRunningTask = true;
-  cycleCounter++;
   workerMetrics.recordCycle();
 
   try {
     // 1. Harvest & ingest Plivo recordings on every cycle
     await collectAndForwardPlivoRecordings();
-
-    // 2. Clean call queue every 3 cycles (~30 seconds)
-    if (cycleCounter % 3 === 0) {
-      await triggerQueueCleanup();
-    }
   } catch (err: unknown) {
     console.error("[worker-daemon] Unhandled error during worker cycle:", err);
   } finally {
@@ -45,6 +40,12 @@ const server = app.listen(env.port, "0.0.0.0", () => {
     void executeCycle();
   }, env.pollIntervalMs);
   pollTimer.unref();
+
+  void triggerQueueCleanup();
+  cleanupTimer = setInterval(() => {
+    void triggerQueueCleanup();
+  }, QUEUE_CLEANUP_INTERVAL_MS);
+  cleanupTimer.unref();
 });
 
 // Graceful shutdown
@@ -53,6 +54,10 @@ const shutdown = (signal: string) => {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
+  }
+  if (cleanupTimer) {
+    clearInterval(cleanupTimer);
+    cleanupTimer = null;
   }
   server.close(() => {
     console.log("[folio-worker] Worker HTTP server closed.");
