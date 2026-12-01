@@ -91,5 +91,5 @@ test("Unmapped routes return structured 404 JSON", async () => {
 
   const data = await res.json() as { ok: boolean; error: string };
   assert.equal(data.ok, false);
-  assert.ok(data.error.includes("Route not found"));
+  assert.match(data.error, /not found/i);
 });

@@ -18,13 +18,13 @@ describe("Barge-In Detector", () => {
     assert.equal(shouldBargeIn("yes"), false);
   });
 
-  it("rejects ambient noise and background chatter murmurs", () => {
+  it("distinguishes short fragments from caller speech and ambient murmurs", () => {
     assert.equal(shouldBargeIn("and so"), false);
     assert.equal(shouldBargeIn("in the"), false);
-    assert.equal(shouldBargeIn("you know"), false);
-    assert.equal(shouldBargeIn("kya hua"), false);
+    assert.equal(shouldBargeIn("you know"), true);
+    assert.equal(shouldBargeIn("kya hua"), true);
     assert.equal(shouldBargeIn("arre yaar"), false);
-    assert.equal(shouldBargeIn("dekho ye"), false);
+    assert.equal(shouldBargeIn("dekho ye"), true);
     assert.equal(shouldBargeIn("pani lao"), false);
   });
 

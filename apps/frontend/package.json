@@ -6,7 +6,8 @@
     "dev": "next dev --port 3001",
     "build": "next build",
     "start": "next start --port 3001",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

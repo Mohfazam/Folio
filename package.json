@@ -5,6 +5,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
+    "test": "turbo run test",
     "check-types": "turbo run check-types",
     "db:push": "pnpm --filter @repo/db db:push",
     "db:generate": "pnpm --filter @repo/db db:generate",
