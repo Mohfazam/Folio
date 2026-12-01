@@ -11,7 +11,7 @@
     "db:migrate": "tsx src/migrate.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "tsx --test \"test/**/*.test.ts\""
   },
   "keywords": [],
   "private": true,
