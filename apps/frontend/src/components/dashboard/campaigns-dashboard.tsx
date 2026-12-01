@@ -2062,6 +2062,10 @@ export function CampaignsDashboard({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openMenuPlacement, setOpenMenuPlacement] = useState<{
+    direction: "above" | "below";
+    maxHeight: number;
+  } | null>(null);
   const [detailSelection, setDetailSelection] = useState<{
     campaignId: string;
     initialTab: "overview" | "script" | "edit";
@@ -3719,9 +3723,30 @@ export function CampaignsDashboard({
                           aria-expanded={menuOpen}
                           aria-controls={`campaign-menu-${campaign.id}`}
                           aria-haspopup="menu"
-                          onClick={() =>
-                            setOpenMenuId((current) => (current === campaign.id ? null : campaign.id))
-                          }
+                          onClick={(event) => {
+                            if (menuOpen) {
+                              setOpenMenuId(null);
+                              return;
+                            }
+
+                            const triggerBounds = event.currentTarget.getBoundingClientRect();
+                            const mobileBottomInset = window.matchMedia("(max-width: 767px)").matches
+                              ? 88
+                              : 12;
+                            const spaceBelow = Math.max(
+                              0,
+                              window.innerHeight - triggerBounds.bottom - mobileBottomInset - 8,
+                            );
+                            const spaceAbove = Math.max(0, triggerBounds.top - 8);
+                            const openAbove = spaceBelow < 300 && spaceAbove > spaceBelow;
+                            const availableSpace = openAbove ? spaceAbove : spaceBelow;
+
+                            setOpenMenuPlacement({
+                              direction: openAbove ? "above" : "below",
+                              maxHeight: Math.max(96, Math.min(320, availableSpace)),
+                            });
+                            setOpenMenuId(campaign.id);
+                          }}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#E2E0D8] bg-white text-[#5C5F5C] transition-colors hover:bg-[#F5F4ED] hover:text-[#1B1C18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6]"
                         >
                           <Icon kind="more" className="h-4 w-4" />
@@ -3731,7 +3756,12 @@ export function CampaignsDashboard({
                           <div
                             id={`campaign-menu-${campaign.id}`}
                             role="menu"
-                            className="absolute right-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-[10px] border border-[#E9E8E1] bg-white p-1 shadow-[0_12px_32px_rgba(27,28,24,0.12)]"
+                            style={{ maxHeight: openMenuPlacement?.maxHeight ?? 320 }}
+                            className={`absolute right-0 z-30 w-48 overflow-y-auto overscroll-contain touch-pan-y rounded-[10px] border border-[#E9E8E1] bg-white p-1 shadow-[0_12px_32px_rgba(27,28,24,0.12)] ${
+                              openMenuPlacement?.direction === "above"
+                                ? "bottom-full mb-1.5"
+                                : "top-full mt-1.5"
+                            }`}
                           >
                             <button
                               type="button"
