@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRecordingStatus } from "../../hooks/useRecordingStatus";
 import { RecordingProcessingProgress } from "./recording-processing-progress";
 
+const LOW_VOLUME_THRESHOLD = 0.1;
+
 function formatClock(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
     return "0:00";
@@ -203,6 +205,8 @@ export function CallRecordingPlayer({
     updateAudioOutput(clampedVolume, clampedVolume === 0);
   };
 
+  const needsVolumePrompt = isPlaying && (muted || volume <= LOW_VOLUME_THRESHOLD);
+
   const [justArrived, setJustArrived] = useState(false);
   const prevAvailableRef = useRef(available);
 
@@ -366,6 +370,25 @@ export function CallRecordingPlayer({
               {Math.round(volume * 100)}%
             </span>
           </div>
+
+          {needsVolumePrompt ? (
+            <div
+              className="flex flex-col gap-2 rounded-[6px] border border-[#F0D8D4] bg-[#FFF8F7] px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+              role="status"
+              aria-live="polite"
+            >
+              <p className="font-['Space_Grotesk'] text-[13px] leading-5 text-[#8F3A32]">
+                Playback is muted or very quiet. Turn up the recording volume to hear it.
+              </p>
+              <button
+                type="button"
+                onClick={() => handleVolumeChange(Math.max(volume, 0.5))}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center self-start rounded-[5px] bg-[#8F3A32] px-3 font-['Space_Grotesk'] text-[13px] font-semibold text-white transition-colors hover:bg-[#742D27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] focus-visible:ring-offset-2 sm:self-auto"
+              >
+                Turn volume up
+              </button>
+            </div>
+          ) : null}
 
           {audioError ? (
             <div role="alert" className="rounded-[6px] border border-[#F0D8D4] bg-[#FFF8F7] px-3 py-2.5 font-['Space_Grotesk'] text-[13px] text-[#A33A32]">
