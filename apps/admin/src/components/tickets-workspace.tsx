@@ -16,6 +16,8 @@ const STATUS_TABS = [
   { id: "closed", label: "Closed" },
 ] as const;
 
+const SEARCH_DEBOUNCE_MS = 250;
+
 const STATUS_BADGE: Record<string, string> = {
   open: "border-[#F0DFB8] bg-[#FFFAEC] text-[#8A6826]",
   in_progress: "border-[#D8CEF5] bg-[#F7F4FC] text-[#644ABB]",
@@ -58,6 +60,7 @@ export function TicketsWorkspace() {
   const setStatusFilter = useAdminUiStore((s) => s.setTicketStatusFilter);
   const setSearchQuery = useAdminUiStore((s) => s.setTicketSearchQuery);
   const setSelectedTicketId = useAdminUiStore((s) => s.setSelectedTicketId);
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery.trim());
 
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -70,7 +73,15 @@ export function TicketsWorkspace() {
     setSelectedTicketId(id);
   };
 
-  const queryParams = { status: statusFilter, search: searchQuery.trim() };
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedSearchQuery(searchQuery.trim()),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const queryParams = { status: statusFilter, search: debouncedSearchQuery };
 
   const {
     data,
@@ -80,7 +91,7 @@ export function TicketsWorkspace() {
     refetch,
   } = useQuery({
     queryKey: adminQueryKeys.tickets(queryParams),
-    queryFn: () => fetchTickets(statusFilter, searchQuery),
+    queryFn: () => fetchTickets(statusFilter, debouncedSearchQuery),
   });
 
   const statusMutation = useMutation({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AdminEmptyNotice,
@@ -15,6 +15,7 @@ import { adminQueryKeys } from "@/lib/query/keys";
 import type { AdminOrganizationsResponse } from "@/types/admin";
 
 const PAGE_SIZE = 25;
+const SEARCH_DEBOUNCE_MS = 250;
 
 function statusStyle(status: string) {
   if (status === "active") return "border-[#CDE5D4] bg-[#EFF8F1] text-[#34734B]";
@@ -26,6 +27,15 @@ export function OrganizationsView() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setOffset(0);
+      setSearch(searchInput.trim());
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const query = useQuery({
     queryKey: adminQueryKeys.organizations({ search, offset }),
     queryFn: () => {
@@ -36,33 +46,22 @@ export function OrganizationsView() {
     staleTime: 30_000,
   });
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSearch(searchInput.trim());
-    setOffset(0);
-  };
-
   return (
     <div className="space-y-5">
       <AdminPageHeading
         title="Organizations"
         description="Workspace status, plans, current-cycle credits, and member counts."
       />
-      <form onSubmit={submitSearch} className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
+          type="search"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
           aria-label="Search organizations"
           placeholder="Search organization name"
           className="h-9 w-full max-w-sm rounded-[6px] border border-[#DCDDD6] bg-white px-3 font-sans text-[13px] text-[#1B1C18] outline-none focus:border-[#7852D6]"
         />
-        <button
-          type="submit"
-          className="h-9 rounded-[6px] bg-[#1B1C18] px-4 font-sans text-[12px] font-semibold text-white hover:bg-[#34352F]"
-        >
-          Search
-        </button>
-      </form>
+      </div>
 
       {query.error ? (
         <AdminErrorNotice message={query.error instanceof Error ? query.error.message : "Unable to load organizations."} />
