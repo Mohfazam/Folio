@@ -20,6 +20,82 @@ export type TicketsApiResponse = {
   error?: string;
 };
 
+export type AdminOverviewResponse = {
+  ok: boolean;
+  checkedAt: string;
+  organizations: {
+    total: number;
+    active: number;
+    trialing: number;
+    paused: number;
+    suspended: number;
+  };
+  users: { total: number; unassigned: number };
+  support: { total: number; open: number; inProgress: number };
+  credits: {
+    allowance: number;
+    used: number;
+    reserved: number;
+    remaining: number;
+  };
+  callsLast30Days: { total: number; creditsCharged: number };
+  recentActivity: AdminAuditLogItem[];
+  error?: string;
+};
+
+export type AdminOrganization = {
+  id: string;
+  name: string;
+  status: string;
+  planTier: string;
+  monthlyCreditsAllowance: number;
+  creditsUsedThisCycle: number;
+  creditsReservedThisCycle: number;
+  creditsRemaining: number;
+  memberCount: number;
+  createdAt: string;
+};
+
+export type AdminUser = {
+  id: string;
+  displayName: string | null;
+  email: string | null;
+  role: string;
+  clientId: string | null;
+  organizationName: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+};
+
+export type AdminAuditLogItem = {
+  id: string;
+  action: string;
+  actorName: string | null;
+  actorEmail: string | null;
+  organizationName: string | null;
+  createdAt: string;
+};
+
+type AdminListPage = {
+  ok: boolean;
+  total: number;
+  limit: number;
+  offset: number;
+  error?: string;
+};
+
+export type AdminOrganizationsResponse = AdminListPage & {
+  organizations: AdminOrganization[];
+};
+
+export type AdminUsersResponse = AdminListPage & {
+  users: AdminUser[];
+};
+
+export type AdminAuditLogsResponse = AdminListPage & {
+  auditLogs: AdminAuditLogItem[];
+};
+
 export type ServiceHealthLevel = "ok" | "degraded" | "down";
 
 export type DependencyCheck = {

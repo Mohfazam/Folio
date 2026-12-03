@@ -176,16 +176,16 @@ export function TicketsWorkspace() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#ECEBE5] pb-4">
         <div>
-          <h2 className="font-['Newsreader'] text-[30px] leading-tight tracking-[-0.6px] text-[#1B1C18]">
+          <h2 className="font-newsreader text-[30px] leading-tight tracking-[-0.6px] text-[#1B1C18]">
             Support tickets
           </h2>
-          <p className="mt-1 font-['Space_Grotesk'] text-[13.5px] text-[#747878]">
+          <p className="mt-1 font-sans text-[13.5px] text-[#747878]">
             Incoming user inquiries from <span className="font-mono text-[12.5px]">support_tickets</span>. Replies send via{" "}
             <span className="font-medium text-[#525552]">support@foolioo.app</span>.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 font-['Space_Grotesk'] text-[13px] text-[#525552]">
+        <div className="flex items-center gap-3 font-sans text-[13px] text-[#525552]">
           <span className="tabular-nums">
             <strong className="font-semibold text-[#1B1C18]">{openCount}</strong> open ·{" "}
             <strong className="font-semibold text-[#1B1C18]">{total}</strong> total
@@ -194,7 +194,7 @@ export function TicketsWorkspace() {
             type="button"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="h-9 rounded-[6px] border border-[#DCDDD6] bg-white px-3.5 font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18] transition hover:bg-[#F5F4ED] disabled:opacity-60"
+            className="h-9 rounded-[6px] border border-[#DCDDD6] bg-white px-3.5 font-sans text-[13.5px] font-semibold text-[#1B1C18] transition hover:bg-[#F5F4ED] disabled:opacity-60"
           >
             {isFetching ? "Syncing…" : "Refresh"}
           </button>
@@ -206,7 +206,7 @@ export function TicketsWorkspace() {
       {displayedError && !selectedTicket ? (
         <div
           role="alert"
-          className="rounded-[8px] border border-[#F0D8D4] bg-[#FFF8F7] px-4 py-3 font-['Space_Grotesk'] text-[13.5px] text-[#A33A32]"
+          className="rounded-[8px] border border-[#F0D8D4] bg-[#FFF8F7] px-4 py-3 font-sans text-[13.5px] text-[#A33A32]"
         >
           {displayedError}
         </div>
@@ -224,7 +224,7 @@ export function TicketsWorkspace() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`rounded-[6px] px-3 py-1.5 font-['Space_Grotesk'] text-[13.5px] transition ${
+                  className={`rounded-[6px] px-3 py-1.5 font-sans text-[13.5px] transition ${
                     active
                       ? "bg-[#1B1C18] font-semibold text-white"
                       : "border border-[#E5E4DC] bg-white text-[#565B5B] hover:text-[#1B1C18]"
@@ -242,7 +242,7 @@ export function TicketsWorkspace() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search subject, name, or email..."
             aria-label="Search support tickets"
-            className="h-9 w-full rounded-[6px] border border-[#DCDDD6] bg-white px-3 font-['Space_Grotesk'] text-[13.5px] text-[#1B1C18] placeholder-[#747878] outline-none focus:border-[#7852D6] sm:w-72"
+            className="h-9 w-full rounded-[6px] border border-[#DCDDD6] bg-white px-3 font-sans text-[13.5px] text-[#1B1C18] placeholder-[#747878] outline-none focus:border-[#7852D6] sm:w-72"
           />
         </div>
 
@@ -258,8 +258,8 @@ export function TicketsWorkspace() {
           </div>
         ) : tickets.length === 0 ? (
           <div className="px-5 py-14 text-center">
-            <h3 className="font-['Newsreader'] text-[22px] text-[#1B1C18]">No support tickets found</h3>
-            <p className="mt-1 font-['Space_Grotesk'] text-[13.5px] text-[#747878]">
+            <h3 className="font-newsreader text-[22px] text-[#1B1C18]">No support tickets found</h3>
+            <p className="mt-1 font-sans text-[13.5px] text-[#747878]">
               {searchQuery.trim() || statusFilter !== "all"
                 ? "Try clearing your search or status filter."
                 : "New submissions from foolioo.app/support will appear here."}
@@ -282,24 +282,24 @@ export function TicketsWorkspace() {
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-['Space_Grotesk'] text-[15px] font-semibold text-[#1B1C18]">
+                        <h3 className="font-sans text-[15px] font-semibold text-[#1B1C18]">
                           {ticket.subject}
                         </h3>
                         <span
-                          className={`inline-flex rounded-[5px] border px-2 py-0.5 font-['Space_Grotesk'] text-[11.5px] font-semibold capitalize ${badgeClass}`}
+                          className={`inline-flex rounded-[5px] border px-2 py-0.5 font-sans text-[11.5px] font-semibold capitalize ${badgeClass}`}
                         >
                           {ticket.status.replaceAll("_", " ")}
                         </span>
                       </div>
 
-                      <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#747878]">
+                      <p className="mt-1 font-sans text-[13px] text-[#747878]">
                         <strong className="font-semibold text-[#1B1C18]">{ticket.name}</strong> ·{" "}
                         {ticket.email}
                         {ticket.contactPhone ? ` · ${ticket.contactPhone}` : ""} ·{" "}
                         {formatTicketTime(ticket.createdAt)}
                       </p>
 
-                      <p className="mt-2 line-clamp-2 whitespace-pre-line font-['Space_Grotesk'] text-[13.5px] leading-[1.55] text-[#3B3E3B]">
+                      <p className="mt-2 line-clamp-2 whitespace-pre-line font-sans text-[13.5px] leading-[1.55] text-[#3B3E3B]">
                         {ticket.message}
                       </p>
                     </div>
@@ -321,7 +321,7 @@ export function TicketsWorkspace() {
                             nextStatus: e.target.value,
                           })
                         }
-                        className="h-9 rounded-[6px] border border-[#DCDDD6] bg-white px-2.5 font-['Space_Grotesk'] text-[13px] font-semibold text-[#1B1C18] outline-none focus:border-[#7852D6] disabled:opacity-50"
+                        className="h-9 rounded-[6px] border border-[#DCDDD6] bg-white px-2.5 font-sans text-[13px] font-semibold text-[#1B1C18] outline-none focus:border-[#7852D6] disabled:opacity-50"
                       >
                         <option value="open">Open</option>
                         <option value="in_progress">In Progress</option>
@@ -355,11 +355,11 @@ export function TicketsWorkspace() {
             <div className="flex items-start justify-between gap-4 border-b border-[#ECEBE5] pb-3.5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-['Space_Grotesk'] text-[11px] font-bold uppercase tracking-[0.12em] text-[#644ABB]">
+                  <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-[#644ABB]">
                     TICKET DETAILS
                   </span>
                   <span
-                    className={`inline-flex rounded-[5px] border px-2 py-0.5 font-['Space_Grotesk'] text-[11.5px] font-semibold capitalize ${
+                    className={`inline-flex rounded-[5px] border px-2 py-0.5 font-sans text-[11.5px] font-semibold capitalize ${
                       STATUS_BADGE[selectedTicket.status] ??
                       "border-[#E5E1D5] bg-[#F7F5EF] text-[#696B62]"
                     }`}
@@ -369,7 +369,7 @@ export function TicketsWorkspace() {
                 </div>
                 <h2
                   id="ticket-detail-title"
-                  className="mt-1 font-['Newsreader'] text-[25px] leading-snug tracking-[-0.4px] text-[#1B1C18]"
+                  className="mt-1 font-newsreader text-[25px] leading-snug tracking-[-0.4px] text-[#1B1C18]"
                 >
                   {selectedTicket.subject}
                 </h2>
@@ -380,13 +380,13 @@ export function TicketsWorkspace() {
                 data-autofocus="true"
                 onClick={() => selectTicket(null)}
                 aria-label="Close ticket window"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#DCDDD6] bg-[#FAF9F5] font-['Space_Grotesk'] text-[14px] font-semibold text-[#1B1C18] hover:bg-[#F0EFE9]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#DCDDD6] bg-[#FAF9F5] font-sans text-[14px] font-semibold text-[#1B1C18] hover:bg-[#F0EFE9]"
               >
                 ✕
               </button>
             </div>
 
-            <dl className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-[#ECEBE5] bg-[#FAF9F5] p-3.5 font-['Space_Grotesk'] text-[13px] sm:grid-cols-2">
+            <dl className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-[#ECEBE5] bg-[#FAF9F5] p-3.5 font-sans text-[13px] sm:grid-cols-2">
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#747878]">
                   Submitted By
@@ -433,10 +433,10 @@ export function TicketsWorkspace() {
             </dl>
 
             <div className="mt-4">
-              <h3 className="font-['Space_Grotesk'] text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#747878]">
+              <h3 className="font-sans text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#747878]">
                 Message
               </h3>
-              <div className="mt-1.5 whitespace-pre-wrap rounded-xl border border-[#ECEBE5] bg-[#FCFBF8] p-3.5 font-['Space_Grotesk'] text-[13.5px] leading-[20px] text-[#1B1C18]">
+              <div className="mt-1.5 whitespace-pre-wrap rounded-xl border border-[#ECEBE5] bg-[#FCFBF8] p-3.5 font-sans text-[13.5px] leading-[20px] text-[#1B1C18]">
                 {selectedTicket.message}
               </div>
             </div>
@@ -445,11 +445,11 @@ export function TicketsWorkspace() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="ticket-reply-box"
-                  className="font-['Space_Grotesk'] text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#1B1C18]"
+                  className="font-sans text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#1B1C18]"
                 >
                   Reply from support@foolioo.app → {selectedTicket.email}
                 </label>
-                <span className="font-['Space_Grotesk'] text-[12px] text-[#747878]">
+                <span className="font-sans text-[12px] text-[#747878]">
                   Delivered via email
                 </span>
               </div>
@@ -460,13 +460,13 @@ export function TicketsWorkspace() {
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder={`Write your response to ${selectedTicket.name} (${selectedTicket.email})...`}
-                className="no-scrollbar mt-2 w-full rounded-lg border border-[#DCDDD6] bg-white p-2.5 font-['Space_Grotesk'] text-[13.5px] leading-[19px] text-[#1B1C18] placeholder-[#747878] outline-none focus:border-[#7852D6]"
+                className="no-scrollbar mt-2 w-full rounded-lg border border-[#DCDDD6] bg-white p-2.5 font-sans text-[13.5px] leading-[19px] text-[#1B1C18] placeholder-[#747878] outline-none focus:border-[#7852D6]"
               />
 
               {actionError ? (
                 <p
                   role="alert"
-                  className="mt-2 font-['Space_Grotesk'] text-[12.5px] font-medium text-[#A33A32]"
+                  className="mt-2 font-sans text-[12.5px] font-medium text-[#A33A32]"
                 >
                   {actionError}
                 </p>
@@ -483,7 +483,7 @@ export function TicketsWorkspace() {
                       status: selectedTicket.status,
                     })
                   }
-                  className="inline-flex h-9 items-center justify-center rounded-[6px] bg-[#FD7032] px-4 font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18] shadow-xs transition hover:bg-[#e56228] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-9 items-center justify-center rounded-[6px] bg-[#FD7032] px-4 font-sans text-[13.5px] font-semibold text-[#1B1C18] shadow-xs transition hover:bg-[#e56228] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {replyMutation.isPending
                     ? "Sending email…"
@@ -496,7 +496,7 @@ export function TicketsWorkspace() {
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="modal-ticket-status"
-                  className="font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18]"
+                  className="font-sans text-[13.5px] font-semibold text-[#1B1C18]"
                 >
                   Update Status:
                 </label>
@@ -510,7 +510,7 @@ export function TicketsWorkspace() {
                       nextStatus: e.target.value,
                     })
                   }
-                  className="h-9 rounded-[6px] border border-[#DCDDD6] bg-white px-3 font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18] outline-none focus:border-[#7852D6] disabled:opacity-50"
+                  className="h-9 rounded-[6px] border border-[#DCDDD6] bg-white px-3 font-sans text-[13.5px] font-semibold text-[#1B1C18] outline-none focus:border-[#7852D6] disabled:opacity-50"
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
@@ -522,7 +522,7 @@ export function TicketsWorkspace() {
               <button
                 type="button"
                 onClick={() => selectTicket(null)}
-                className="h-9 rounded-[6px] bg-[#1B1C18] px-4 font-['Space_Grotesk'] text-[13.5px] font-semibold text-white hover:bg-[#34352F]"
+                className="h-9 rounded-[6px] bg-[#1B1C18] px-4 font-sans text-[13.5px] font-semibold text-white hover:bg-[#34352F]"
               >
                 Close
               </button>

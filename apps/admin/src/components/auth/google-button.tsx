@@ -69,7 +69,7 @@ export function GoogleButton({
         type="button"
         onClick={() => void handleLogin()}
         disabled={isLoading}
-        className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-lg border border-[#DCDAD0] bg-white px-4 font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18] shadow-[0_1px_2px_rgba(24,24,20,0.05)] transition-colors hover:bg-[#F8F7F2] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-lg border border-[#DCDAD0] bg-white px-4 font-sans text-[13.5px] font-semibold text-[#1B1C18] shadow-[0_1px_2px_rgba(24,24,20,0.05)] transition-colors hover:bg-[#F8F7F2] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isLoading ? (
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#1B1C18] border-t-transparent" />
@@ -96,7 +96,7 @@ export function GoogleButton({
         <span>{isLoading ? "Redirecting to Google…" : "Continue with Google"}</span>
       </button>
       {error ? (
-        <p role="alert" className="text-center font-['Space_Grotesk'] text-[12px] text-[#A33A32]">
+        <p role="alert" className="text-center font-sans text-[12px] text-[#A33A32]">
           {error}
         </p>
       ) : null}

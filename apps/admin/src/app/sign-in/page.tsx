@@ -25,7 +25,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#FBF9F2] px-4 py-10">
       <div className="mb-6 flex items-center gap-2.5">
         <Image src="/Foolioo.svg" alt="" width={28} height={28} className="h-7 w-7" priority />
-        <span className="font-['Newsreader'] text-[28px] font-medium italic tracking-[-1px] text-[#1B1C18]">
+        <span className="font-newsreader text-[28px] font-medium italic tracking-[-1px] text-[#1B1C18]">
           foolioo<span className="text-[#FD7032]">.</span>
         </span>
       </div>
@@ -34,15 +34,15 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         <div className="mb-6">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E7DEFF] bg-[#F4F0FF] px-3 py-1">
             <span className="h-1.5 w-1.5 rounded-full bg-[#7852D6]" aria-hidden="true" />
-            <span className="font-['Space_Grotesk'] text-[10.5px] font-semibold uppercase tracking-[1.2px] text-[#644ABB]">
+            <span className="font-sans text-[10.5px] font-semibold uppercase tracking-[1.2px] text-[#644ABB]">
               Founder Access Only
             </span>
           </div>
 
-          <h1 className="font-['Newsreader'] text-[34px] font-normal leading-[1.08] tracking-[-0.8px] text-[#1B1C18]">
+          <h1 className="font-newsreader text-[34px] font-normal leading-[1.08] tracking-[-0.8px] text-[#1B1C18]">
             Foolioo Admin
           </h1>
-          <p className="mt-2 font-['Space_Grotesk'] text-[13.5px] leading-[20px] text-[#747878]">
+          <p className="mt-2 font-sans text-[13.5px] leading-[20px] text-[#747878]">
             Sign in with your allowlisted founder Google account to access support tickets and system health.
           </p>
         </div>
@@ -50,7 +50,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         {urlError ? (
           <div
             role="alert"
-            className="mb-4 rounded-lg border border-[#F0D8D4] bg-[#FFF8F7] px-3.5 py-2.5 font-['Space_Grotesk'] text-[12.5px] text-[#A33A32]"
+            className="mb-4 rounded-lg border border-[#F0D8D4] bg-[#FFF8F7] px-3.5 py-2.5 font-sans text-[12.5px] text-[#A33A32]"
           >
             {urlError}
           </div>
@@ -61,7 +61,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
           <div
             role="status"
-            className="rounded-lg border border-[#E6E3D8] bg-[#F8F6EF] px-3.5 py-3 font-['Space_Grotesk'] text-[12px] leading-[18px] text-[#666862]"
+            className="rounded-lg border border-[#E6E3D8] bg-[#F8F6EF] px-3.5 py-3 font-sans text-[12px] leading-[18px] text-[#666862]"
           >
             <p className="font-semibold text-[#1B1C18]">Google sign-in only</p>
             <p className="mt-0.5 text-[#747878]">

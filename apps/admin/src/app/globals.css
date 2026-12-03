@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Space+Grotesk:wght@400..700&display=swap");
 @import "tailwindcss";
 
 @theme inline {
@@ -7,8 +6,6 @@
 }
 
 :root {
-  --font-space-grotesk: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-newsreader: "Newsreader", Georgia, serif;
   --surface-canvas: #FBF9F2;
   --surface-elevated: #FFFFFF;
   --surface-subtle: #F5F4ED;

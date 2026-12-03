@@ -1,12 +1,12 @@
 import { FounderGuard } from "@/components/founder-guard";
-import { TicketsWorkspace } from "@/components/tickets-workspace";
+import { OverviewDashboard } from "@/components/overview-dashboard";
 
 export const dynamic = "force-dynamic";
 
-export default function TicketsPage() {
+export default function DashboardPage() {
   return (
-    <FounderGuard sectionTitle="Tickets" redirectPath="/">
-      <TicketsWorkspace />
+    <FounderGuard sectionTitle="Dashboard" redirectPath="/">
+      <OverviewDashboard />
     </FounderGuard>
   );
 }
