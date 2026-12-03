@@ -64,10 +64,11 @@ export function TicketsWorkspace() {
   const [replyText, setReplyText] = useState("");
   const modalRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  const selectTicket = (id: string | null) => {
     setReplyText("");
     setActionError(null);
-  }, [selectedTicketId]);
+    setSelectedTicketId(id);
+  };
 
   const queryParams = { status: statusFilter, search: searchQuery.trim() };
 
@@ -140,7 +141,7 @@ export function TicketsWorkspace() {
     onSuccess: (payload) => {
       setActionError(null);
       setReplyText("");
-      setSelectedTicketId(null);
+      selectTicket(null);
       setNotice(
         payload.message ||
           `Reply sent to ${payload.sentTo ?? "user"} from support@foolioo.app.`,
@@ -160,7 +161,7 @@ export function TicketsWorkspace() {
     ? tickets.find((item) => item.id === selectedTicketId) ?? null
     : null;
 
-  useDialogFocusTrap(Boolean(selectedTicket), modalRef, () => setSelectedTicketId(null));
+  useDialogFocusTrap(Boolean(selectedTicket), modalRef, () => selectTicket(null));
 
   useEffect(() => {
     if (!notice) return;
@@ -275,7 +276,7 @@ export function TicketsWorkspace() {
               return (
                 <article
                   key={ticket.id}
-                  onClick={() => setSelectedTicketId(ticket.id)}
+                  onClick={() => selectTicket(ticket.id)}
                   className="cursor-pointer p-4 transition-colors hover:bg-[#FCFBF8] sm:px-5"
                 >
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
@@ -343,7 +344,7 @@ export function TicketsWorkspace() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="ticket-detail-title"
-          onClick={() => setSelectedTicketId(null)}
+          onClick={() => selectTicket(null)}
         >
           <div
             ref={modalRef}
@@ -377,7 +378,7 @@ export function TicketsWorkspace() {
               <button
                 type="button"
                 data-autofocus="true"
-                onClick={() => setSelectedTicketId(null)}
+                onClick={() => selectTicket(null)}
                 aria-label="Close ticket window"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#DCDDD6] bg-[#FAF9F5] font-['Space_Grotesk'] text-[14px] font-semibold text-[#1B1C18] hover:bg-[#F0EFE9]"
               >
@@ -520,7 +521,7 @@ export function TicketsWorkspace() {
 
               <button
                 type="button"
-                onClick={() => setSelectedTicketId(null)}
+                onClick={() => selectTicket(null)}
                 className="h-9 rounded-[6px] bg-[#1B1C18] px-4 font-['Space_Grotesk'] text-[13.5px] font-semibold text-white hover:bg-[#34352F]"
               >
                 Close
