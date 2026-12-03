@@ -1,16 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
+import {
+  createClient,
+  isSupabaseBrowserConfigured,
+  type PublicSupabaseConfig,
+} from "@/lib/supabase/client";
 
-export function GoogleButton({ redirectTo }: { redirectTo?: string | null }) {
+export function GoogleButton({
+  redirectTo,
+  supabaseConfig,
+}: {
+  redirectTo?: string | null;
+  supabaseConfig?: PublicSupabaseConfig;
+}) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const configured = isSupabaseBrowserConfigured();
 
   const handleLogin = async () => {
-    if (!configured) {
-      setError("Supabase Google OAuth is not configured in environment variables.");
+    if (!isSupabaseBrowserConfigured(supabaseConfig)) {
+      setError(
+        "Supabase Google OAuth is not loaded yet. Verify NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env and restart the server.",
+      );
       return;
     }
 
@@ -18,7 +29,7 @@ export function GoogleButton({ redirectTo }: { redirectTo?: string | null }) {
     setError(null);
 
     try {
-      const supabase = createClient();
+      const supabase = createClient(supabaseConfig);
       const safeRedirect =
         redirectTo &&
         redirectTo.trim().startsWith("/") &&
@@ -57,13 +68,13 @@ export function GoogleButton({ redirectTo }: { redirectTo?: string | null }) {
       <button
         type="button"
         onClick={() => void handleLogin()}
-        disabled={isLoading || !configured}
-        className="flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-lg border border-[#DCDAD0] bg-white px-4 font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18] shadow-[0_1px_2px_rgba(24,24,20,0.05)] transition-colors hover:bg-[#F8F7F2] disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={isLoading}
+        className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-lg border border-[#DCDAD0] bg-white px-4 font-['Space_Grotesk'] text-[13.5px] font-semibold text-[#1B1C18] shadow-[0_1px_2px_rgba(24,24,20,0.05)] transition-colors hover:bg-[#F8F7F2] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isLoading ? (
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#1B1C18] border-t-transparent" />
         ) : (
-          <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
               fill="#4285F4"
@@ -82,7 +93,7 @@ export function GoogleButton({ redirectTo }: { redirectTo?: string | null }) {
             />
           </svg>
         )}
-        <span>Continue with Google</span>
+        <span>{isLoading ? "Redirecting to Google…" : "Continue with Google"}</span>
       </button>
       {error ? (
         <p role="alert" className="text-center font-['Space_Grotesk'] text-[12px] text-[#A33A32]">

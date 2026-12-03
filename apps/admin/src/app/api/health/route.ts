@@ -94,7 +94,10 @@ export async function GET(request: NextRequest) {
   const baseUrl = backendBaseUrl();
   const appUrl = mainAppBaseUrl();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()?.replace(/\/+$/, "") || "";
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || "";
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    "";
 
   const dependencies: DependencyCheck[] = [];
 
