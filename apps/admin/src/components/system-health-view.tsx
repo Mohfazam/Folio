@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ToastNotice } from "@/components/ui/toast-notice";
 import { adminQueryKeys } from "@/lib/query/keys";
 import type { DependencyCheck, ServiceHealthLevel, SystemHealthResponse } from "@/types/admin";
+
+type HealthToast = { message: string; tone: "success" | "error" };
 
 const STATUS_META: Record<
   ServiceHealthLevel,
@@ -111,6 +114,7 @@ function DependencyRow({ item }: { item: DependencyCheck }) {
 export function SystemHealthView() {
   const queryClient = useQueryClient();
   const [manualRefreshPending, setManualRefreshPending] = useState(false);
+  const [toast, setToast] = useState<HealthToast | null>(null);
 
   const { data, isLoading, isFetching, error } = useQuery({
     queryKey: adminQueryKeys.health(),
@@ -118,12 +122,31 @@ export function SystemHealthView() {
     staleTime: 30_000,
   });
 
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   const handleManualCheck = async () => {
     setManualRefreshPending(true);
+    setToast(null);
     try {
       const fresh = await fetchSystemHealth(true);
       queryClient.setQueryData(adminQueryKeys.health(), fresh);
-    } catch {
+      setToast({
+        message:
+          fresh.overallStatus === "ok"
+            ? "Health check completed. All services are operational."
+            : `Health check completed: ${STATUS_META[fresh.overallStatus].label}.`,
+        tone: fresh.overallStatus === "ok" ? "success" : "error",
+      });
+    } catch (err: unknown) {
+      setToast({
+        message:
+          err instanceof Error ? `Health check failed: ${err.message}` : "Health check failed.",
+        tone: "error",
+      });
       await queryClient.invalidateQueries({ queryKey: adminQueryKeys.health() });
     } finally {
       setManualRefreshPending(false);
@@ -176,6 +199,12 @@ export function SystemHealthView() {
           {error instanceof Error ? error.message : "Failed to run system health check."}
         </div>
       ) : null}
+
+      <ToastNotice
+        message={toast?.message}
+        tone={toast?.tone}
+        onDismiss={() => setToast(null)}
+      />
 
       {isLoading && !data ? (
         <div className="grid gap-4 md:grid-cols-2">
