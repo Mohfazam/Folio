@@ -14,6 +14,7 @@ import {
   users,
   knowledgeBaseEntries,
 } from "@repo/db";
+import { isCampaignAudienceContactEligible } from "../utils/campaignAudience.js";
 
 
 
@@ -336,8 +337,36 @@ export async function getTestCallRoute(req: Request, res: Response) {
  */
 export async function getLaunchEligibleContactsRoute(req: Request, res: Response) {
   try {
+    const campaignId = typeof req.query.campaignId === "string" ? req.query.campaignId : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignId)) {
+      return res.status(400).json({ ok: false, error: "A valid campaign ID is required." });
+    }
+
+    const [campaign] = await db.select({ id: campaigns.id }).from(campaigns).where(and(
+      eq(campaigns.id, campaignId),
+      eq(campaigns.clientId, req.clientId!),
+    )).limit(1);
+    if (!campaign) {
+      return res.status(404).json({ ok: false, error: "Campaign not found." });
+    }
+
     const requestedLimit = Number(req.query.limit ?? 5000);
     const limit = Number.isInteger(requestedLimit) ? Math.max(1, Math.min(5000, requestedLimit)) : 5000;
+    const eligibleContactsWhere = and(
+      eq(contacts.clientId, req.clientId!),
+      eq(contacts.optOut, false),
+      sql`${contacts.isDuplicateOf} IS NULL`,
+      sql`${contacts.status} NOT IN ('invalid', 'do_not_call')`,
+      sql`COALESCE(${contacts.customFields}->>'_fooliooSystem', '') <> 'test_call'`,
+      sql`NOT EXISTS (
+        SELECT 1
+        FROM ${callQueue}
+        WHERE ${callQueue.contactId} = ${contacts.id}
+          AND ${callQueue.clientId} = ${req.clientId!}
+          AND ${callQueue.campaignId} = ${campaign.id}
+          AND ${callQueue.status} IN ('pending', 'in_progress')
+      )`,
+    );
     const rows = await db.select({
       id: contacts.id,
       fullName: contacts.fullName,
@@ -346,23 +375,11 @@ export async function getLaunchEligibleContactsRoute(req: Request, res: Response
       tags: contacts.tags,
       lifecycleStage: contacts.lifecycleStage,
       createdAt: contacts.createdAt,
-    }).from(contacts).where(and(
-      eq(contacts.clientId, req.clientId!),
-      eq(contacts.optOut, false),
-      sql`${contacts.isDuplicateOf} IS NULL`,
-      sql`${contacts.status} NOT IN ('invalid', 'do_not_call', 'queued', 'in_progress')`,
-      sql`COALESCE(${contacts.customFields}->>'_fooliooSystem', '') <> 'test_call'`,
-    )).orderBy(desc(contacts.createdAt)).limit(limit);
+    }).from(contacts).where(eligibleContactsWhere).orderBy(desc(contacts.createdAt)).limit(limit);
 
     const [counts] = await db.select({
       total: sql<number>`count(*)::int`,
-    }).from(contacts).where(and(
-      eq(contacts.clientId, req.clientId!),
-      eq(contacts.optOut, false),
-      sql`${contacts.isDuplicateOf} IS NULL`,
-      sql`${contacts.status} NOT IN ('invalid', 'do_not_call', 'queued', 'in_progress')`,
-      sql`COALESCE(${contacts.customFields}->>'_fooliooSystem', '') <> 'test_call'`,
-    ));
+    }).from(contacts).where(eligibleContactsWhere);
 
     return res.json({
       ok: true,
@@ -592,14 +609,20 @@ export async function launchCampaignRoute(req: Request, res: Response) {
         return { error: "One or more selected contacts do not belong to this workspace.", status: 400 as const };
       }
 
-      const eligible = selected.filter((contact) => {
-        const customFields = metadataRecord(contact.customFields);
-        return customFields._fooliooSystem !== "test_call" && !contact.optOut && !contact.isDuplicateOf &&
-          contact.status !== "invalid" && contact.status !== "do_not_call" &&
-          contact.status !== "queued" && contact.status !== "in_progress";
-      });
+      const activeCampaignQueueRows = await tx.select({ contactId: callQueue.contactId })
+        .from(callQueue)
+        .where(and(
+          eq(callQueue.clientId, req.clientId!),
+          eq(callQueue.campaignId, campaign.id),
+          inArray(callQueue.contactId, contactIds),
+          inArray(callQueue.status, ["pending", "in_progress"]),
+        ));
+      const activeCampaignContactIds = new Set(activeCampaignQueueRows.map((row) => row.contactId));
+      const eligible = selected.filter((contact) =>
+        isCampaignAudienceContactEligible(contact, activeCampaignContactIds.has(contact.id)),
+      );
       if (eligible.length === 0) {
-        return { error: "None of the selected contacts are eligible to call. Remove invalid, duplicate, opted-out or already queued contacts.", status: 409 as const };
+        return { error: "None of the selected contacts are eligible to call. Remove invalid, duplicate, opted-out or contacts already queued in this campaign.", status: 409 as const };
       }
 
       const noAnswer = isRecord(routingRules.noAnswer) ? routingRules.noAnswer : DEFAULT_ROUTING_RULES.noAnswer;

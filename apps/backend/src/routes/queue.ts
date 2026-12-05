@@ -227,6 +227,7 @@ export async function enqueueRoute(req: Request, res: Response) {
             .where(and(
               eq(callQueue.contactId, cId),
               eq(callQueue.clientId, clientId),
+              eq(callQueue.campaignId, campaignId),
               inArray(callQueue.status, ["pending", "in_progress"]),
             ))
             .limit(1);

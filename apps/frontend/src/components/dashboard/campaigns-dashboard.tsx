@@ -2235,9 +2235,12 @@ export function CampaignsDashboard({
     };
   }, [openMenuId, filterPopoverOpen]);
 
-  const refreshEligibleContacts = async (selectNewContacts = false): Promise<LaunchContact[]> => {
+  const refreshEligibleContacts = async (
+    campaignId: string,
+    selectNewContacts = false,
+  ): Promise<LaunchContact[]> => {
     const previousIds = new Set(eligibleContacts.map((contact) => contact.id));
-    const result = await getLaunchEligibleContactsAction();
+    const result = await getLaunchEligibleContactsAction(campaignId);
     if (!result.ok) {
       throw new Error(result.error || "Eligible contacts could not be refreshed.");
     }
@@ -2279,7 +2282,7 @@ export function CampaignsDashboard({
     setLoadingAudience(true);
     setSelectedContactIds([]);
     try {
-      await refreshEligibleContacts(false);
+      await refreshEligibleContacts(campaign.id, false);
     } catch (error) {
       setLaunchError(
         error instanceof Error ? error.message : "Eligible contacts could not be loaded.",
@@ -2292,10 +2295,15 @@ export function CampaignsDashboard({
   const handleAddSingleContact = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (contactBusy) return;
+    if (!launchingCampaign) {
+      setContactError("Choose a campaign before adding contacts.");
+      return;
+    }
     if (!contactPermissionConfirmed) {
       setContactError("Confirm that you have permission to contact this person.");
       return;
     }
+    const campaignId = launchingCampaign.id;
 
     const form = new FormData(event.currentTarget);
     const fullName = String(form.get("fullName") ?? "").trim();
@@ -2319,7 +2327,7 @@ export function CampaignsDashboard({
       setContactEntryMode(null);
       setContactPermissionConfirmed(false);
       try {
-        const newlyEligible = await refreshEligibleContacts(true);
+        const newlyEligible = await refreshEligibleContacts(campaignId, true);
         if (newlyEligible.length > 0) {
           setContactNotice(`${newlyEligible.length} contact added and selected for this campaign.`);
         } else {
@@ -2341,6 +2349,11 @@ export function CampaignsDashboard({
 
   const handleBulkContactImport = async () => {
     if (!contactFile || !contactPermissionConfirmed || contactBusy) return;
+    if (!launchingCampaign) {
+      setContactError("Choose a campaign before importing contacts.");
+      return;
+    }
+    const campaignId = launchingCampaign.id;
     if (contactFile.size > 5 * 1024 * 1024) {
       setContactError("The selected file exceeds the 5 MB upload limit.");
       return;
@@ -2369,7 +2382,7 @@ export function CampaignsDashboard({
       setContactFile(null);
       setContactPermissionConfirmed(false);
       try {
-        const newlyEligible = await refreshEligibleContacts(true);
+        const newlyEligible = await refreshEligibleContacts(campaignId, true);
         setContactNotice(
           `Import complete: ${inserted} added, ${duplicates} duplicates, ${failed} rejected. ${newlyEligible.length} new eligible contacts selected.`,
         );
