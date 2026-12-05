@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getCurrentUser } from "@/lib/supabase/auth";
 import { User } from "@supabase/supabase-js";
 
-const AUDIO_SRC = "/samples/hero-sample-call-hi.mp3";
+type LanguageKey = "en" | "hi" | "te";
 
 type TranscriptTurn = {
   speaker: "agent" | "caller";
@@ -16,136 +16,316 @@ type TranscriptTurn = {
   meta: string;
 };
 
-const CALL_TRANSCRIPT: TranscriptTurn[] = [
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 0.0,
-    line: "Hello, Bright Smile Dental mein aapka swagat hai, main Priya bol rahi hoon. Bataiye, main aapki kaise help kar sakti hoon?",
-    meta: "00:00 – 00:06 · tool: greet_caller",
+type CallSample = {
+  key: LanguageKey;
+  label: string;
+  badge: string;
+  audioSrc: string;
+  defaultDurationSec: number;
+  agentTitle: string;
+  callerSubtitle: string;
+  latencyLabel: string;
+  footerRef: string;
+  transcript: TranscriptTurn[];
+};
+
+const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
+  en: {
+    key: "en",
+    label: "English",
+    badge: "English",
+    audioSrc: "/samples/hero-sample-call-en.mp3",
+    defaultDurationSec: 55,
+    agentTitle: "Priya · Bright Smile Dental",
+    callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
+    latencyLabel: "230ms latency",
+    footerRef: "Booking B-4-2-8-1 updated",
+    transcript: [
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 0.0,
+        line: "Hello, welcome to Bright Smile Dental, this is Priya speaking. How can I help you today?",
+        meta: "00:00 – 00:06 · tool: greet_caller",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 7.0,
+        line: "Hi, I need to reschedule my dental cleaning appointment scheduled for this Friday.",
+        meta: "00:07 – 00:12 · intent: reschedule",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 13.0,
+        line: "Sure, let me pull that up right away. Could you share your booking ID or full name?",
+        meta: "00:13 – 00:18 · tool: lookup_prompt",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 19.0,
+        line: "Yes, it is B-4-2-8-1 under Rahul Sharma.",
+        meta: "00:19 – 00:23 · booking_ref: B-4-2-8-1",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 24.0,
+        line: "Got it, Rahul. You are booked with Dr. Patel on Friday at 11 AM. When would you like to move it?",
+        meta: "00:24 – 00:31 · tool: get_booking",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 32.0,
+        line: "Any time next week works. Is Tuesday afternoon available?",
+        meta: "00:32 – 00:36 · preferred_day: Tue",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 37.0,
+        line: "Dr. Patel has a 3 PM slot open on Tuesday. Shall I lock that in for you?",
+        meta: "00:37 – 00:42 · slot: Tue 3:00 PM",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 43.0,
+        line: "Yes, Tuesday at 3 PM works great.",
+        meta: "00:43 – 00:46 · slot_confirmed: Tue 3:00 PM",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 47.0,
+        line: "Done. I have moved your appointment to Tuesday at 3 PM and sent a confirmation SMS to your phone.",
+        meta: "00:47 – 00:55 · Rescheduled · Tue 3:00 PM",
+      },
+    ],
   },
-  {
-    speaker: "caller",
-    language: "Hinglish",
-    startSec: 7.0,
-    line: "Hello, haan, mujhe apni Friday wali appointment reschedule karni hai.",
-    meta: "00:07 – 00:11 · intent: reschedule",
+  hi: {
+    key: "hi",
+    label: "हिंदी",
+    badge: "हिंदी",
+    audioSrc: "/samples/hero-sample-call-hi.mp3",
+    defaultDurationSec: 57,
+    agentTitle: "Priya · Bright Smile Dental",
+    callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
+    latencyLabel: "240ms latency",
+    footerRef: "Booking B-4-2-8-1 updated",
+    transcript: [
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 0.0,
+        line: "Hello, Bright Smile Dental mein aapka swagat hai, main Priya bol rahi hoon. Bataiye, main aapki kaise help kar sakti hoon?",
+        meta: "00:00 – 00:06 · tool: greet_caller",
+      },
+      {
+        speaker: "caller",
+        language: "हिंदी",
+        startSec: 7.0,
+        line: "Hello, haan, mujhe apni Friday wali appointment reschedule karni hai.",
+        meta: "00:07 – 00:11 · intent: reschedule",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 12.0,
+        line: "Sure, main abhi dekhti hoon. Kya aap apna booking ID ya naam bata sakte hain?",
+        meta: "00:12 – 00:16 · tool: lookup_prompt",
+      },
+      {
+        speaker: "caller",
+        language: "हिंदी",
+        startSec: 17.0,
+        line: "Haan, note kijiye B-4-2-8-1, Rahul Sharma ke naam se hoga.",
+        meta: "00:17 – 00:23 · booking_ref: B-4-2-8-1",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 24.0,
+        line: "Mil gaya Rahul ji, ek minute.",
+        meta: "00:24 – 00:26 · tool: get_booking",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 26.0,
+        line: "Aapki cleaning hai Dr. Patel ke saath Friday 11 baje.",
+        meta: "00:26 – 00:29 · booking: Fri 11:00 AM",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 30.0,
+        line: "Kab move karna chahenge?",
+        meta: "00:30 – 00:31 · prompt: target_time",
+      },
+      {
+        speaker: "caller",
+        language: "हिंदी",
+        startSec: 32.0,
+        line: "Agle hafte koi bhi time chalega mujhe.",
+        meta: "00:32 – 00:34 · window: next_week",
+      },
+      {
+        speaker: "caller",
+        language: "हिंदी",
+        startSec: 35.0,
+        line: "Tuesday possible hai kya?",
+        meta: "00:35 – 00:36 · preferred_day: Tue",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 37.0,
+        line: "Tuesday check karti hoon.",
+        meta: "00:37 – 00:38 · tool: check_slots",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 39.0,
+        line: "Dr. Patel ke saath 3 PM ka slot available hai. Chalega?",
+        meta: "00:39 – 00:42 · slot: Tue 3:00 PM",
+      },
+      {
+        speaker: "caller",
+        language: "हिंदी",
+        startSec: 44.0,
+        line: "Haan... haan, theek hai, chalega.",
+        meta: "00:44 – 00:45 · slot_confirmed: Tue 3:00 PM",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 46.0,
+        line: "Tuesday 3 baje book kar diya.",
+        meta: "00:46 – 00:48 · tool: book_appointment",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 48.0,
+        line: "Aur confirmation aapke phone pe aa jayega.",
+        meta: "00:48 – 00:50 · sms_queued",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 50.0,
+        line: "Aur kuch help chahiye?",
+        meta: "00:50 – 00:51 · prompt: follow_up",
+      },
+      {
+        speaker: "caller",
+        language: "हिंदी",
+        startSec: 52.0,
+        line: "Nahi, aur kuch nahi. Thanks.",
+        meta: "00:52 – 00:53 · call_state: wrap_up",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 53.0,
+        line: "Of course, aapka din shubh ho Rahul ji.",
+        meta: "00:53 – 00:57 · Rescheduled · Tue 3:00 PM",
+      },
+    ],
   },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 12.0,
-    line: "Sure, main abhi dekhti hoon. Kya aap apna booking ID ya naam bata sakte hain?",
-    meta: "00:12 – 00:16 · tool: lookup_prompt",
+  te: {
+    key: "te",
+    label: "తెలుగు",
+    badge: "తెలుగు",
+    audioSrc: "/samples/hero-sample-call-te.mp3",
+    defaultDurationSec: 55,
+    agentTitle: "Priya · Bright Smile Dental",
+    callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
+    latencyLabel: "245ms latency",
+    footerRef: "Booking B-4-2-8-1 updated",
+    transcript: [
+      {
+        speaker: "agent",
+        language: "తెలుగు",
+        startSec: 0.0,
+        line: "Hello, Bright Smile Dental ki swagatham, nenu Priya matladuthunnanu. Meeku ela sahayam cheyagalanu?",
+        meta: "00:00 – 00:06 · tool: greet_caller",
+      },
+      {
+        speaker: "caller",
+        language: "తెలుగు",
+        startSec: 7.0,
+        line: "Hello, naa Friday appointment ni reschedule cheyali.",
+        meta: "00:07 – 00:12 · intent: reschedule",
+      },
+      {
+        speaker: "agent",
+        language: "తెలుగు",
+        startSec: 13.0,
+        line: "Tappakunda, nenu ipude check chesthanu. Mee booking ID leda peru cheppagalara?",
+        meta: "00:13 – 00:18 · tool: lookup_prompt",
+      },
+      {
+        speaker: "caller",
+        language: "తెలుగు",
+        startSec: 19.0,
+        line: "B-4-2-8-1, Rahul Sharma peru meeda untundi.",
+        meta: "00:19 – 00:23 · booking_ref: B-4-2-8-1",
+      },
+      {
+        speaker: "agent",
+        language: "తెలుగు",
+        startSec: 24.0,
+        line: "Dorikindi Rahul garu. Friday 11 AM ki Dr. Patel tho mee appointment undi. Eppatiki marchali?",
+        meta: "00:24 – 00:31 · tool: get_booking",
+      },
+      {
+        speaker: "caller",
+        language: "తెలుగు",
+        startSec: 32.0,
+        line: "Next week lo eppudaina parvaledu. Tuesday afternoon slot unda?",
+        meta: "00:32 – 00:36 · preferred_day: Tue",
+      },
+      {
+        speaker: "agent",
+        language: "తెలుగు",
+        startSec: 37.0,
+        line: "Tuesday 3 PM ki Dr. Patel slot available ga undi. Confirm cheyamantara?",
+        meta: "00:37 – 00:42 · slot: Tue 3:00 PM",
+      },
+      {
+        speaker: "caller",
+        language: "తెలుగు",
+        startSec: 43.0,
+        line: "Avunu, Tuesday 3 PM ki confirm cheyandi.",
+        meta: "00:43 – 00:46 · slot_confirmed: Tue 3:00 PM",
+      },
+      {
+        speaker: "agent",
+        language: "తెలుగు",
+        startSec: 47.0,
+        line: "Tuesday 3 PM ki book chesanu. Confirmation SMS mee phone ki vastundi.",
+        meta: "00:47 – 00:55 · Rescheduled · Tue 3:00 PM",
+      },
+    ],
   },
-  {
-    speaker: "caller",
-    language: "Hinglish",
-    startSec: 17.0,
-    line: "Haan, note kijiye B-4-2-8-1, Rahul Sharma ke naam se hoga.",
-    meta: "00:17 – 00:23 · booking_ref: B-4-2-8-1",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 24.0,
-    line: "Mil gaya Rahul ji, ek minute.",
-    meta: "00:24 – 00:26 · tool: get_booking",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 26.0,
-    line: "Aapki cleaning hai Dr. Patel ke saath Friday 11 baje.",
-    meta: "00:26 – 00:29 · booking: Fri 11:00 AM",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 30.0,
-    line: "Kab move karna chahenge?",
-    meta: "00:30 – 00:31 · prompt: target_time",
-  },
-  {
-    speaker: "caller",
-    language: "Hinglish",
-    startSec: 32.0,
-    line: "Agle hafte koi bhi time chalega mujhe.",
-    meta: "00:32 – 00:34 · window: next_week",
-  },
-  {
-    speaker: "caller",
-    language: "Hinglish",
-    startSec: 35.0,
-    line: "Tuesday possible hai kya?",
-    meta: "00:35 – 00:36 · preferred_day: Tue",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 37.0,
-    line: "Tuesday check karti hoon.",
-    meta: "00:37 – 00:38 · tool: check_slots",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 39.0,
-    line: "Dr. Patel ke saath 3 PM ka slot available hai. Chalega?",
-    meta: "00:39 – 00:42 · slot: Tue 3:00 PM",
-  },
-  {
-    speaker: "caller",
-    language: "Hinglish",
-    startSec: 44.0,
-    line: "Haan... haan, theek hai, chalega.",
-    meta: "00:44 – 00:45 · slot_confirmed: Tue 3:00 PM",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 46.0,
-    line: "Tuesday 3 baje book kar diya.",
-    meta: "00:46 – 00:48 · tool: book_appointment",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 48.0,
-    line: "Aur confirmation aapke phone pe aa jayega.",
-    meta: "00:48 – 00:50 · sms_queued",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 50.0,
-    line: "Aur kuch help chahiye?",
-    meta: "00:50 – 00:51 · prompt: follow_up",
-  },
-  {
-    speaker: "caller",
-    language: "Hinglish",
-    startSec: 52.0,
-    line: "Nahi, aur kuch nahi. Thanks.",
-    meta: "00:52 – 00:53 · call_state: wrap_up",
-  },
-  {
-    speaker: "agent",
-    language: "Hinglish",
-    startSec: 53.0,
-    line: "Of course, aapka din shubh ho Rahul ji.",
-    meta: "00:53 – 00:57 · Rescheduled · Tue 3:00 PM",
-  },
-];
+};
+
+const LANGUAGE_ORDER: LanguageKey[] = ["hi", "en", "te"];
 
 const WAVEFORM_HEIGHTS = [
   32, 68, 48, 88, 60, 96, 44, 78, 54, 92, 38, 74, 84, 50, 66, 90, 42, 72,
 ];
 
-function getTurnIndexAtTime(sec: number): number {
+function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number): number {
   let currentIdx = 0;
-  for (let i = 0; i < CALL_TRANSCRIPT.length; i++) {
-    if (sec >= CALL_TRANSCRIPT[i].startSec) {
+  for (let i = 0; i < transcript.length; i++) {
+    if (sec >= transcript[i].startSec) {
       currentIdx = i;
     } else {
       break;
@@ -162,13 +342,18 @@ export const Hero = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [workEmail, setWorkEmail] = useState("");
+  const [selectedLang, setSelectedLang] = useState<LanguageKey>("hi");
   const [isPlaying, setIsPlaying] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(57);
+  const [durationSec, setDurationSec] = useState(
+    CALL_SAMPLES.hi.defaultDurationSec
+  );
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const supabase = useMemo(() => createClient(), []);
+
+  const currentSample = CALL_SAMPLES[selectedLang];
 
   useEffect(() => {
     let mounted = true;
@@ -227,6 +412,21 @@ export const Hero = () => {
     };
   }, [isPlaying]);
 
+  const handleLanguageChange = (nextLang: LanguageKey) => {
+    if (nextLang === selectedLang) return;
+
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+
+    setIsPlaying(false);
+    setElapsedSec(0);
+    setDurationSec(CALL_SAMPLES[nextLang].defaultDurationSec);
+    setSelectedLang(nextLang);
+  };
+
   const togglePlay = async () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -247,7 +447,8 @@ export const Hero = () => {
   };
 
   const handleWaveformSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const safeDur = durationSec > 0 ? durationSec : 57;
+    const safeDur =
+      durationSec > 0 ? durationSec : currentSample.defaultDurationSec;
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
     const nextSec = ratio * safeDur;
@@ -272,10 +473,14 @@ export const Hero = () => {
     return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
   };
 
-  const safeDuration = durationSec > 0 ? durationSec : 57;
+  const safeDuration =
+    durationSec > 0 ? durationSec : currentSample.defaultDurationSec;
   const progressRatio = Math.min(1, Math.max(0, elapsedSec / safeDuration));
-  const activeTurnIndex = getTurnIndexAtTime(elapsedSec);
-  const activeTurn = CALL_TRANSCRIPT[activeTurnIndex];
+  const activeTurnIndex = getTurnIndexAtTime(
+    currentSample.transcript,
+    elapsedSec
+  );
+  const activeTurn = currentSample.transcript[activeTurnIndex];
 
   return (
     <section
@@ -298,8 +503,11 @@ export const Hero = () => {
           </h1>
 
           <p className="mt-6 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-[25px] tracking-[0.1px] text-[#525552] md:text-[16px]">
-            Automate voice calls, WhatsApp, SMS, email, and tool workflows under your exact rules, starting at{" "}
-            <span className="font-semibold text-[#1B1C18] tabular-nums">₹4.20/minute</span>{" "}
+            Automate voice calls, WhatsApp, SMS, email, and tool workflows under
+            your exact rules, starting at{" "}
+            <span className="font-semibold text-[#1B1C18] tabular-nums">
+              ₹4.20/minute
+            </span>{" "}
             (~77% less than an outsourced call center).
           </p>
 
@@ -373,7 +581,7 @@ export const Hero = () => {
             <audio
               ref={audioRef}
               preload="metadata"
-              src={AUDIO_SRC}
+              src={currentSample.audioSrc}
               onLoadedMetadata={(e) => {
                 const dur = e.currentTarget.duration;
                 if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
@@ -384,8 +592,8 @@ export const Hero = () => {
               }}
             />
 
-            {/* Header bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9E8E1] bg-[#FAFAF8] px-5 py-3.5">
+            {/* Header bar with Segmented Language Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9E8E1] bg-[#FAFAF8] px-5 py-3">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#22A06B]" />
                 <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.8px] text-[#1B1C18]">
@@ -393,9 +601,32 @@ export const Hero = () => {
                 </span>
               </div>
 
-              <span className="rounded-md border border-[#E3DFD3] bg-[#F5F3EC] px-2.5 py-1 font-['Space_Grotesk'] text-[11px] font-semibold text-[#1B1C18]">
-                Hinglish
-              </span>
+              <div
+                role="tablist"
+                aria-label="Call recording language"
+                className="inline-flex items-center rounded-lg border border-[#E3DFD3] bg-[#F5F3EC] p-0.5"
+              >
+                {LANGUAGE_ORDER.map((langKey) => {
+                  const sample = CALL_SAMPLES[langKey];
+                  const isActive = selectedLang === langKey;
+                  return (
+                    <button
+                      key={langKey}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleLanguageChange(langKey)}
+                      className={`rounded-md px-2.5 py-1 font-['Space_Grotesk'] text-[11px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] ${
+                        isActive
+                          ? "bg-[#1B1C18] text-white shadow-2xs"
+                          : "text-[#525552] hover:text-[#1B1C18]"
+                      }`}
+                    >
+                      {sample.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Agent details & Audio Waveform Player */}
@@ -403,15 +634,15 @@ export const Hero = () => {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-['Space_Grotesk'] text-[13px] font-bold text-[#1B1C18]">
-                    Priya · Bright Smile Dental
+                    {currentSample.agentTitle}
                   </p>
                   <p className="mt-0.5 font-['Space_Grotesk'] text-[12px] text-[#525552]">
-                    Rahul Sharma · Dr. Patel Reschedule
+                    {currentSample.callerSubtitle}
                   </p>
                 </div>
 
                 <span className="rounded-md bg-[#F5F3EC] px-2 py-1 font-['Space_Grotesk'] text-[11px] font-semibold text-[#1B1C18] tabular-nums">
-                  240ms latency
+                  {currentSample.latencyLabel}
                 </span>
               </div>
 
@@ -420,7 +651,9 @@ export const Hero = () => {
                 <button
                   type="button"
                   onClick={togglePlay}
-                  aria-label={isPlaying ? "Pause call recording" : "Play call recording"}
+                  aria-label={
+                    isPlaying ? "Pause call recording" : "Play call recording"
+                  }
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] text-white shadow-xs transition-colors duration-150 hover:bg-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2"
                 >
                   {isPlaying ? (
@@ -482,7 +715,9 @@ export const Hero = () => {
                   <div className="flex items-center gap-1.5 font-mono text-[11px]">
                     <span
                       className={`font-semibold ${
-                        activeTurn.speaker === "agent" ? "text-[#FD7032]" : "text-[#525552]"
+                        activeTurn.speaker === "agent"
+                          ? "text-[#FD7032]"
+                          : "text-[#525552]"
                       }`}
                     >
                       {activeTurn.speaker}
@@ -501,7 +736,6 @@ export const Hero = () => {
                 <p className="mt-2 font-['Space_Grotesk'] text-[13.5px] font-medium leading-[21px] text-[#1B1C18]">
                   {activeTurn.line}
                 </p>
-
               </div>
             </div>
 
@@ -510,7 +744,7 @@ export const Hero = () => {
               <div className="flex items-center gap-3 font-['Space_Grotesk'] text-[11px] font-medium text-[#525552] tabular-nums">
                 <span>Effective rate: ₹4.20/min</span>
                 <span aria-hidden="true">•</span>
-                <span>Booking B-4-2-8-1 updated</span>
+                <span>{currentSample.footerRef}</span>
               </div>
               <Link
                 href="/live-demo"
