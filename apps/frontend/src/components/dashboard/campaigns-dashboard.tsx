@@ -85,7 +85,7 @@ type CampaignType =
   | "feedback_survey"
   | "announcement";
 
-const AUTO_LANGUAGE_PROMPT =
+const LEGACY_AUTO_LANGUAGE_PROMPT =
   "At the beginning of the call, ask the customer which language they would prefer to speak. Offer English, Hindi, Telugu, Tamil, Kannada, and Malayalam. Continue the conversation in the language they choose. Do not assume their preferred language.";
 
 const INPUT =
@@ -183,7 +183,7 @@ function extractEditableTalkingPoints(points: string[] | undefined): string[] {
   if (!points?.length) return [];
   const filtered = points
     .map((line) => cleanScriptText(line))
-    .filter((line) => line.length > 0 && line !== AUTO_LANGUAGE_PROMPT);
+    .filter((line) => line.length > 0 && line !== LEGACY_AUTO_LANGUAGE_PROMPT);
 
   const merged: string[] = [];
   for (const item of filtered) {
@@ -196,16 +196,12 @@ function extractEditableTalkingPoints(points: string[] | undefined): string[] {
   return merged;
 }
 
-function buildTalkingPointsPayload(language: string, rawLines: string): string[] {
+function buildTalkingPointsPayload(rawLines: string): string[] {
   const parsed = rawLines
     .split("\n")
     .map((line) => line.trim())
-    .filter(Boolean);
-
-  if (language === "auto") {
-    return [AUTO_LANGUAGE_PROMPT, ...parsed.filter((line) => line !== AUTO_LANGUAGE_PROMPT)];
-  }
-  return parsed.filter((line) => line !== AUTO_LANGUAGE_PROMPT);
+    .filter((line) => Boolean(line) && line !== LEGACY_AUTO_LANGUAGE_PROMPT);
+  return parsed;
 }
 
 function formatNumber(value: number | undefined) {
@@ -632,7 +628,7 @@ function CampaignForm({
     setBusy(true);
     setError(null);
 
-    const talkingPointsPayload = buildTalkingPointsPayload(language, rawTalkingPoints);
+    const talkingPointsPayload = buildTalkingPointsPayload(rawTalkingPoints);
     const serializedHandlers = serializeObjectionHandlers(objectionHandlers);
 
     try {
@@ -1087,7 +1083,7 @@ function CampaignFullEditor({
         primaryObjective: trimmedObjective,
         targetAudience: targetAudience.trim() || null,
         callOpeningHook: trimmedHook,
-        keyTalkingPoints: buildTalkingPointsPayload(language, talkingPointsText),
+        keyTalkingPoints: buildTalkingPointsPayload(talkingPointsText),
         objectionHandlers: serializeObjectionHandlers(objectionHandlers),
         callToAction: trimmedCta,
         fallbackOffer: fallbackOffer.trim() || null,
