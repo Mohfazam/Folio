@@ -18,13 +18,15 @@ export async function dialRoute(req: Request, res: Response) {
   const maxDurationSeconds = params.maxDurationSeconds;
   const instructions = (params.instructions as string) || undefined;
   const rawContext = params.context;
+  const configuredGreeting = rawContext?.campaign
+    ? undefined
+    : (rawContext?.agentSettings?.greeting as string) ||
+      (rawContext?.business?.greeting as string) ||
+      undefined;
   const greetingText =
     (params.greetingText as string) ||
     (params.greeting as string) ||
-    (rawContext?.campaign?.callOpeningHook as string) ||
-    (rawContext?.agentSettings?.greeting as string) ||
-    (rawContext?.business?.greeting as string) ||
-    undefined;
+    configuredGreeting;
   const callbackUrl = process.env.CALLBACK_URL?.trim();
   const recordCall =
     params.recordCall === true ||

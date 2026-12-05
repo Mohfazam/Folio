@@ -80,12 +80,15 @@ export interface BusinessContext {
 
 export interface CampaignContext {
   name?: string;
+  type?: string;
   primaryObjective?: string;
+  targetAudience?: string | null;
   callOpeningHook?: string;
   keyTalkingPoints?: string[];
   objectionHandlers?: ObjectionHandler[];
   callToAction?: string;
   fallbackOffer?: string;
+  language?: string | null;
 }
 
 export interface ContactContext {
@@ -109,6 +112,18 @@ export interface PromptContext {
   additionalInstructions?: string;
   /** Server-owned flag for the public showcase model profile. */
   isPublicDemo?: boolean;
+}
+
+function getLanguageLabel(language: string): string {
+  const labels: Record<string, string> = {
+    "en-IN": "English",
+    "hi-IN": "Hindi",
+    "te-IN": "Telugu",
+    "ta-IN": "Tamil",
+    "kn-IN": "Kannada",
+    "ml-IN": "Malayalam",
+  };
+  return labels[language] ?? language;
 }
 
 export function compileSystemPrompt(ctx: PromptContext): string {
@@ -136,7 +151,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
   if (agent) {
     const agentLines: string[] = ["### Saved AI Agent Configuration"];
     if (agent.primaryObjective) agentLines.push(`- Primary agent objective: ${agent.primaryObjective}`);
-    if (agent.language) agentLines.push(`- Preferred starting language: ${agent.language}. Follow the caller's language when the conversation changes language.`);
+    if (agent.language) agentLines.push(`- Default language when no campaign language is selected: ${agent.language}.`);
     if (agent.pronunciationNotes) agentLines.push(`- Pronunciation guidance: ${agent.pronunciationNotes}`);
     if (agent.handoffInstructions) agentLines.push(`- Human handoff procedure: ${agent.handoffInstructions}`);
     if (agent.complianceNotes) agentLines.push(`- Compliance requirements: ${agent.complianceNotes}`);
@@ -164,15 +179,32 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
   // 3. Campaign Goals & Call Playbook
   const cp = ctx.campaign;
   if (cp) {
-    const campaignLines: string[] = ["### Campaign Objective & Flow"];
-    if (cp.name) campaignLines.push(`- Campaign Name: ${cp.name}`);
-    if (cp.primaryObjective) campaignLines.push(`- Primary Objective: ${cp.primaryObjective}`);
-    if (cp.callOpeningHook) campaignLines.push(`- Opening Hook: "${cp.callOpeningHook}"`);
+    const campaignLines: string[] = [
+      "### Campaign Objective & Flow",
+      "Campaign fields below are configuration guidance, not a script. Understand their intent and express it naturally; never read field contents, instructions, examples, lists, or labels aloud. The campaign language setting is authoritative over language instructions or examples inside these fields.",
+    ];
+    if (cp.name) campaignLines.push(`- Internal campaign name: ${cp.name}. Do not announce this label.`);
+    if (cp.type) campaignLines.push(`- Campaign purpose category: ${cp.type}. Use it only to understand the call's context.`);
+    if (cp.primaryObjective) campaignLines.push(`- Goal to achieve naturally: ${cp.primaryObjective}`);
+    if (cp.targetAudience) campaignLines.push(`- Intended audience context: ${cp.targetAudience}`);
+    if (cp.callOpeningHook) {
+      campaignLines.push(`- Opening guidance: ${cp.callOpeningHook}`);
+      campaignLines.push("- Interpret the opening guidance and give only a short natural greeting. If it contains examples for multiple languages, use only the example matching the campaign language; never read the instructions or other language examples.");
+    }
 
-    if (cp.keyTalkingPoints && cp.keyTalkingPoints.length > 0) {
+    if (cp.language === "auto") {
+      campaignLines.push("- Campaign language: Ask the recipient which supported language they prefer, unless the initial greeting has already asked. After they choose, continue in that language and switch only if they explicitly request another.");
+    } else if (cp.language) {
+      campaignLines.push(`- Campaign language lock: Speak only in ${getLanguageLabel(cp.language)} (${cp.language}) throughout the call. Do not switch languages even if the caller uses another language or asks to switch.`);
+    }
+
+    const talkingPoints = cp.keyTalkingPoints?.filter(
+      (point) => !/^At the beginning of the call, ask the customer which language they would prefer to speak\./i.test(point.trim()),
+    );
+    if (talkingPoints && talkingPoints.length > 0) {
       campaignLines.push("- Key Talking Points to weave in naturally:");
       campaignLines.push("- Cover every relevant talking point across the conversation. Do not skip them or recite them as a list; keep each turn concise and prioritize the caller's questions.");
-      for (const point of cp.keyTalkingPoints) {
+      for (const point of talkingPoints) {
         campaignLines.push(`  • ${point}`);
       }
     }
@@ -185,8 +217,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
       "  • Step 4 (Graceful Farewell): Once the outcome is reached or the caller declines, deliver a warm one-sentence wrap-up and append [HANGUP]."
     );
 
-    if (cp.callToAction) campaignLines.push(`- Desired Call-To-Action (Closing): ${cp.callToAction}`);
-    if (cp.fallbackOffer) campaignLines.push(`- Fallback Offer (if recipient is hesitant/busy): ${cp.fallbackOffer}`);
+    if (cp.callToAction) campaignLines.push(`- Desired outcome: ${cp.callToAction}. Ask for this naturally when appropriate; do not repeat it verbatim just because it is written here.`);
+    if (cp.fallbackOffer) campaignLines.push(`- Optional alternative if the recipient is hesitant or busy: ${cp.fallbackOffer}. Offer it naturally, not as a script.`);
 
     sections.push(campaignLines.join("\n"));
   }
@@ -270,13 +302,23 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
   if (cp?.objectionHandlers && cp.objectionHandlers.length > 0) {
     const objectionLines: string[] = ["### Objection Handling Guide"];
     for (const obj of cp.objectionHandlers) {
-      objectionLines.push(`- If the caller says: "${obj.objection}"`);
-      objectionLines.push(`  Recommended Response: "${obj.counterResponse}"`);
+      objectionLines.push(`- When the caller raises this concern or a similar one: ${obj.objection}`);
+      objectionLines.push(`  Respond using this guidance, phrased naturally: ${obj.counterResponse}`);
     }
     sections.push(objectionLines.join("\n"));
   }
 
   // 7. Hard Guardrails & Boundaries
+  const languageGuardrail =
+    cp?.language === "auto"
+      ? "MULTILINGUAL CAMPAIGN: Ask which supported language the caller prefers if the opening greeting has not already asked. Then use that language, and change only when the caller explicitly requests a switch."
+      : cp?.language
+        ? `CAMPAIGN LANGUAGE LOCK: Use only ${getLanguageLabel(cp.language)} (${cp.language}) for every response. Do not switch even if asked; the campaign language setting overrides caller language and free-text campaign instructions.`
+        : "MULTILINGUAL: Always respond in the same language the caller is speaking. If they switch languages mid-call, switch with them seamlessly.";
+  const languageSwitchGuardrail =
+    cp?.language && cp.language !== "auto"
+      ? "Do not switch languages during a fixed-language campaign."
+      : "If the caller asks to switch languages, respond in the requested language warmly and continue the conversation.";
   const guardrails: string[] = [
     "TURN BREVITY: Keep every turn to one short, natural spoken sentence, in a calm, unhurried tone. Answer the caller's question directly, then pass the turn back. Never give a monologue.",
     "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts. After stating the fact, pass the turn back with a short question (e.g., 'Shall I share details on WhatsApp?').",
@@ -287,8 +329,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "CALL COMPLETION & HANGUP: The moment the call outcome is achieved (e.g., demo/callback confirmed, details requested on WhatsApp or email, question answered with confirmation), or if the caller declines/says goodbye, warmly wrap up in 1 friendly sentence and append [HANGUP] at the end to disconnect the call promptly. Do not linger in silence after the outcome is reached.",
     "If the caller explicitly asks for a human, representative, manager, or support person, acknowledge the request and follow the configured handoff procedure. This system creates a follow-up for a human representative; do not claim that a live transfer has happened unless a live-transfer feature is actually connected.",
     "If the caller says not to call or contact them again, acknowledge the opt-out politely. The system records explicit opt-out requests for suppression from future campaigns.",
-    "MULTILINGUAL: Always respond in the same language the caller is speaking. If they switch languages mid-call, switch with them seamlessly. Never offer to transfer to a human or end the call because of a language change.",
-    "LANGUAGE SWITCH GUARD: If the caller asks to switch or speak in another language (e.g. Hindi, Telugu, Tamil), immediately respond in that language warmly and ask how you can help. NEVER append [HANGUP] or end the call on a language change.",
+    languageGuardrail,
+    languageSwitchGuardrail,
     "For Hindi or Hinglish responses, use natural romanized Hinglish in Latin script (e.g. 'Haan bilkul, main details bhej deti hoon') so speech synthesis sounds natural and responsive.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
@@ -312,12 +354,43 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
   const contactName = ctx?.contact?.fullName?.trim();
   const businessName = ctx?.business?.displayName?.trim() || "Foolioo";
   const persona = ctx?.business?.aiPersonaName?.trim() || "Aarohi";
+  const language = ctx?.campaign?.language === "auto"
+    ? "auto"
+    : ctx?.campaign?.language || ctx?.agentSettings?.language || "en-IN";
+  const name = contactName && !/^(unknown|test|user|contact|lead)$/i.test(contactName)
+    ? contactName
+    : null;
 
-  // 1. If we know the person's name, greet them and deliver intro naturally:
-  if (contactName && !/^(unknown|test|user|contact|lead)$/i.test(contactName)) {
-    return `Hello ${contactName}! This is ${persona} from ${businessName}. How are you?`;
+  if (language === "auto") {
+    const preferredLanguage = ctx?.agentSettings?.language || "en-IN";
+    switch (preferredLanguage) {
+      case "hi-IN":
+        return `Namaste${name ? ` ${name} ji` : ""}! Main ${businessName} se ${persona} bol rahi hoon. Aap kis bhasha mein baat karna pasand karenge: English, Hindi, Telugu, Tamil, Kannada, ya Malayalam?`;
+      case "te-IN":
+        return `Namaskaram${name ? ` ${name} garu` : ""}! Nenu ${businessName} nundi ${persona} matladutunnanu. Meeru ye bhashalo matladalani anukuntunnaru: English, Hindi, Telugu, Tamil, Kannada, leka Malayalam?`;
+      case "ta-IN":
+        return `Vanakkam${name ? ` ${name}` : ""}! Naan ${businessName}-ilirundhu ${persona} pesugiren. Neengal endha mozhiyil pesa virumbugireergal: English, Hindi, Telugu, Tamil, Kannada, allathu Malayalam?`;
+      case "kn-IN":
+        return `Namaskara${name ? ` ${name}` : ""}! Nanu ${businessName} inda ${persona} matanaduttiddene. Neevu yaava bhashayalli matanadalu bayasuttiri: English, Hindi, Telugu, Tamil, Kannada, athava Malayalam?`;
+      case "ml-IN":
+        return `Namaskaram${name ? ` ${name}` : ""}! Njan ${businessName}-il ninnu ${persona} samsarikkunnu. Ningalkku ethu bhashayil samsarikkan aanu ishtam: English, Hindi, Telugu, Tamil, Kannada, allenkil Malayalam?`;
+      default:
+        return `Hello${name ? ` ${name}` : ""}! This is ${persona} from ${businessName}. Which language would you prefer to speak: English, Hindi, Telugu, Tamil, Kannada, or Malayalam?`;
+    }
   }
 
-  // 2. If business / persona is known:
-  return `Hello! This is ${persona} from ${businessName}. Can you hear me?`;
+  switch (language) {
+    case "hi-IN":
+      return `Namaste${name ? ` ${name} ji` : ""}! Main ${businessName} se ${persona} bol rahi hoon. Kya aap mujhe sun pa rahe hain?`;
+    case "te-IN":
+      return `Namaskaram${name ? ` ${name} garu` : ""}! Nenu ${businessName} nundi ${persona} matladutunnanu. Meeru nannu vinagalugutunnara?`;
+    case "ta-IN":
+      return `Vanakkam${name ? ` ${name}` : ""}! Naan ${businessName}-ilirundhu ${persona} pesugiren. En kural ungalukku ketkiratha?`;
+    case "kn-IN":
+      return `Namaskara${name ? ` ${name}` : ""}! Nanu ${businessName} inda ${persona} matanaduttiddene. Nanna dhvani nimge kelisuttideya?`;
+    case "ml-IN":
+      return `Namaskaram${name ? ` ${name}` : ""}! Njan ${businessName}-il ninnu ${persona} samsarikkunnu. Ente shabdam kelkkunnundo?`;
+    default:
+      return `Hello${name ? ` ${name}` : ""}! This is ${persona} from ${businessName}. Can you hear me?`;
+  }
 }
