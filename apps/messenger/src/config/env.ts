@@ -19,11 +19,17 @@ function optional(key: string, fallback: string): string {
 
 export const env = {
   port: parseInt(optional("PORT", optional("MESSENGER_PORT", "3002")), 10),
+  publicUrl: optional("PUBLIC_URL", ""),
   internalSecret: optional("MESSENGER_INTERNAL_SECRET", optional("BACKEND_WORKER_SECRET", "folio-messenger-internal-secret")),
   backendWorkerSecret: optional("BACKEND_WORKER_SECRET", "folio-worker-secret-internal-access-token"),
   plivoAuthId: required("PLIVO_AUTH_ID"),
   plivoAuthToken: required("PLIVO_AUTH_TOKEN"),
   plivoPhoneNumber: required("PLIVO_PHONE_NUMBER"),
   geminiApiKey: required("GEMINI_API_KEY"),
+  geminiPrimaryModel: optional("GEMINI_PRIMARY_MODEL", "gemini-3.8-flash"),
+  geminiFallbackModel: optional("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash"),
+  dltEntityId: optional("PLIVO_DLT_ENTITY_ID", ""),
+  dltTemplateId: optional("PLIVO_DLT_TEMPLATE_ID", ""),
+  dltTemplateCategory: optional("PLIVO_DLT_TEMPLATE_CATEGORY", ""),
   backendUrl: optional("BACKEND_URL", "http://localhost:3001"),
 };
