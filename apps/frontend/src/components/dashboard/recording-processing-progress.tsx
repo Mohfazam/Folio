@@ -55,7 +55,7 @@ export function RecordingProcessingProgress({
           </span>
           <span className="font-['Space_Grotesk'] text-[13px] font-semibold text-[#5A38B8]">
             {isTimeout
-              ? "Plivo is finalizing audio file"
+              ? "Foolioo is finalizing audio file"
               : "Processing recording… checking for audio."}
           </span>
         </div>
