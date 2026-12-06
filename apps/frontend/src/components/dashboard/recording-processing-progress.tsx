@@ -29,7 +29,7 @@ export function RecordingProcessingProgress({
       const res = await fetch("/api/calls/sync-recordings", { method: "POST" });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok) {
-        setSyncMessage(`Synced ${data.matchedCount ?? 0} recording(s) successfully!`);
+        setSyncMessage(`Synced ${data.syncedCount ?? data.matchedCount ?? 0} recording(s) successfully!`);
         if (onCheckNow) {
           setTimeout(onCheckNow, 1000);
         }
