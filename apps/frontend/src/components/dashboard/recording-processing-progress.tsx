@@ -87,7 +87,7 @@ export function RecordingProcessingProgress({
         </span>
 
         <div className="flex items-center gap-3">
-          {onRestartTimer && isTimeout ? (
+          {/* {onRestartTimer && isTimeout ? (
             <button
               type="button"
               onClick={onRestartTimer}
@@ -95,7 +95,7 @@ export function RecordingProcessingProgress({
             >
               Restart timer
             </button>
-          ) : null}
+          ) : null} */}
 
           <button
             type="button"
