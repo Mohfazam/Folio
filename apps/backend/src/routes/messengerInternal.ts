@@ -1,8 +1,8 @@
 import { Router, type Request, type Response, type Router as RouterType } from "express";
 import { requireWorkerSecret } from "../middleware/auth.js";
 import { db } from "../config/db.js";
-import { messages, messageDeliveryReceipts, messageOptOuts } from "@repo/db";
-import { and, eq } from "drizzle-orm";
+import { clients, contacts, messageDeliveryReceipts, messageOptOuts, messages } from "@repo/db";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 export const messengerInternalRouter: RouterType = Router();
 
@@ -45,8 +45,119 @@ messengerInternalRouter.get("/opt-out/check", async (req: Request, res: Response
 });
 
 /**
+ * GET /api/internal/messenger/credits/check
+ * Query parameter: ?clientId=...&segments=1
+ */
+messengerInternalRouter.get("/credits/check", async (req: Request, res: Response) => {
+  try {
+    const { clientId, segments = "1" } = req.query as {
+      clientId?: string;
+      segments?: string;
+    };
+
+    if (!clientId) {
+      return res.status(400).json({ ok: false, error: "Missing clientId" });
+    }
+
+    const requiredCredits = Math.max(1, parseInt(segments, 10) || 1);
+    const [client] = await db
+      .select({
+        allowance: clients.monthlyCreditsAllowance,
+        used: clients.creditsUsedThisCycle,
+        reserved: clients.creditsReservedThisCycle,
+      })
+      .from(clients)
+      .where(eq(clients.id, clientId))
+      .limit(1);
+
+    if (!client) {
+      return res.status(404).json({ ok: false, error: "Client not found" });
+    }
+
+    const creditsRemaining = Math.max(0, client.allowance - client.used - client.reserved);
+    return res.json({
+      ok: true,
+      allowed: creditsRemaining >= requiredCredits,
+      creditsRemaining,
+      requiredCredits,
+    });
+  } catch (err: unknown) {
+    console.error("[messenger-internal] credit check error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to check credits" });
+  }
+});
+
+/**
+ * GET /api/internal/messenger/messages/by-call/:callId
+ * Idempotency lookup for post-call follow-up SMS.
+ */
+messengerInternalRouter.get("/messages/by-call/:callId", async (req: Request, res: Response) => {
+  try {
+    const callId = req.params.callId;
+    if (!callId) {
+      return res.status(400).json({ ok: false, error: "Missing callId" });
+    }
+
+    const [existing] = await db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(and(eq(messages.callId, callId), eq(messages.type, "post_call_followup")))
+      .limit(1);
+
+    return res.json({
+      ok: true,
+      exists: Boolean(existing),
+      messageId: existing?.id ?? null,
+    });
+  } catch (err: unknown) {
+    console.error("[messenger-internal] by-call lookup error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to lookup call message" });
+  }
+});
+
+/**
+ * GET /api/internal/messenger/inbound-context
+ * Resolves workspace and contact for an inbound SMS by sender phone number.
+ */
+messengerInternalRouter.get("/inbound-context", async (req: Request, res: Response) => {
+  try {
+    const fromNumber = String(req.query.fromNumber || "").trim();
+    if (!fromNumber) {
+      return res.status(400).json({ ok: false, error: "Missing fromNumber" });
+    }
+
+    const [recentMsg] = await db
+      .select({ clientId: messages.clientId, contactId: messages.contactId })
+      .from(messages)
+      .where(eq(messages.toNumber, fromNumber))
+      .orderBy(desc(messages.createdAt))
+      .limit(1);
+
+    if (recentMsg) {
+      return res.json({ ok: true, clientId: recentMsg.clientId, contactId: recentMsg.contactId });
+    }
+
+    const [matchedContact] = await db
+      .select({ id: contacts.id, clientId: contacts.clientId })
+      .from(contacts)
+      .where(eq(contacts.phoneNumber, fromNumber))
+      .orderBy(desc(contacts.updatedAt))
+      .limit(1);
+
+    if (matchedContact) {
+      return res.json({ ok: true, clientId: matchedContact.clientId, contactId: matchedContact.id });
+    }
+
+    return res.json({ ok: true, clientId: null, contactId: null });
+  } catch (err: unknown) {
+    console.error("[messenger-internal] inbound-context error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to resolve inbound context" });
+  }
+});
+
+/**
  * POST /api/internal/messenger/messages
- * Logs an outbound message record into the database.
+ * Logs a message record and atomically deducts SMS segment credits for outbound sends.
  */
 messengerInternalRouter.post("/messages", async (req: Request, res: Response) => {
   try {
@@ -54,6 +165,7 @@ messengerInternalRouter.post("/messages", async (req: Request, res: Response) =>
       clientId,
       contactId,
       callId,
+      templateId,
       channel = "sms",
       direction = "outbound",
       status = "queued",
@@ -61,6 +173,8 @@ messengerInternalRouter.post("/messages", async (req: Request, res: Response) =>
       fromNumber,
       toNumber,
       body,
+      numSegments = 1,
+      creditsCharged,
       providerMessageId,
       errorMessage,
       metadata,
@@ -70,26 +184,54 @@ messengerInternalRouter.post("/messages", async (req: Request, res: Response) =>
       return res.status(400).json({ ok: false, error: "Missing required message parameters" });
     }
 
-    const [inserted] = await db
-      .insert(messages)
-      .values({
-        clientId,
-        contactId: contactId || null,
-        callId: callId || null,
-        channel,
-        direction,
-        status,
-        type,
-        fromNumber,
-        toNumber,
-        body,
-        providerMessageId: providerMessageId || null,
-        errorMessage: errorMessage || null,
-        metadata: metadata || null,
-      })
-      .returning({ id: messages.id });
+    const segments = Math.max(1, Number(numSegments) || 1);
+    const shouldCharge = direction === "outbound" && status !== "failed";
+    const creditsToDeduct = shouldCharge
+      ? Math.max(0, typeof creditsCharged === "number" ? creditsCharged : segments)
+      : 0;
 
-    return res.status(201).json({ ok: true, messageId: inserted?.id });
+    const now = new Date();
+    const result = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(messages)
+        .values({
+          clientId,
+          contactId: contactId || null,
+          callId: callId || null,
+          templateId: templateId || null,
+          channel,
+          direction,
+          status,
+          type,
+          fromNumber,
+          toNumber,
+          body,
+          numSegments: segments,
+          providerMessageId: providerMessageId || null,
+          errorMessage: errorMessage || null,
+          sentAt: shouldCharge ? now : null,
+          failedAt: status === "failed" ? now : null,
+          metadata: {
+            ...(metadata && typeof metadata === "object" ? metadata : {}),
+            creditsCharged: creditsToDeduct,
+          },
+        })
+        .returning({ id: messages.id });
+
+      if (creditsToDeduct > 0) {
+        await tx
+          .update(clients)
+          .set({
+            creditsUsedThisCycle: sql`${clients.creditsUsedThisCycle} + ${creditsToDeduct}`,
+            updatedAt: now,
+          })
+          .where(eq(clients.id, clientId));
+      }
+
+      return inserted;
+    });
+
+    return res.status(201).json({ ok: true, messageId: result?.id, creditsCharged: creditsToDeduct });
   } catch (err: unknown) {
     console.error("[messenger-internal] create message error:", err);
     return res.status(500).json({ ok: false, error: "Failed to persist message record" });
@@ -164,6 +306,7 @@ messengerInternalRouter.post("/opt-out", async (req: Request, res: Response) => 
       .select({ clientId: messages.clientId })
       .from(messages)
       .where(eq(messages.toNumber, fromNumber))
+      .orderBy(desc(messages.createdAt))
       .limit(1);
 
     if (recent) {
