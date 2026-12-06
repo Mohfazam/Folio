@@ -66,7 +66,7 @@ export function RecordingProcessingProgress({
           </span>
         ) : (
           <span className="shrink-0 rounded-[5px] bg-[#EDE8FA] px-2 py-0.5 font-['Space_Grotesk'] text-[12px] font-medium text-[#6E42D0]">
-            Waiting on Plivo
+            Waiting on Foolioo Media Services
           </span>
         )}
       </div>
