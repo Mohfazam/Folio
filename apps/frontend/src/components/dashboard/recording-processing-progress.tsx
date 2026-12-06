@@ -83,7 +83,7 @@ export function RecordingProcessingProgress({
         <span>
           {isTimeout
             ? "Longer calls can take up to 90s to encode. Auto-checking every 8s..."
-            : `Checking Plivo media service (check #${pollCount})...`}
+            : `Checking Foolioo media service (check #${pollCount})...`}
         </span>
 
         <div className="flex items-center gap-3">
