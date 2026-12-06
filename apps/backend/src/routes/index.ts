@@ -73,6 +73,15 @@ import {
   getAdminUsersRoute,
 } from "./adminOperations.js";
 import { messengerInternalRouter } from "./messengerInternal.js";
+import {
+  addMessageOptOutRoute,
+  deleteMessageOptOutRoute,
+  getCallMessagesRoute,
+  getMessageOptOutsRoute,
+  getMessagesRoute,
+  sendCampaignMessagesRoute,
+  sendDirectMessageRoute,
+} from "./messages.js";
 
 export function registerRoutes(app: Express) {
   // Liveness & Readiness endpoints (unauthenticated, probe-friendly)
@@ -166,9 +175,17 @@ export function registerRoutes(app: Express) {
   api.post("/calls/sync-recordings", requireClientAdmin, syncAllPlivoRecordingsRoute);
   api.get("/calls/live", getLiveCallsRoute);
   api.get("/calls/:id/transcript", requireOwnedResource("calls"), getCallTranscriptRoute);
+  api.get("/calls/:id/messages", requireOwnedResource("calls"), getCallMessagesRoute);
   api.get("/calls/:id/recording/stream", requireOwnedResource("calls"), streamCallRecordingRoute);
   api.get("/calls/:id/recording", requireOwnedResource("calls"), getCallRecordingRoute);
   api.get("/calls/:id", requireOwnedResource("calls"), getCallByIdRoute);
+
+  api.get("/messages", getMessagesRoute);
+  api.post("/messages/send", requireClientAdmin, sendDirectMessageRoute);
+  api.post("/messages/campaign", requireClientAdmin, sendCampaignMessagesRoute);
+  api.get("/messages/opt-outs", getMessageOptOutsRoute);
+  api.post("/messages/opt-outs", requireClientAdmin, addMessageOptOutRoute);
+  api.delete("/messages/opt-outs/:id", requireClientAdmin, deleteMessageOptOutRoute);
 
   api.get("/follow-ups", getFollowUpsRoute);
   api.post("/follow-ups", requireClientAdmin, createFollowUpRoute);
