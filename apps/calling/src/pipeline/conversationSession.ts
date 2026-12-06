@@ -519,7 +519,12 @@ export function createConversationSession(
     // ── Locked per-call language with explicit switch support ────
     // Keep the call's configured language locked to prevent TTS reconnect spikes on short utterances,
     // switching only when the caller explicitly requests a different language.
-    const explicitSwitch = isLanguageSwitchIntent(effectiveText) ? detectLanguageFromText(effectiveText) : null;
+    const campaignLanguage = options?.sessionState?.context?.campaign?.language;
+    const languageLocked = Boolean(campaignLanguage && campaignLanguage !== "auto");
+    const explicitSwitch =
+      !languageLocked && isLanguageSwitchIntent(effectiveText)
+        ? detectLanguageFromText(effectiveText)
+        : null;
     const activeLanguage = explicitSwitch || currentLanguage;
 
     // Update session-wide language only when caller explicitly requests a switch

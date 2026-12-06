@@ -154,8 +154,12 @@ export async function saveRoutingRulesAction(clientId: string, input: Record<str
   return backendRequest(`/api/clients/${encodeURIComponent(clientId)}`, "PATCH", input);
 }
 
-export async function getLaunchEligibleContactsAction(): Promise<ActionResult> {
-  return backendRequest("/api/workspace-setup/eligible-contacts?limit=5000", "GET");
+export async function getLaunchEligibleContactsAction(campaignId: string): Promise<ActionResult> {
+  if (!campaignId) return { ok: false, status: 400, error: "Campaign ID is missing." };
+  return backendRequest(
+    `/api/workspace-setup/eligible-contacts?limit=5000&campaignId=${encodeURIComponent(campaignId)}`,
+    "GET",
+  );
 }
 
 /** Persist the user's decision to skip the optional onboarding test call. */

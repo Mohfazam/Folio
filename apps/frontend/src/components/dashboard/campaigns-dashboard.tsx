@@ -85,7 +85,7 @@ type CampaignType =
   | "feedback_survey"
   | "announcement";
 
-const AUTO_LANGUAGE_PROMPT =
+const LEGACY_AUTO_LANGUAGE_PROMPT =
   "At the beginning of the call, ask the customer which language they would prefer to speak. Offer English, Hindi, Telugu, Tamil, Kannada, and Malayalam. Continue the conversation in the language they choose. Do not assume their preferred language.";
 
 const INPUT =
@@ -183,7 +183,7 @@ function extractEditableTalkingPoints(points: string[] | undefined): string[] {
   if (!points?.length) return [];
   const filtered = points
     .map((line) => cleanScriptText(line))
-    .filter((line) => line.length > 0 && line !== AUTO_LANGUAGE_PROMPT);
+    .filter((line) => line.length > 0 && line !== LEGACY_AUTO_LANGUAGE_PROMPT);
 
   const merged: string[] = [];
   for (const item of filtered) {
@@ -196,16 +196,12 @@ function extractEditableTalkingPoints(points: string[] | undefined): string[] {
   return merged;
 }
 
-function buildTalkingPointsPayload(language: string, rawLines: string): string[] {
+function buildTalkingPointsPayload(rawLines: string): string[] {
   const parsed = rawLines
     .split("\n")
     .map((line) => line.trim())
-    .filter(Boolean);
-
-  if (language === "auto") {
-    return [AUTO_LANGUAGE_PROMPT, ...parsed.filter((line) => line !== AUTO_LANGUAGE_PROMPT)];
-  }
-  return parsed.filter((line) => line !== AUTO_LANGUAGE_PROMPT);
+    .filter((line) => Boolean(line) && line !== LEGACY_AUTO_LANGUAGE_PROMPT);
+  return parsed;
 }
 
 function formatNumber(value: number | undefined) {
@@ -632,7 +628,7 @@ function CampaignForm({
     setBusy(true);
     setError(null);
 
-    const talkingPointsPayload = buildTalkingPointsPayload(language, rawTalkingPoints);
+    const talkingPointsPayload = buildTalkingPointsPayload(rawTalkingPoints);
     const serializedHandlers = serializeObjectionHandlers(objectionHandlers);
 
     try {
@@ -1087,7 +1083,7 @@ function CampaignFullEditor({
         primaryObjective: trimmedObjective,
         targetAudience: targetAudience.trim() || null,
         callOpeningHook: trimmedHook,
-        keyTalkingPoints: buildTalkingPointsPayload(language, talkingPointsText),
+        keyTalkingPoints: buildTalkingPointsPayload(talkingPointsText),
         objectionHandlers: serializeObjectionHandlers(objectionHandlers),
         callToAction: trimmedCta,
         fallbackOffer: fallbackOffer.trim() || null,
@@ -1370,13 +1366,6 @@ function CampaignDetailView({
   const progress = computeExecutionProgress(campaign);
   const effectiveStatus = getEffectiveCampaignStatus(campaign);
   const displayName = cleanDisplayTitle(campaign.name);
-  const canEdit = effectiveStatus !== "completed";
-
-  useEffect(() => {
-    if (!canEdit && activeTab === "edit") {
-      setActiveTab("overview");
-    }
-  }, [canEdit, activeTab]);
 
   useEffect(() => {
     if (!actionsOpen) return;
@@ -1501,23 +1490,25 @@ function CampaignDetailView({
               </button>
             ) : null}
 
-            {canEdit ? (
-              <button
-                type="button"
-                onClick={() => setActiveTab((curr) => (curr === "edit" ? "overview" : "edit"))}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-3 font-['Space_Grotesk'] text-[14px] font-medium transition-colors ${
-                  activeTab === "edit"
-                    ? "border-[#D8CEF5] bg-[#F7F4FC] font-semibold text-[#644ABB]"
-                    : "border-[#E2E0D8] bg-white text-[#3B3E3B] hover:bg-[#FAF9F5]"
-                }`}
-              >
-                <Icon
-                  kind="edit"
-                  className={`h-3.5 w-3.5 ${activeTab === "edit" ? "text-[#644ABB]" : "text-[#666A68]"}`}
-                />
-                {activeTab === "edit" ? "View details" : "Edit campaign"}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => setActiveTab((curr) => (curr === "edit" ? "overview" : "edit"))}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-3 font-['Space_Grotesk'] text-[14px] font-medium transition-colors ${
+                activeTab === "edit"
+                  ? "border-[#D8CEF5] bg-[#F7F4FC] font-semibold text-[#644ABB]"
+                  : "border-[#E2E0D8] bg-white text-[#3B3E3B] hover:bg-[#FAF9F5]"
+              }`}
+            >
+              <Icon
+                kind="edit"
+                className={`h-3.5 w-3.5 ${activeTab === "edit" ? "text-[#644ABB]" : "text-[#666A68]"}`}
+              />
+              {activeTab === "edit"
+                ? "View details"
+                : effectiveStatus === "completed"
+                  ? "Edit details"
+                  : "Edit campaign"}
+            </button>
 
             <div className="relative">
               <button
@@ -1643,21 +1634,19 @@ function CampaignDetailView({
           >
             Call script &amp; flow
           </button>
-          {canEdit ? (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "edit"}
-              onClick={() => setActiveTab("edit")}
-              className={`relative pb-3 font-['Space_Grotesk'] text-[14px] font-semibold transition-colors focus-visible:outline-none ${
-                activeTab === "edit"
-                  ? "text-[#1B1C18] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[#644ABB]"
-                  : "text-[#747878] hover:text-[#1B1C18]"
-              }`}
-            >
-              Edit campaign
-            </button>
-          ) : null}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "edit"}
+            onClick={() => setActiveTab("edit")}
+            className={`relative pb-3 font-['Space_Grotesk'] text-[14px] font-semibold transition-colors focus-visible:outline-none ${
+              activeTab === "edit"
+                ? "text-[#1B1C18] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[#644ABB]"
+                : "text-[#747878] hover:text-[#1B1C18]"
+            }`}
+          >
+            {effectiveStatus === "completed" ? "Edit details" : "Edit campaign"}
+          </button>
         </div>
 
         {activeTab === "overview" ? (
@@ -2242,9 +2231,12 @@ export function CampaignsDashboard({
     };
   }, [openMenuId, filterPopoverOpen]);
 
-  const refreshEligibleContacts = async (selectNewContacts = false): Promise<LaunchContact[]> => {
+  const refreshEligibleContacts = async (
+    campaignId: string,
+    selectNewContacts = false,
+  ): Promise<LaunchContact[]> => {
     const previousIds = new Set(eligibleContacts.map((contact) => contact.id));
-    const result = await getLaunchEligibleContactsAction();
+    const result = await getLaunchEligibleContactsAction(campaignId);
     if (!result.ok) {
       throw new Error(result.error || "Eligible contacts could not be refreshed.");
     }
@@ -2286,7 +2278,7 @@ export function CampaignsDashboard({
     setLoadingAudience(true);
     setSelectedContactIds([]);
     try {
-      await refreshEligibleContacts(false);
+      await refreshEligibleContacts(campaign.id, false);
     } catch (error) {
       setLaunchError(
         error instanceof Error ? error.message : "Eligible contacts could not be loaded.",
@@ -2299,10 +2291,15 @@ export function CampaignsDashboard({
   const handleAddSingleContact = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (contactBusy) return;
+    if (!launchingCampaign) {
+      setContactError("Choose a campaign before adding contacts.");
+      return;
+    }
     if (!contactPermissionConfirmed) {
       setContactError("Confirm that you have permission to contact this person.");
       return;
     }
+    const campaignId = launchingCampaign.id;
 
     const form = new FormData(event.currentTarget);
     const fullName = String(form.get("fullName") ?? "").trim();
@@ -2326,7 +2323,7 @@ export function CampaignsDashboard({
       setContactEntryMode(null);
       setContactPermissionConfirmed(false);
       try {
-        const newlyEligible = await refreshEligibleContacts(true);
+        const newlyEligible = await refreshEligibleContacts(campaignId, true);
         if (newlyEligible.length > 0) {
           setContactNotice(`${newlyEligible.length} contact added and selected for this campaign.`);
         } else {
@@ -2348,6 +2345,11 @@ export function CampaignsDashboard({
 
   const handleBulkContactImport = async () => {
     if (!contactFile || !contactPermissionConfirmed || contactBusy) return;
+    if (!launchingCampaign) {
+      setContactError("Choose a campaign before importing contacts.");
+      return;
+    }
+    const campaignId = launchingCampaign.id;
     if (contactFile.size > 5 * 1024 * 1024) {
       setContactError("The selected file exceeds the 5 MB upload limit.");
       return;
@@ -2376,7 +2378,7 @@ export function CampaignsDashboard({
       setContactFile(null);
       setContactPermissionConfirmed(false);
       try {
-        const newlyEligible = await refreshEligibleContacts(true);
+        const newlyEligible = await refreshEligibleContacts(campaignId, true);
         setContactNotice(
           `Import complete: ${inserted} added, ${duplicates} duplicates, ${failed} rejected. ${newlyEligible.length} new eligible contacts selected.`,
         );
@@ -3775,20 +3777,18 @@ export function CampaignsDashboard({
                               <Icon kind="eye" className="h-3.5 w-3.5 text-[#747878]" />
                               View details
                             </button>
-                            {effectiveStatus !== "completed" ? (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  openCampaignDetail(campaign.id, "edit");
-                                }}
-                                className="flex w-full items-center gap-2 rounded-[6px] px-3 py-2 text-left font-['Space_Grotesk'] text-[14px] text-[#1B1C18] hover:bg-[#F5F4ED]"
-                              >
-                                <Icon kind="edit" className="h-3.5 w-3.5 text-[#747878]" />
-                                Edit campaign
-                              </button>
-                            ) : null}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                openCampaignDetail(campaign.id, "edit");
+                              }}
+                              className="flex w-full items-center gap-2 rounded-[6px] px-3 py-2 text-left font-['Space_Grotesk'] text-[14px] text-[#1B1C18] hover:bg-[#F5F4ED]"
+                            >
+                              <Icon kind="edit" className="h-3.5 w-3.5 text-[#747878]" />
+                              {effectiveStatus === "completed" ? "Edit details" : "Edit campaign"}
+                            </button>
                             <button
                               type="button"
                               role="menuitem"
