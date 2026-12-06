@@ -103,7 +103,7 @@ export function RecordingProcessingProgress({
             disabled={isSyncing}
             className="font-medium text-[#7852D6] underline underline-offset-2 hover:text-[#5833B5] disabled:opacity-50"
           >
-            {isSyncing ? "Syncing..." : "Sync from Plivo"}
+            {isSyncing ? "Syncing..." : "Sync"}
           </button>
 
           {onCheckNow ? (
