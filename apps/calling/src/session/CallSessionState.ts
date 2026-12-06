@@ -92,7 +92,11 @@ export class CallSessionState {
     this.contactName = request.context?.contact?.fullName;
 
     const agentSettings = request.context?.agentSettings;
-    this.language = request.language ?? agentSettings?.language ?? "en-IN";
+    const campaignLanguage = request.context?.campaign?.language;
+    this.language =
+      campaignLanguage && campaignLanguage !== "auto"
+        ? campaignLanguage
+        : request.language ?? agentSettings?.language ?? "en-IN";
     const configuredVoice = agentSettings?.voiceId;
     this.voiceId = isSarvamBulbulV3Speaker(configuredVoice) ? configuredVoice : "priya";
     if (configuredVoice && !isSarvamBulbulV3Speaker(configuredVoice)) {
@@ -112,26 +116,15 @@ export class CallSessionState {
       this.instructions = request.instructions;
     }
 
-    const campaignOpening = typeof request.context?.campaign?.callOpeningHook === "string" && request.context.campaign.callOpeningHook.trim()
-      ? request.context.campaign.callOpeningHook.trim()
-      : undefined;
-
     const agentGreeting = typeof agentSettings?.greeting === "string" && agentSettings.greeting.trim()
       ? agentSettings.greeting.trim()
       : undefined;
 
     const personalized = buildPersonalizedGreeting(request.context);
 
-    // Resolution priority:
-    // 1. Explicit greetingText in call request
-    // 2. Campaign callOpeningHook (client-configured campaign greeting)
-    // 3. Saved agent greeting
-    // 4. Personalized intro fallback
     this.greetingText =
       (request.greetingText && request.greetingText.trim()) ||
-      campaignOpening ||
-      agentGreeting ||
-      personalized;
+      (request.context?.campaign ? personalized : agentGreeting || personalized);
 
     this.callbackUrl = request.callbackUrl;
     this.recordCall = request.recordCall;
