@@ -14,6 +14,48 @@ export interface PostCallMessengerPayload {
   businessName?: string | null;
   businessWebsite?: string | null;
   fallbackLink?: string | null;
+  language?: string | null;
+}
+
+export interface DirectSmsDispatchPayload {
+  clientId: string;
+  contactId?: string | null;
+  callId?: string | null;
+  templateId?: string | null;
+  phoneNumber: string;
+  body: string;
+  type?: "manual" | "post_call_followup" | "campaign" | "reminder" | "transactional" | "otp";
+  dltEntityId?: string;
+  dltTemplateId?: string;
+  dltTemplateCategory?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface CampaignSmsDispatchPayload {
+  clientId: string;
+  campaignId?: string | null;
+  templateId?: string | null;
+  bodyTemplate: string;
+  type?: "campaign" | "reminder" | "transactional";
+  dltEntityId?: string;
+  dltTemplateId?: string;
+  dltTemplateCategory?: string;
+  recipients: Array<{
+    contactId?: string | null;
+    phoneNumber: string;
+    variables?: Record<string, string | null | undefined>;
+  }>;
+}
+
+function messengerUrl(path: string): string {
+  return `${env.messenger.serviceUrl.replace(/\/+$/, "")}${path}`;
+}
+
+function messengerHeaders(): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    "x-internal-secret": env.messenger.internalSecret,
+  };
 }
 
 /**
@@ -21,16 +63,13 @@ export interface PostCallMessengerPayload {
  * and send a contextual AI follow-up SMS.
  */
 export async function triggerPostCallMessage(payload: PostCallMessengerPayload): Promise<void> {
-  const targetUrl = `${env.messenger.serviceUrl.replace(/\/+$/, "")}/api/messenger/post-call`;
+  const targetUrl = messengerUrl("/api/messenger/post-call");
   try {
     const res = await fetch(targetUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-internal-secret": env.messenger.internalSecret,
-      },
+      headers: messengerHeaders(),
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(5000), // Non-blocking fast dispatch
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) {
       console.warn(`[triggerPostCallMessage] Messenger service returned ${res.status}: ${res.statusText}`);
@@ -38,7 +77,44 @@ export async function triggerPostCallMessage(payload: PostCallMessengerPayload):
       console.log(`[triggerPostCallMessage] Dispatched post-call SMS trigger for call ${payload.callId}`);
     }
   } catch (err: unknown) {
-    // Post-call message failure should never crash the call completion transaction
     console.warn(`[triggerPostCallMessage] Failed to reach messenger service at ${targetUrl}:`, err instanceof Error ? err.message : err);
   }
+}
+
+/**
+ * Dispatches a 1:1 SMS via the Messenger service.
+ */
+export async function triggerDirectSms(payload: DirectSmsDispatchPayload): Promise<{
+  ok: boolean;
+  statusCode: number;
+  data: Record<string, unknown>;
+}> {
+  const targetUrl = messengerUrl("/api/messenger/send");
+  const res = await fetch(targetUrl, {
+    method: "POST",
+    headers: messengerHeaders(),
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: res.ok, statusCode: res.status, data };
+}
+
+/**
+ * Dispatches a campaign / bulk SMS batch via the Messenger service.
+ */
+export async function triggerCampaignSms(payload: CampaignSmsDispatchPayload): Promise<{
+  ok: boolean;
+  statusCode: number;
+  data: Record<string, unknown>;
+}> {
+  const targetUrl = messengerUrl("/api/messenger/campaign");
+  const res = await fetch(targetUrl, {
+    method: "POST",
+    headers: messengerHeaders(),
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: res.ok, statusCode: res.status, data };
 }
