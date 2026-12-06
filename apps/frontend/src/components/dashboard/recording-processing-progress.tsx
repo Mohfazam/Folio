@@ -124,8 +124,29 @@ export function RecordingProcessingProgress({
             <button
               type="button"
               onClick={onCheckNow}
-              className="font-medium text-[#7852D6] underline underline-offset-2 hover:text-[#5833B5]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#7852D6] px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-[#6440BD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A88DE8] focus-visible:ring-offset-2"
             >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                className="h-3.5 w-3.5"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="10"
+                  cy="10"
+                  r="7"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+                <path
+                  d="m7 10.1 2 2 4-4.2"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
               Check now
             </button>
           ) : null}
