@@ -521,6 +521,10 @@ export function createConversationSession(
     // switching only when the caller explicitly requests a different language.
     const campaignLanguage = options?.sessionState?.context?.campaign?.language;
     const languageLocked = Boolean(campaignLanguage && campaignLanguage !== "auto");
+    const lockedLanguage =
+      campaignLanguage && campaignLanguage !== "auto"
+        ? normalizeLanguageCode(campaignLanguage)
+        : undefined;
     const explicitSwitch =
       !languageLocked && isLanguageSwitchIntent(effectiveText)
         ? detectLanguageFromText(effectiveText)
@@ -610,7 +614,8 @@ export function createConversationSession(
         controller.signal,
         false,
         options?.instructions,
-        options?.sessionState?.isPublicDemo ? "showcase" : undefined
+        options?.sessionState?.isPublicDemo ? "showcase" : undefined,
+        lockedLanguage
       );
       void replyPromise.catch(() => {});
 

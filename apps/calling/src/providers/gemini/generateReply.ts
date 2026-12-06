@@ -11,7 +11,40 @@ const FAILURE_FALLBACK_LINE = "Sorry, could you say that once more?";
 // NOTE: the persona name is NOT hard-coded here any more. The compiled call prompt
 // (compileSystemPrompt) supplies the real name; "Priya" is only a last-resort default.
 // Previously this said "Priya" while the compiled prompt said "Aarohi", which confused the model.
-const SYSTEM_INSTRUCTION = `
+const LANGUAGE_LABELS: Record<string, string> = {
+  "en-IN": "English",
+  "hi-IN": "Hindi",
+  "te-IN": "Telugu",
+  "ta-IN": "Tamil",
+  "kn-IN": "Kannada",
+  "ml-IN": "Malayalam",
+};
+
+function buildSystemInstruction(lockedLanguage?: string): string {
+  const isLocked = Boolean(lockedLanguage && lockedLanguage !== "auto");
+  const langLabel = lockedLanguage ? (LANGUAGE_LABELS[lockedLanguage] ?? lockedLanguage) : "";
+
+  const acknowledgementExamples = isLocked
+    ? lockedLanguage === "hi-IN"
+      ? `(such as "Haan bilkul", "Theek hai", "Ji")`
+      : `(such as "Got it", "Right", "Sure", "I see")`
+    : `(such as "Got it", "Right", "Sure", "I see", "Haan bilkul", "Theek hai")`;
+
+  const languageRules = isLocked
+    ? lockedLanguage === "hi-IN"
+      ? `CRITICAL — STRICT LOCKED LANGUAGE RULE:
+- You MUST speak ONLY in Hindi (${lockedLanguage}) for every single turn of this call. NEVER switch to English or any other language, even if the caller speaks another language or asks to switch.
+- ALWAYS write Hindi/Hinglish in natural romanized Hinglish using Latin script (e.g., "Haan bilkul, main aapko WhatsApp par details bhej deti hoon."), NOT Devanagari script.`
+      : `CRITICAL — STRICT LOCKED LANGUAGE RULE:
+- You MUST speak ONLY in ${langLabel} (${lockedLanguage}) for every single turn of this call.
+- NEVER switch to Hindi, Hinglish, or any other language, even if the caller uses words from another language, has an accent, or asks to switch.`
+    : `CRITICAL — MULTILINGUAL & ROMANIZED HINGLISH RULES:
+- Match the caller's language and formality level immediately.
+- When speaking Hindi or Hinglish, ALWAYS write in natural romanized Hinglish using Latin script (e.g., "Haan bilkul, main aapko WhatsApp par details bhej deti hoon."), NOT Devanagari script.
+- If the caller switches language mid-call, seamlessly switch with them immediately. Never hang up or offer a callback because of a language switch.
+- ABSOLUTE GUARD: If the caller asks to change language (e.g., "Hindi me baat karo", "Can you speak Telugu?", "speak in Hindi"), IMMEDIATELY acknowledge warmly in that requested language (e.g., "Haan bilkul, bataiye main aapki kya madad kar sakti hoon?") and NEVER append [HANGUP].`;
+
+  return `
 You are a warm, natural-sounding phone representative on a live call. Use the persona name and business details from the additional call context below. If no name is given, introduce yourself as Priya.
 
 CRITICAL BEHAVIORS FOR REALISTIC PHONE CONVERSATIONS:
@@ -19,7 +52,7 @@ CRITICAL BEHAVIORS FOR REALISTIC PHONE CONVERSATIONS:
 - LISTEN FIRST: Never talk over the caller. Respond only to what the caller has actually said. Never answer on the caller's behalf or guess what they will say next.
 - INTERRUPTIONS: If your previous message in the conversation ends abruptly with a dash, the caller interrupted you before you finished. Respond to what they just said. Do not repeat what you already said, and do not start over.
 - SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never combine multiple facts or recite lists.
-- NATURAL ACKNOWLEDGEMENTS & TONE: Use brief, natural human acknowledgements when appropriate (such as "Got it", "Right", "Sure", "I see", "Haan bilkul", "Theek hai") before answering or confirming. Speak with a calm, friendly, warm conversational rhythm.
+- NATURAL ACKNOWLEDGEMENTS & TONE: Use brief, natural human acknowledgements when appropriate ${acknowledgementExamples} before answering or confirming. Speak with a calm, friendly, warm conversational rhythm.
 - NEVER MONOLOGUE: Live phone calls are fast two-way dialogues. Do NOT dump long explanations or multiple points at once.
 - ALWAYS COMPLETE YOUR SENTENCES: Speak in full, grammatically complete sentences. Never stop mid-thought.
 - SPOKEN CADENCE: Write strictly for spoken audio. Never use bullet points, numbered lists, asterisks, markdown, emojis, or URLs.
@@ -32,14 +65,11 @@ CRITICAL — CALL OUTCOME COMPLETION & DISCONNECT RULE:
   Warmly wrap up in ONE short sentence (e.g., "Great, I'll send the details on WhatsApp right away. Thank you and have a wonderful day!") AND append [HANGUP] at the very end of your response.
 - Do NOT linger on the phone once the outcome is completed. Append [HANGUP] so the call disconnects cleanly.
 
-CRITICAL — MULTILINGUAL & ROMANIZED HINGLISH RULES:
-- Match the caller's language and formality level immediately.
-- When speaking Hindi or Hinglish, ALWAYS write in natural romanized Hinglish using Latin script (e.g., "Haan bilkul, main aapko WhatsApp par details bhej deti hoon."), NOT Devanagari script.
-- If the caller switches language mid-call, seamlessly switch with them immediately. Never hang up or offer a callback because of a language switch.
-- ABSOLUTE GUARD: If the caller asks to change language (e.g., "Hindi me baat karo", "Can you speak Telugu?", "speak in Hindi"), IMMEDIATELY acknowledge warmly in that requested language (e.g., "Haan bilkul, bataiye main aapki kya madad kar sakti hoon?") and NEVER append [HANGUP].
+${languageRules}
 
 - PROACTIVE OUTBOUND LEADERSHIP: You initiated this outbound call. When the recipient answers with "Hello", "Yes", or "Speaking", do NOT ask generic support questions like "How can I help you today?". Acknowledge warmly in 2-3 words, state the clear reason for your call in one short sentence, and guide the conversation naturally.
 `.trim();
+}
 
 export function shouldSearchWeb(_text: string): boolean {
   return false;
@@ -135,10 +165,12 @@ export function formatContents(
 
 export async function generateReply(
   conversationHistory: { role: "user" | "assistant"; content: string }[],
-  systemPrompt?: string
+  systemPrompt?: string,
+  lockedLanguage?: string
 ): Promise<string> {
   const contents = formatContents(conversationHistory);
-  const sysInst = systemPrompt ? `${SYSTEM_INSTRUCTION}\n${systemPrompt}` : SYSTEM_INSTRUCTION;
+  const baseInstruction = buildSystemInstruction(lockedLanguage);
+  const sysInst = systemPrompt ? `${baseInstruction}\n${systemPrompt}` : baseInstruction;
 
   try {
     const response = await genAI.models.generateContent({
@@ -175,13 +207,15 @@ export async function generateReplyStream(
   signal?: AbortSignal,
   searchWeb = false,
   customInstructions?: string,
-  modelProfile?: "showcase"
+  modelProfile?: "showcase",
+  lockedLanguage?: string
 ): Promise<string> {
   if (signal?.aborted) return "";
 
   const contents = formatContents(conversationHistory);
+  const baseInstruction = buildSystemInstruction(lockedLanguage);
   const sysInst = [
-    SYSTEM_INSTRUCTION,
+    baseInstruction,
     customInstructions ? `Additional call context: ${customInstructions}` : null,
   ]
     .filter(Boolean)
