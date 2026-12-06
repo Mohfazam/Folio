@@ -101,9 +101,23 @@ export function RecordingProcessingProgress({
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="font-medium text-[#7852D6] underline underline-offset-2 hover:text-[#5833B5] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#D8CCF2] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#6440BD] shadow-sm transition-colors hover:border-[#B9A5E8] hover:bg-[#F7F4FD] disabled:cursor-wait disabled:opacity-60"
           >
-            {isSyncing ? "Syncing..." : "Sync"}
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            >
+              <path
+                d="M16.2 8A6.4 6.4 0 0 0 5.3 4.7L3.8 6.2M3.8 6.2V2.8M3.8 6.2h3.4M3.8 12a6.4 6.4 0 0 0 10.9 3.3l1.5-1.5m0 0v3.4m0-3.4h-3.4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {isSyncing ? "Syncing..." : "Sync recordings"}
           </button>
 
           {onCheckNow ? (
