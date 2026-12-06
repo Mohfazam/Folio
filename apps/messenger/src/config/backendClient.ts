@@ -6,19 +6,24 @@ interface BackendApiResponse<T = any> {
   [key: string]: any;
 }
 
+function backendHeaders(json = false): Record<string, string> {
+  return {
+    ...(json ? { "Content-Type": "application/json" } : {}),
+    "x-worker-secret": env.backendWorkerSecret,
+    Authorization: `Bearer ${env.backendWorkerSecret}`,
+  };
+}
+
 /**
  * Backend API Client for Messenger.
- * All database operations are forwarded to backend internal endpoints.
+ * All database and credit operations are forwarded to backend internal endpoints.
  */
 export const backendApi = {
   async checkOptOut(clientId: string, phoneNumber: string, channel = "sms"): Promise<boolean> {
     const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/opt-out/check?clientId=${encodeURIComponent(clientId)}&phoneNumber=${encodeURIComponent(phoneNumber)}&channel=${encodeURIComponent(channel)}`;
     try {
       const res = await fetch(url, {
-        headers: {
-          "x-worker-secret": env.backendWorkerSecret,
-          Authorization: `Bearer ${env.backendWorkerSecret}`,
-        },
+        headers: backendHeaders(),
         signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) {
@@ -36,10 +41,69 @@ export const backendApi = {
     }
   },
 
+  async checkCredits(clientId: string, segments = 1): Promise<{ allowed: boolean; creditsRemaining: number }> {
+    const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/credits/check?clientId=${encodeURIComponent(clientId)}&segments=${encodeURIComponent(String(segments))}`;
+    try {
+      const res = await fetch(url, {
+        headers: backendHeaders(),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        const errorBody = await res.text().catch(() => "");
+        throw new Error(`Backend credit check returned ${res.status}: ${errorBody.slice(0, 200)}`);
+      }
+      const data: BackendApiResponse = await res.json();
+      return {
+        allowed: Boolean(data.allowed),
+        creditsRemaining: typeof data.creditsRemaining === "number" ? data.creditsRemaining : 0,
+      };
+    } catch (err: unknown) {
+      console.warn("[backendApi.checkCredits] Failed:", err instanceof Error ? err.message : err);
+      throw err;
+    }
+  },
+
+  async checkCallDuplicate(callId: string): Promise<string | null> {
+    const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/messages/by-call/${encodeURIComponent(callId)}`;
+    try {
+      const res = await fetch(url, {
+        headers: backendHeaders(),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      const data: BackendApiResponse = await res.json();
+      return data.exists && data.messageId ? String(data.messageId) : null;
+    } catch (err: unknown) {
+      console.warn("[backendApi.checkCallDuplicate] Failed:", err instanceof Error ? err.message : err);
+      return null;
+    }
+  },
+
+  async lookupInboundContext(fromNumber: string): Promise<{ clientId: string; contactId: string | null } | null> {
+    const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/inbound-context?fromNumber=${encodeURIComponent(fromNumber)}`;
+    try {
+      const res = await fetch(url, {
+        headers: backendHeaders(),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      const data: BackendApiResponse = await res.json();
+      if (!data.clientId) return null;
+      return {
+        clientId: String(data.clientId),
+        contactId: data.contactId ? String(data.contactId) : null,
+      };
+    } catch (err: unknown) {
+      console.warn("[backendApi.lookupInboundContext] Failed:", err instanceof Error ? err.message : err);
+      return null;
+    }
+  },
+
   async logMessage(record: {
     clientId: string;
     contactId?: string | null;
     callId?: string | null;
+    templateId?: string | null;
     channel?: string;
     direction?: string;
     status: string;
@@ -47,6 +111,8 @@ export const backendApi = {
     fromNumber: string;
     toNumber: string;
     body: string;
+    numSegments?: number;
+    creditsCharged?: number;
     providerMessageId?: string | null;
     errorMessage?: string | null;
     metadata?: Record<string, any> | null;
@@ -55,11 +121,7 @@ export const backendApi = {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-worker-secret": env.backendWorkerSecret,
-          Authorization: `Bearer ${env.backendWorkerSecret}`,
-        },
+        headers: backendHeaders(true),
         body: JSON.stringify(record),
         signal: AbortSignal.timeout(6000),
       });
@@ -77,11 +139,7 @@ export const backendApi = {
     try {
       await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-worker-secret": env.backendWorkerSecret,
-          Authorization: `Bearer ${env.backendWorkerSecret}`,
-        },
+        headers: backendHeaders(true),
         body: JSON.stringify({ providerMessageId, status, rawPayload }),
         signal: AbortSignal.timeout(5000),
       });
@@ -95,11 +153,7 @@ export const backendApi = {
     try {
       await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-worker-secret": env.backendWorkerSecret,
-          Authorization: `Bearer ${env.backendWorkerSecret}`,
-        },
+        headers: backendHeaders(true),
         body: JSON.stringify({ fromNumber, reason }),
         signal: AbortSignal.timeout(5000),
       });

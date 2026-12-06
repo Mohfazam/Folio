@@ -1,7 +1,9 @@
 import { Router, type Request, type Response, type Router as RouterType } from "express";
 import { env } from "../config/env.js";
 import { backendApi } from "../config/backendClient.js";
+import { requirePlivoWebhookAuth } from "../middleware/plivoAuth.js";
 import { processPostCallMessage } from "../services/postCallMessengerService.js";
+import { sendCampaignSmsBatch, sendDirectSms } from "../services/directMessengerService.js";
 
 export const messengerRouter: RouterType = Router();
 
@@ -39,10 +41,52 @@ messengerRouter.post("/post-call", requireInternalSecret, async (req: Request, r
 });
 
 /**
+ * POST /api/messenger/send
+ * Internal endpoint for 1:1 direct SMS (manual follow-ups, reminders, transactional, OTP).
+ */
+messengerRouter.post("/send", requireInternalSecret, async (req: Request, res: Response) => {
+  try {
+    const { clientId, phoneNumber, body } = req.body ?? {};
+    if (!clientId || !phoneNumber || !body || typeof body !== "string" || !body.trim()) {
+      return res.status(400).json({ ok: false, error: "Missing required fields: clientId, phoneNumber, body" });
+    }
+
+    const result = await sendDirectSms(req.body);
+    const statusCode = result.status === "suppressed" ? 422 : result.ok ? 201 : 502;
+    return res.status(statusCode).json(result);
+  } catch (err: unknown) {
+    console.error("[messenger/route] Error in /send:", err);
+    return res.status(500).json({ ok: false, error: "Internal server error" });
+  }
+});
+
+/**
+ * POST /api/messenger/campaign
+ * Internal endpoint for campaign / bulk SMS dispatch.
+ */
+messengerRouter.post("/campaign", requireInternalSecret, async (req: Request, res: Response) => {
+  try {
+    const { clientId, bodyTemplate, recipients } = req.body ?? {};
+    if (!clientId || !bodyTemplate || !Array.isArray(recipients) || recipients.length === 0) {
+      return res.status(400).json({
+        ok: false,
+        error: "Missing required fields: clientId, bodyTemplate, and non-empty recipients array",
+      });
+    }
+
+    const result = await sendCampaignSmsBatch(req.body);
+    return res.status(200).json(result);
+  } catch (err: unknown) {
+    console.error("[messenger/route] Error in /campaign:", err);
+    return res.status(500).json({ ok: false, error: "Internal server error" });
+  }
+});
+
+/**
  * POST /api/messenger/webhook/status
  * Plivo DLR (Delivery Receipt) status callback webhook.
  */
-messengerRouter.post("/webhook/status", async (req: Request, res: Response) => {
+messengerRouter.post("/webhook/status", requirePlivoWebhookAuth, async (req: Request, res: Response) => {
   try {
     const payload = req.body || {};
     const messageUuid = payload.MessageUUID || payload.message_uuid;
@@ -66,14 +110,36 @@ messengerRouter.post("/webhook/status", async (req: Request, res: Response) => {
  * POST /api/messenger/webhook/inbound
  * Plivo inbound SMS callback webhook (for replies & STOP compliance).
  */
-messengerRouter.post("/webhook/inbound", async (req: Request, res: Response) => {
+messengerRouter.post("/webhook/inbound", requirePlivoWebhookAuth, async (req: Request, res: Response) => {
   try {
     const payload = req.body || {};
-    const fromNumber = payload.From || payload.from;
-    const text = (payload.Text || payload.text || "").trim();
+    const fromNumber = String(payload.From || payload.from || "").trim();
+    const toNumber = String(payload.To || payload.to || env.plivoPhoneNumber).trim();
+    const text = String(payload.Text || payload.text || "").trim();
+    const messageUuid = payload.MessageUUID || payload.message_uuid || null;
 
     if (fromNumber && text) {
       const isStop = /^(stop|unsubscribe|cancel|end|quit)$/i.test(text);
+
+      // Persist inbound SMS in the matching workspace's message history when resolvable
+      const ctx = await backendApi.lookupInboundContext(fromNumber);
+      if (ctx) {
+        void backendApi.logMessage({
+          clientId: ctx.clientId,
+          contactId: ctx.contactId,
+          channel: "sms",
+          direction: "inbound",
+          status: "received",
+          type: "manual",
+          fromNumber,
+          toNumber,
+          body: text,
+          numSegments: 1,
+          creditsCharged: 0,
+          providerMessageId: messageUuid,
+          metadata: { isStop },
+        });
+      }
 
       if (isStop) {
         // Forward opt-out recording to backend internal API
