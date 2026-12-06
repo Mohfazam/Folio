@@ -16,7 +16,21 @@ import { dispatchCallRecording } from "../delivery/callDelivery.js";
  * Legacy / fallback field names also accepted: RecordingUrl, recording_url, RecordingID
  */
 export function plivoRecordingRoute(req: Request, res: Response) {
-  const data = { ...req.query, ...req.body };
+  const raw = { ...req.query, ...req.body } as Record<string, unknown>;
+  let parsedResponse: Record<string, unknown> = {};
+  if (typeof raw.response === "string") {
+    try {
+      const inner = JSON.parse(raw.response);
+      if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+        parsedResponse = inner as Record<string, unknown>;
+      }
+    } catch {
+      // Ignore malformed nested response JSON and fall back to top-level fields
+    }
+  } else if (raw.response && typeof raw.response === "object" && !Array.isArray(raw.response)) {
+    parsedResponse = raw.response as Record<string, unknown>;
+  }
+  const data = { ...raw, ...parsedResponse };
 
   // Log every field Plivo sends so we can diagnose field-name mismatches
   console.log(`[plivo-recording] 📥 Raw callback payload:`, JSON.stringify(data));
