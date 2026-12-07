@@ -3,7 +3,7 @@ import { env } from "../../config/env.js";
 import { reportCallingError } from "../../monitoring/errorReporter.js";
 
 const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
-export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.8-flash-lite";
+export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.5-flash-lite";
 export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.8-flash";
 
 // Spoken only if every model fails and nothing was said, so the caller never hears dead air.
