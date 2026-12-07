@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { env, isOriginAllowed, validateEnv } from "./config/env.js";
 import { registerRoutes } from "./routes/index.js";
+import { runtimeMetricsMiddleware } from "./monitoring/runtimeMetrics.js";
 import { pool } from "./config/db.js";
 import { globalRateLimiter } from "./middleware/rateLimiters.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
@@ -56,6 +57,9 @@ export function createApp(): express.Express {
   // Hardened request body limits (1MB default for JSON payloads)
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+  // Runtime request/error metrics & fault capture
+  app.use(runtimeMetricsMiddleware);
 
   // Application routes
   registerRoutes(app);
