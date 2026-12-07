@@ -1,4 +1,4 @@
-import { GoogleGenAI, type ThinkingConfig } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { env } from "../../config/env.js";
 import { reportCallingError } from "../../monitoring/errorReporter.js";
 
@@ -87,7 +87,7 @@ export function buildThinkingConfig(model: string): ThinkingConfig | undefined {
     return { thinkingBudget: 0 };
   }
   if (/gemini-3/i.test(model)) {
-    return { thinkingLevel: "low" };
+    return { thinkingLevel: ThinkingLevel.LOW };
   }
   return undefined;
 }
