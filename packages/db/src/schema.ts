@@ -662,3 +662,30 @@ export const messageDeliveryReceiptsRelations = relations(messageDeliveryReceipt
     references: [messages.id],
   }),
 }));
+
+// ── Operational Telemetry & Service Faults ─────────────────────────────
+
+export const serviceErrors = pgTable(
+  "service_errors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    service: text("service").notNull(), // "calling" | "messenger" | "backend" | "worker"
+    severity: text("severity").notNull().default("error"), // "warning" | "error" | "critical"
+    category: text("category").notNull().default("runtime"), // "provider" | "webhook" | "database" | "runtime" | "queue"
+    fingerprint: text("fingerprint").notNull(),
+    message: text("message").notNull(),
+    details: jsonb("details").default({}),
+    occurrenceCount: integer("occurrence_count").notNull().default(1),
+    resolved: boolean("resolved").notNull().default(false),
+    resolvedAt: timestamp("resolved_at"),
+    resolvedBy: text("resolved_by"),
+    firstSeenAt: timestamp("first_seen_at").notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_service_errors_service").on(table.service),
+    index("idx_service_errors_resolved").on(table.resolved),
+    index("idx_service_errors_fingerprint").on(table.fingerprint),
+    index("idx_service_errors_last_seen").on(table.lastSeenAt),
+  ]
+);

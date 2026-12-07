@@ -18,3 +18,6 @@ export type MessageDeliveryReceiptInsert = typeof import("./schema.js").messageD
 
 export type MessageOptOutSelect = typeof import("./schema.js").messageOptOuts.$inferSelect;
 export type MessageOptOutInsert = typeof import("./schema.js").messageOptOuts.$inferInsert;
+
+export type ServiceErrorSelect = typeof import("./schema.js").serviceErrors.$inferSelect;
+export type ServiceErrorInsert = typeof import("./schema.js").serviceErrors.$inferInsert;
