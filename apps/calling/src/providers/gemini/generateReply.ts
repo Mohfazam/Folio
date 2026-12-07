@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type ThinkingConfig } from "@google/genai";
 import { env } from "../../config/env.js";
 import { reportCallingError } from "../../monitoring/errorReporter.js";
 
@@ -79,18 +79,15 @@ export function shouldSearchWeb(_text: string): boolean {
 /**
  * Thinking config differs by model family:
  *  - Gemini 2.5 uses a numeric `thinkingBudget` (0 disables thinking on Flash / Flash-Lite).
- *  - Gemini 3.x uses `thinkingLevel` and may reject the legacy `thinkingBudget` with a 400.
+ *  - Gemini 3.x uses `thinkingLevel`; Gemini 3.8 Flash supports low/medium/high, not minimal.
  * Unknown models get no thinking config at all (safest default).
- *
- * NOTE: verify the accepted `thinkingLevel` values ("minimal" | "low" | ...) for your
- * exact model IDs in the current Gemini docs, and adjust below if needed.
  */
-function buildThinkingConfig(model: string): Record<string, unknown> | undefined {
+export function buildThinkingConfig(model: string): ThinkingConfig | undefined {
   if (/gemini-2\.5/i.test(model)) {
     return { thinkingBudget: 0 };
   }
   if (/gemini-3/i.test(model)) {
-    return { thinkingLevel: "minimal" };
+    return { thinkingLevel: "low" };
   }
   return undefined;
 }
@@ -276,7 +273,7 @@ export async function generateReplyStream(
         abortSignal: signal,
         // Minimize thinking latency so tokens start streaming immediately.
         // Model-specific: thinkingBudget for 2.5, thinkingLevel for 3.x.
-        ...(thinkingConfig ? { thinkingConfig: thinkingConfig as any } : {}),
+        ...(thinkingConfig ? { thinkingConfig } : {}),
       },
       contents,
     });

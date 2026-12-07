@@ -1,7 +1,11 @@
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
 import { plivoClient } from "../providers/plivo/client.js";
-import { PRIMARY_MODEL, FALLBACK_MODEL } from "../providers/gemini/generateReply.js";
+import {
+  PRIMARY_MODEL,
+  FALLBACK_MODEL,
+  buildThinkingConfig,
+} from "../providers/gemini/generateReply.js";
 
 export type ProviderStatusLevel = "ok" | "degraded" | "down";
 
@@ -223,11 +227,12 @@ async function checkSarvamHealth(): Promise<SarvamHealthStatus> {
 
 async function probeGeminiModel(genAI: GoogleGenAI, model: string): Promise<{ ok: boolean; error: string | null }> {
   try {
+    const thinkingConfig = buildThinkingConfig(model);
     await genAI.models.generateContent({
       model,
       config: {
         maxOutputTokens: 1,
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(thinkingConfig ? { thinkingConfig } : {}),
       },
       contents: [{ role: "user", parts: [{ text: "hi" }] }],
     });
