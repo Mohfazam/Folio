@@ -2,12 +2,14 @@ import express from "express";
 import cors from "cors";
 import { env } from "./config/env.js";
 import { messengerRouter } from "./routes/messengerRoutes.js";
+import { getMessengerMetricsSnapshot, messengerMetricsMiddleware } from "./monitoring/runtimeMetrics.js";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(messengerMetricsMiddleware);
 
 // Health probes
 app.get("/health", (_req, res) => {
@@ -18,6 +20,13 @@ app.get("/health/live", (_req, res) => {
 });
 app.get("/health/ready", (_req, res) => {
   res.json({ ok: true });
+});
+app.get("/metrics", (req, res) => {
+  const secret = req.headers["x-internal-secret"];
+  if (!secret || secret !== env.internalSecret) {
+    return res.status(401).json({ ok: false, error: "Unauthorized" });
+  }
+  return res.json({ ok: true, ...getMessengerMetricsSnapshot() });
 });
 
 // Messenger API & Webhook routes

@@ -1,6 +1,7 @@
 import plivo from "plivo";
 import { env } from "../config/env.js";
 import { calculateSmsSegments } from "./aiComposer.js";
+import { reportMessengerError } from "../monitoring/runtimeMetrics.js";
 
 let plivoClient: plivo.Client | null = null;
 
@@ -70,12 +71,20 @@ export async function sendPlivoSms(
       numSegments,
     };
   } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : String(err);
     console.error(`[messenger/plivo] Failed to send SMS to ${toNumber}:`, err);
+    void reportMessengerError({
+      severity: "error",
+      category: "provider",
+      fingerprint: "plivo-sms-send-failed",
+      message: `Plivo SMS send failed: ${errMsg}`,
+      details: { toNumber },
+    });
     return {
       providerMessageId: "",
       status: "failed",
       numSegments,
-      error: err instanceof Error ? err.message : String(err),
+      error: errMsg,
     };
   }
 }
