@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../../config/env.js";
+import { reportCallingError } from "../../monitoring/errorReporter.js";
 
 const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
 export const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL?.trim() || "gemini-3.8-flash-lite";
@@ -369,7 +370,15 @@ export async function generateReplyStream(
       try {
         await runStreamWithRetry(fallbackModel, 1);
       } catch (retryErr: any) {
-        console.error(`[generateReplyStream] Fallback model also failed: ${describeError(retryErr)}`);
+        const errDesc = describeError(retryErr);
+        console.error(`[generateReplyStream] Fallback model also failed: ${errDesc}`);
+        void reportCallingError({
+          severity: "critical",
+          category: "provider",
+          fingerprint: `gemini-all-models-failed:${primaryModel}:${fallbackModel}`,
+          message: `Gemini primary (${primaryModel}) and fallback (${fallbackModel}) both failed: ${errDesc}`,
+          details: { primaryModel, fallbackModel },
+        });
       }
     }
   }
