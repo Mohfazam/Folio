@@ -34,7 +34,15 @@ export function createWorkerServer(): express.Express {
     }
 
     res.setHeader("Content-Type", "application/json");
-    return res.json(workerMetrics.toJSON());
+    const mem = process.memoryUsage();
+    return res.json({
+      ...workerMetrics.toJSON(),
+      uptimeSeconds: Math.floor(process.uptime()),
+      resources: {
+        heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
+        rssMb: Math.round(mem.rss / 1024 / 1024),
+      },
+    });
   });
 
   // On-demand cycle trigger
