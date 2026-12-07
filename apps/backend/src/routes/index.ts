@@ -73,6 +73,12 @@ import {
   getAdminUsersRoute,
 } from "./adminOperations.js";
 import { messengerInternalRouter } from "./messengerInternal.js";
+import { telemetryInternalRouter } from "./telemetryInternal.js";
+import {
+  getAdminTelemetryRoute,
+  resolveAdminErrorRoute,
+  resolveAllAdminErrorsRoute,
+} from "./adminTelemetry.js";
 import {
   addMessageOptOutRoute,
   deleteMessageOptOutRoute,
@@ -110,6 +116,9 @@ export function registerRoutes(app: Express) {
   api.get("/admin/users", requireAuth, requireInternalAdmin, getAdminUsersRoute);
   api.get("/admin/audit-logs", requireAuth, requireInternalAdmin, getAdminAuditLogsRoute);
   api.get("/admin/provider-status", requireAuth, requireInternalAdmin, getAdminProviderStatusRoute);
+  api.get("/admin/telemetry", requireAuth, requireInternalAdmin, getAdminTelemetryRoute);
+  api.patch("/admin/errors/:id/resolve", requireAuth, requireInternalAdmin, resolveAdminErrorRoute);
+  api.post("/admin/errors/resolve-all", requireAuth, requireInternalAdmin, resolveAllAdminErrorsRoute);
 
   // Billing endpoints (webhook is public, others require auth)
   api.post("/billing/webhook", billingWebhookRoute);
@@ -122,6 +131,7 @@ export function registerRoutes(app: Express) {
   api.post("/worker/recordings/ingest", requireWorkerSecret, ingestWorkerRecordingsRoute);
   api.post("/worker/queue/cleanup", requireWorkerSecret, cleanupWorkerQueueRoute);
   api.use("/internal/messenger", messengerInternalRouter);
+  api.use("/internal/telemetry", telemetryInternalRouter);
 
   // Anonymous public demo is isolated behind the trusted frontend proxy secret.
   api.post("/public-demo", publicDemoRateLimiter, createPublicDemoRoute);
