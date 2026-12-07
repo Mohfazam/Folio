@@ -10,4 +10,6 @@ export const adminQueryKeys = {
     [...adminQueryKeys.all, "users", params ?? {}] as const,
   auditLogs: (params?: { search?: string; offset?: number }) =>
     [...adminQueryKeys.all, "audit-logs", params ?? {}] as const,
+  telemetry: (params?: { includeResolved?: boolean; severity?: string }) =>
+    [...adminQueryKeys.all, "telemetry", params ?? {}] as const,
 };

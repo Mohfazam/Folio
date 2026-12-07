@@ -39,6 +39,12 @@ export type AdminOverviewResponse = {
     remaining: number;
   };
   callsLast30Days: { total: number; creditsCharged: number };
+  messagesLast30Days?: {
+    total: number;
+    delivered: number;
+    failed: number;
+    creditsCharged: number;
+  };
   recentActivity: AdminAuditLogItem[];
   error?: string;
 };
@@ -117,5 +123,56 @@ export type SystemHealthResponse = {
   backendConfigured: boolean;
   backendReachable: boolean;
   dependencies: DependencyCheck[];
+  error?: string;
+};
+
+export type ServiceRuntimeCard = {
+  service: "backend" | "calling" | "messenger" | "worker";
+  label: string;
+  status: ServiceHealthLevel;
+  uptimeSeconds: number | null;
+  cpuPercent: number | null;
+  heapUsedMb: number | null;
+  rssMb: number | null;
+  requestsTotal: number | null;
+  requestsLast5m: number | null;
+  error5xx: number | null;
+  activeWork: number | null;
+  activeWorkLabel: string;
+  latencyMs: number | null;
+  error: string | null;
+};
+
+export type PendingWorkSummary = {
+  queuedCalls: number;
+  callsInProgress: number;
+  failedQueueCalls: number;
+  queuedSms: number;
+  failedSms24h: number;
+  openSupportTickets: number;
+};
+
+export type ServiceErrorItem = {
+  id: string;
+  service: string;
+  severity: "warning" | "error" | "critical" | string;
+  category: string;
+  fingerprint: string;
+  message: string;
+  details: Record<string, unknown> | null;
+  occurrenceCount: number;
+  resolved: boolean;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
+
+export type AdminTelemetryResponse = {
+  ok: boolean;
+  checkedAt: string;
+  services: ServiceRuntimeCard[];
+  pending: PendingWorkSummary;
+  errors: ServiceErrorItem[];
   error?: string;
 };
