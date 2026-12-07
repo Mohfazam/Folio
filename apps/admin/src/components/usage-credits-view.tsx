@@ -83,12 +83,12 @@ export function UsageCreditsView() {
 
           <section className="rounded-[10px] border border-[#ECEBE5] bg-white p-5">
             <h3 className="font-sans text-[14px] font-semibold text-[#1B1C18]">
-              Platform call activity
+              Platform call & SMS activity
             </h3>
             <p className="mt-1 font-sans text-[12px] text-[#747878]">
               Across all workspaces in the last 30 days
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-[8px] bg-[#FAF9F5] p-4">
                 <p className="font-sans text-[12px] text-[#747878]">Calls</p>
                 <p className="mt-1 font-newsreader text-[26px] text-[#1B1C18]">
@@ -96,9 +96,27 @@ export function UsageCreditsView() {
                 </p>
               </div>
               <div className="rounded-[8px] bg-[#FAF9F5] p-4">
-                <p className="font-sans text-[12px] text-[#747878]">Credits charged</p>
+                <p className="font-sans text-[12px] text-[#747878]">Call credits</p>
                 <p className="mt-1 font-newsreader text-[26px] text-[#1B1C18]">
                   {number(overview.data.callsLast30Days.creditsCharged)}
+                </p>
+              </div>
+              <div className="rounded-[8px] bg-[#FAF9F5] p-4">
+                <p className="font-sans text-[12px] text-[#747878]">SMS sent</p>
+                <p className="mt-1 font-newsreader text-[26px] text-[#1B1C18]">
+                  {number(overview.data.messagesLast30Days?.total ?? 0)}
+                </p>
+              </div>
+              <div className="rounded-[8px] bg-[#FAF9F5] p-4">
+                <p className="font-sans text-[12px] text-[#747878]">SMS delivered</p>
+                <p className="mt-1 font-newsreader text-[26px] text-[#1B1C18]">
+                  {number(overview.data.messagesLast30Days?.delivered ?? 0)}
+                </p>
+              </div>
+              <div className="rounded-[8px] bg-[#FAF9F5] p-4">
+                <p className="font-sans text-[12px] text-[#747878]">SMS credits</p>
+                <p className="mt-1 font-newsreader text-[26px] text-[#1B1C18]">
+                  {number(overview.data.messagesLast30Days?.creditsCharged ?? 0)}
                 </p>
               </div>
             </div>

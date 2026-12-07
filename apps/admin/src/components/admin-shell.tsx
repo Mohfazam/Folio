@@ -103,6 +103,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Platform",
     items: [
+      { label: "Live Monitor & Faults", href: "/operations", icon: "health" },
       { label: "System Health", href: "/health", icon: "health" },
       { label: "Usage & Credits", href: "/usage", icon: "usage" },
     ],
