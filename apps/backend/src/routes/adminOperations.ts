@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
-import { auditLog, calls, clients, supportTickets, users } from "@repo/db";
+import { auditLog, calls, clients, messages, supportTickets, users } from "@repo/db";
 import { db } from "../config/db.js";
 
 type Pagination = { limit: number; offset: number };
@@ -47,7 +47,7 @@ function invalidSearch(res: Response) {
 export async function getAdminOverviewRoute(_req: Request, res: Response) {
   try {
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const [organizationRows, userRows, ticketRows, creditRows, callRows, recentActivity] =
+    const [organizationRows, userRows, ticketRows, creditRows, callRows, messageRows, recentActivity] =
       await Promise.all([
         db
           .select({
@@ -88,6 +88,15 @@ export async function getAdminOverviewRoute(_req: Request, res: Response) {
           .where(gte(calls.startedAt, thirtyDaysAgo)),
         db
           .select({
+            total: sql<number>`count(*) filter (where ${messages.direction} = 'outbound')::int`,
+            delivered: sql<number>`count(*) filter (where ${messages.status} = 'delivered')::int`,
+            failed: sql<number>`count(*) filter (where ${messages.status} in ('failed', 'undelivered'))::int`,
+            creditsCharged: sql<number>`coalesce(sum(${messages.numSegments}) filter (where ${messages.direction} = 'outbound' and ${messages.status} != 'failed'), 0)::int`,
+          })
+          .from(messages)
+          .where(gte(messages.createdAt, thirtyDaysAgo)),
+        db
+          .select({
             id: auditLog.id,
             action: auditLog.action,
             actorName: users.displayName,
@@ -116,6 +125,7 @@ export async function getAdminOverviewRoute(_req: Request, res: Response) {
       support: ticketRows[0] ?? { total: 0, open: 0, inProgress: 0 },
       credits: creditRows[0] ?? { allowance: 0, used: 0, reserved: 0, remaining: 0 },
       callsLast30Days: callRows[0] ?? { total: 0, creditsCharged: 0 },
+      messagesLast30Days: messageRows[0] ?? { total: 0, delivered: 0, failed: 0, creditsCharged: 0 },
       recentActivity,
     });
   } catch (err: unknown) {

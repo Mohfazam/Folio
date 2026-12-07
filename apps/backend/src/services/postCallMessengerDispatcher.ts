@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { reportServiceError } from "../monitoring/runtimeMetrics.js";
 
 export interface PostCallMessengerPayload {
   callId: string;
@@ -73,11 +74,28 @@ export async function triggerPostCallMessage(payload: PostCallMessengerPayload):
     });
     if (!res.ok) {
       console.warn(`[triggerPostCallMessage] Messenger service returned ${res.status}: ${res.statusText}`);
+      void reportServiceError({
+        service: "messenger",
+        severity: res.status >= 500 ? "error" : "warning",
+        category: "runtime",
+        fingerprint: `messenger-post-call-http-${res.status}`,
+        message: `Messenger /post-call returned HTTP ${res.status} (${res.statusText})`,
+        details: { callId: payload.callId, status: res.status },
+      });
     } else {
       console.log(`[triggerPostCallMessage] Dispatched post-call SMS trigger for call ${payload.callId}`);
     }
   } catch (err: unknown) {
-    console.warn(`[triggerPostCallMessage] Failed to reach messenger service at ${targetUrl}:`, err instanceof Error ? err.message : err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[triggerPostCallMessage] Failed to reach messenger service at ${targetUrl}:`, msg);
+    void reportServiceError({
+      service: "messenger",
+      severity: "critical",
+      category: "runtime",
+      fingerprint: "messenger-unreachable",
+      message: `Messenger service unreachable at ${targetUrl}: ${msg}`,
+      details: { callId: payload.callId },
+    });
   }
 }
 
