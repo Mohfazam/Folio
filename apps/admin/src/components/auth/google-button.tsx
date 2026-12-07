@@ -38,14 +38,15 @@ export function GoogleButton({
           ? redirectTo.trim()
           : null;
 
-      const callbackUrl = safeRedirect
-        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeRedirect)}`
-        : `${window.location.origin}/auth/callback`;
+      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      if (safeRedirect && safeRedirect !== "/") {
+        callbackUrl.searchParams.set("next", safeRedirect);
+      }
 
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: callbackUrl,
+          redirectTo: callbackUrl.toString(),
           queryParams: {
             access_type: "offline",
             prompt: "select_account consent",

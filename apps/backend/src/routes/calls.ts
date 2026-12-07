@@ -5,6 +5,7 @@ import { calls, callQueue, clients, contacts, followUps, campaigns, users, callR
 import { processNextEligibleCall } from "../worker/processQueue.js";
 import { getWorkspaceRoutingPolicyFromClient, isFooliooSystemContact, nextWorkspaceCallingTime } from "../services/workspaceConfiguration.js";
 import { triggerPostCallMessage } from "../services/postCallMessengerDispatcher.js";
+import { shouldTriggerPostCallMessage } from "../services/postCallMessagingPolicy.js";
 import { env } from "../config/env.js";
 
 /**
@@ -598,12 +599,15 @@ export async function callCompleteRoute(req: Request, res: Response) {
         totalCost: costTotal,
       },
       postCallMessagingTrigger: {
-        eligible:
-          outcome === "connected" &&
-          !isTestCall &&
-          !contactOptedOut &&
-          Boolean(contact?.phoneNumber) &&
-          (routingPolicy.postCallMessaging.enabled || analysis?.infoRequested || analysis?.interestLevel === "high"),
+        eligible: shouldTriggerPostCallMessage({
+          connected: outcome === "connected",
+          isTestCall,
+          contactOptedOut,
+          phoneNumber: contact?.phoneNumber,
+          messagingEnabled: routingPolicy.postCallMessaging.enabled,
+          infoRequested: analysis?.infoRequested,
+          interestLevel: analysis?.interestLevel,
+        }),
         contactName: contact?.fullName,
         phoneNumber: contact?.phoneNumber,
         businessName: client.name,

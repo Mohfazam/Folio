@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 import { isBusyUtterance } from "../conversational/busyDetector.js";
 import type { TranscriptTurn, CallAnalysisResult } from "../types/callTypes.js";
 import type { PromptContext } from "../prompts/compileSystemPrompt.js";
+import { detectInfoRequest } from "./infoRequestDetector.js";
 
 const genAI = new GoogleGenAI({ apiKey: env.geminiApiKey });
 
@@ -23,22 +24,6 @@ function detectOptOutRequest(transcript: TranscriptTurn[]): boolean {
     /\b(do not call|dnc)\s+(me|this number|my number)\b/i,
   ];
   return transcript.some((turn) => turn.speaker === "user" && explicitOptOutPatterns.some((pattern) => pattern.test(turn.text)));
-}
-
-function detectInfoRequest(transcript: TranscriptTurn[]): { requested: boolean; infoDetail?: string } {
-  const infoPatterns = [
-    /\b(send|share|text|sms|whatsapp|message|email|mail)\s+(me\s+)?(the\s+)?(link|details|info|information|brochure|catalog|pricing|rates|quote|specs|website|address)\b/i,
-    /\b(can you|could you|please)\s+(text|sms|send|email|whatsapp)\b/i,
-    /\b(text|sms|email|message)\s+(it\s+to\s+me|them\s+to\s+me|me)\b/i,
-    /\b(drop|ping)\s+me\s+(a\s+)?(message|text|link|details)\b/i,
-  ];
-  const matchingTurn = transcript.find(
-    (turn) => turn.speaker === "user" && infoPatterns.some((pattern) => pattern.test(turn.text))
-  );
-  if (matchingTurn) {
-    return { requested: true, infoDetail: matchingTurn.text };
-  }
-  return { requested: false };
 }
 
 function detectCallbackRequest(transcript: TranscriptTurn[]): string | null {
@@ -174,6 +159,10 @@ Output only valid JSON with no markdown backticks or commentary.`;
       followUpRequested: callbackRequestedFromTranscript,
       humanRequested: humanRequestedFromTranscript,
       optOutRequested: optOutRequestedFromTranscript,
+      infoRequested: infoRequestFromTranscript.requested,
+      ...(infoRequestFromTranscript.infoDetail
+        ? { requestedInfo: infoRequestFromTranscript.infoDetail }
+        : {}),
       ...(callbackUtteranceFromTranscript
         ? { notes: `Caller asked for callback: "${callbackUtteranceFromTranscript}"` }
         : {}),

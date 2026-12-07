@@ -60,6 +60,11 @@ Deploy `apps/admin` as a separate Vercel project from `foolioo.app`:
    > Note: `DATABASE_URL` and SMTP credentials are **not** needed in `apps/admin`; all database queries and email deliveries stay behind `BACKEND_API_URL`.
 
 4. Add `https://admin.foolioo.app/auth/callback` to **Supabase → Authentication → URL Configuration → Redirect URLs**.
+   If signing in through the Vercel deployment URL, add its callback URL too (for example,
+   `https://folio-9t69.vercel.app/auth/callback`). For preview deployments, add a narrowly
+   scoped Vercel pattern such as `https://*-<team-or-account-slug>.vercel.app/**`.
+   The sign-in flow returns to the current admin origin; if that callback URL is not allowed,
+   Supabase can fall back to the project's Site URL instead.
 
 ## DNS Configuration (`admin.foolioo.app`)
 
