@@ -1,10 +1,30 @@
-import { Router, type Request, type Response, type Router as RouterType } from "express";
-import { requireWorkerSecret } from "../middleware/auth.js";
+import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from "express";
+import { env } from "../config/env.js";
 import { getBackendRuntimeSnapshot, reportServiceError } from "../monitoring/runtimeMetrics.js";
 
 export const telemetryInternalRouter: RouterType = Router();
 
-telemetryInternalRouter.use(requireWorkerSecret);
+function requireInternalTelemetryAuth(req: Request, res: Response, next: NextFunction) {
+  const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, "").trim();
+  const headerSecret =
+    (req.headers["x-worker-secret"] as string | undefined)?.trim() ||
+    (req.headers["x-webhook-secret"] as string | undefined)?.trim() ||
+    bearer;
+
+  const allowedSecrets = [
+    env.workerSecret,
+    process.env.BACKEND_WORKER_SECRET?.trim(),
+    env.webhookSecret,
+    process.env.WEBHOOK_SECRET?.trim(),
+  ].filter((s): s is string => Boolean(s && s.length > 0));
+
+  if (!headerSecret || !allowedSecrets.includes(headerSecret)) {
+    return res.status(401).json({ ok: false, error: "Unauthorized telemetry request" });
+  }
+  return next();
+}
+
+telemetryInternalRouter.use(requireInternalTelemetryAuth);
 
 /**
  * POST /api/internal/telemetry/error
