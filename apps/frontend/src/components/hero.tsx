@@ -24,7 +24,7 @@ type CallSample = {
   defaultDurationSec: number;
   agentTitle: string;
   callerSubtitle: string;
-  latencyLabel: string;
+
   footerRef: string;
   transcript: TranscriptTurn[];
 };
@@ -38,7 +38,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     defaultDurationSec: 49,
     agentTitle: "Sarah · Folio",
     callerSubtitle: "Rahul · Customer Support Automation",
-    latencyLabel: "230ms latency",
+
     footerRef: "Demo booked · Tomorrow at 3:00 PM",
     transcript: [
       {
@@ -177,7 +177,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     defaultDurationSec: 47,
     agentTitle: "Priya · Data Science Course",
     callerSubtitle: "Rahul · Course Enquiry",
-    latencyLabel: "240ms latency",
+
     footerRef: "Counselling session · Tomorrow at 5:00 PM",
     transcript: [
       {
@@ -274,7 +274,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
   defaultDurationSec: 52.23,
   agentTitle: "Priya · Real Estate Advisor",
   callerSubtitle: "Rahul · Apartment Enquiry",
-  latencyLabel: "245ms latency",
+
   footerRef: "Site visit scheduled · Sunday 11 AM",
   transcript: [
     {
@@ -360,24 +360,179 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
 
 const LANGUAGE_ORDER: LanguageKey[] = ["hi", "en", "te"];
 
-const WAVEFORM_HEIGHTS = [
-  32, 68, 48, 88, 60, 96, 44, 78, 54, 92, 38, 74, 84, 50, 66, 90, 42, 72,
-];
+const PEAK_COUNT = 96;
+const peakCache = new Map<string, number[]>();
+// Set false to compare the solid card without changing any other styling.
+const GLASS_CARD = true;
+const SPEEDS = [1, 1.25, 1.5];
+const TITLES: Record<LanguageKey, string> = {
+  hi: "Education counselling", en: "Customer support automation", te: "Real estate enquiry",
+};
 
-function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number): number {
-  let currentIdx = 0;
-  for (let i = 0; i < transcript.length; i++) {
-    if (sec >= transcript[i].startSec) {
-      currentIdx = i;
-    } else {
-      break;
-    }
-  }
-  return currentIdx;
+function formatTimer(sec: number) {
+  const whole = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-function getVisibleTurnMeta(meta: string): string {
-  return meta.replace(/^[^·]+·\s*/, "");
+function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number) {
+  let index = 0;
+  for (let i = 0; i < transcript.length; i++) {
+    if (transcript[i].startSec > sec) break;
+    index = i;
+  }
+  return index;
+}
+
+function useWaveform(src: string) {
+  const [result, setResult] = useState<{ src: string; peaks: number[] | null; failed?: boolean } | null>(null);
+  useEffect(() => {
+    const cached = peakCache.get(src);
+    if (cached) { setResult({ src, peaks: cached }); return; }
+    const controller = new AbortController();
+    let disposed = false;
+    let context: AudioContext | undefined;
+    async function load() {
+      try {
+        const response = await fetch(src, { signal: controller.signal });
+        if (!response.ok) throw new Error("Audio unavailable");
+        const bytes = await response.arrayBuffer();
+        if (disposed) return;
+        context = new AudioContext();
+        const buffer = await context.decodeAudioData(bytes);
+        const peaks = Array.from({ length: PEAK_COUNT }, (_, i) => {
+          const start = Math.floor(i * buffer.length / PEAK_COUNT);
+          const end = Math.floor((i + 1) * buffer.length / PEAK_COUNT);
+          let peak = 0;
+          for (let c = 0; c < buffer.numberOfChannels; c++) {
+            const channel = buffer.getChannelData(c);
+            for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(channel[j]));
+          }
+          return peak;
+        });
+        const max = Math.max(...peaks, 0.001);
+        const normalized = peaks.map(p => Math.max(0.035, Math.pow(p / max, 0.75)));
+        if (!disposed) { peakCache.set(src, normalized); setResult({ src, peaks: normalized }); }
+      } catch {
+        if (!disposed) setResult({ src, peaks: null, failed: true });
+      } finally {
+        if (context && context.state !== "closed") void context.close().catch(() => {});
+      }
+    }
+    void load();
+    return () => { disposed = true; controller.abort(); };
+  }, [src]);
+  return result?.src === src ? result : null;
+}
+
+function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: LanguageKey; onLanguageChange: (lang: LanguageKey) => void }) {
+  const sample = CALL_SAMPLES[selectedLang];
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(sample.defaultDurationSec);
+  const [speed, setSpeed] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [error, setError] = useState("");
+  const pendingSeek = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  // Combine consecutive segments from the same speaker into one conversational turn.
+  const turns = useMemo(() => {
+    const grouped: TranscriptTurn[] = [];
+    for (const turn of sample.transcript) {
+      const previous = grouped[grouped.length - 1];
+      if (previous?.speaker === turn.speaker) previous.line += ` ${turn.line}`;
+      else grouped.push({ ...turn });
+    }
+    return grouped;
+  }, [sample]);
+  const waveform = useWaveform(sample.audioSrc);
+  const active = getTurnIndexAtTime(turns, elapsed);
+  const progress = Math.min(1, Math.max(0, elapsed / duration));
+  const agent = sample.agentTitle.split(" · ")[0];
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const tick = () => { if (audioRef.current) setElapsed(audioRef.current.currentTime); frame = requestAnimationFrame(tick); };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+  function seek(time: number) {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!Number.isFinite(audio.duration)) { pendingSeek.current = time; return; }
+    audio.currentTime = Math.max(0, Math.min(time, audio.duration));
+    setElapsed(audio.currentTime); setEnded(false);
+  }
+  async function play() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setError("");
+    if (audio.ended) seek(0);
+    try { await audio.play(); } catch { if (audioRef.current === audio) setError("Unable to play recording. Please try again."); }
+  }
+  const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77776e] focus-visible:ring-offset-2";
+  return (
+    <div className={`min-w-0 rounded-[20px] border border-[#dedbd1] p-5 font-['Space_Grotesk'] text-[#1B1C18] shadow-[0_12px_38px_rgba(27,28,24,0.06)] sm:p-7 ${GLASS_CARD ? "bg-white/55 backdrop-blur-md" : "bg-[#FFFEFA]"}`}>
+      <audio ref={audioRef} src={sample.audioSrc} preload="metadata" muted={muted}
+        onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDuration(d); e.currentTarget.playbackRate = speed; if (pendingSeek.current !== null) { seek(pendingSeek.current); pendingSeek.current = null; } }}
+        onPlay={() => { setPlaying(true); setEnded(false); }} onPause={() => setPlaying(false)}
+        onTimeUpdate={e => setElapsed(e.currentTarget.currentTime)}
+        onEnded={e => { setPlaying(false); setElapsed(e.currentTarget.currentTime); setEnded(true); }}
+        onError={() => { setPlaying(false); setError("Recording unavailable."); }} />
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#686961]">Call recording</span>
+        <span className="text-xs text-[#686961]">Sample conversation</span>
+      </div>
+      <div className="mt-4 flex items-center gap-6 border-b border-[#dedbd1]" aria-label="Recording language">
+        {LANGUAGE_ORDER.map(lang => <button key={lang} type="button" aria-pressed={selectedLang === lang} onClick={() => onLanguageChange(lang)} className={`relative pb-3 text-sm transition-colors motion-reduce:transition-none ${focus} ${selectedLang === lang ? "font-semibold text-[#1B1C18]" : "text-[#686961] hover:text-[#1B1C18]"}`}>
+          {CALL_SAMPLES[lang].label}<span className={`absolute inset-x-0 bottom-[-1px] h-[2px] ${selectedLang === lang ? "bg-[#1B1C18]" : "bg-transparent"}`} />
+        </button>)}
+      </div>
+      <div className="mt-5 min-h-[60px]">
+        <h2 className="text-[clamp(20px,2vw,26px)] font-medium leading-tight tracking-[-0.035em]">{TITLES[selectedLang]}</h2>
+        <p className="mt-1 text-xs text-[#686961]">{agent}, AI agent · Rahul, customer</p>
+      </div>
+      <div className="relative mt-3 h-[76px]">
+        <svg viewBox="0 0 480 76" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
+          {waveform?.peaks ? waveform.peaks.map((peak, i) => <rect key={i} x={i * 5 + 1} y={38 - peak * 35} width="2.7" height={peak * 70} rx="1.35" fill={i / PEAK_COUNT < progress ? "#1B1C18" : "#b9b9b0"} />) : <line x1="0" y1="38" x2="480" y2="38" stroke="#c8c7bd" />}
+          {elapsed > 0 && <line x1={progress * 480} x2={progress * 480} y1="0" y2="76" stroke="#1B1C18" strokeWidth="1" />}
+        </svg>
+        <input type="range" min={0} max={duration} step={0.01} value={Math.min(elapsed, duration)} onChange={e => seek(Number(e.target.value))} aria-label="Seek recording" aria-valuetext={formatTimer(elapsed)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-100 focus-visible:accent-[#1B1C18]" />
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button type="button" onClick={() => playing ? audioRef.current?.pause() : void play()} aria-label={playing ? "Pause recording" : "Play recording"} className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] text-white hover:bg-[#383932] ${focus}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{playing ? <><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></> : <path d="M8 5v14l12-7z"/>}</svg>
+        </button>
+        <span className="text-xs tabular-nums">{formatTimer(elapsed)} <span className="text-[#686961]">/ {formatTimer(duration)}</span></span>
+        <div className="flex-1" />
+        <button type="button" aria-label={`Playback speed ${speed} times; change speed`} onClick={() => { const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }} className={`min-w-10 text-sm ${focus}`}>{speed}×</button>
+        <button type="button" aria-label={muted ? "Unmute" : "Mute"} aria-pressed={muted} onClick={() => setMuted(!muted)} className={`p-2 ${focus}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/>{muted ? <path d="m16 9 5 6m0-6-5 6"/> : <><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg></button>
+      </div>
+      <p className="h-4 text-[11px] text-[#686961]" role="status">{error || (waveform?.failed ? "Waveform unavailable; playback controls remain available." : "")}</p>
+      <div className="mt-2 border-t border-[#dedbd1] pt-4">
+        <div className="flex items-center justify-between text-[11px] text-[#686961]"><span>Transcript</span><span>Click a line to seek</span></div>
+        {/* Two fixed-height slots. The track moves up one slot per speaker turn. */}
+        <div className="relative mt-3 h-[calc(var(--turn-height)*2)] overflow-hidden [--turn-height:164px] sm:[--turn-height:112px]" aria-label="Call transcript">
+          <div className="transition-transform duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ transform: `translate3d(0, calc(var(--turn-height) * ${-active}), 0)` }}>
+            {turns.map((turn, i) => {
+              const visible = i === active || i === active + 1;
+              return (
+                <button type="button" key={i} tabIndex={visible ? 0 : -1} aria-hidden={!visible} aria-current={i === active ? "true" : undefined} onClick={() => { seek(turn.startSec); void play(); }}
+                  className={`grid h-[var(--turn-height)] w-full grid-cols-[36px_minmax(0,1fr)] content-start gap-2 overflow-hidden border-l-2 px-2 py-2 text-left transition-[opacity,color,border-color] duration-[520ms] ease-out motion-reduce:transition-none ${focus} ${i === active ? "border-[#1B1C18] text-[#1B1C18] opacity-100" : i === active + 1 ? "border-transparent text-[#686961] opacity-80 hover:opacity-100" : "pointer-events-none border-transparent text-[#686961] opacity-0"}`}>
+                  <span className="pt-0.5 text-[11px] tabular-nums">{formatTimer(turn.startSec)}</span>
+                  <span className="min-w-0"><span className="block text-[10px] font-medium uppercase tracking-[0.08em]">{turn.speaker === "agent" ? agent : "Rahul"}</span><span className="mt-1 block break-words text-[13px] leading-[1.5]">{turn.line}</span></span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex min-h-[70px] flex-wrap items-center justify-between gap-2 border-t border-[#dedbd1] pt-4">
+        <div className="min-w-0"><p className="text-[11px] text-[#686961]">{ended ? "Conversation outcome" : "Sample outcome"}</p><p className="mt-1 text-[13px] font-medium">{sample.footerRef}</p></div>
+        <Link href="/live-demo" className={`text-xs font-medium underline-offset-4 hover:underline ${focus}`}>Test your own script →</Link>
+      </div>
+    </div>
+  );
 }
 
 export const Hero = () => {
@@ -385,18 +540,7 @@ export const Hero = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [workEmail, setWorkEmail] = useState("");
   const [selectedLang, setSelectedLang] = useState<LanguageKey>("hi");
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(
-    CALL_SAMPLES.hi.defaultDurationSec
-  );
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const rafRef = useRef<number | null>(null);
   const supabase = useMemo(() => createClient(), []);
-
-  const currentSample = CALL_SAMPLES[selectedLang];
-
   useEffect(() => {
     let mounted = true;
 
@@ -428,102 +572,7 @@ export const Hero = () => {
     };
   }, [supabase]);
 
-  useEffect(() => {
-    if (!isPlaying) {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      return;
-    }
-
-    const tick = () => {
-      const audio = audioRef.current;
-      if (audio) {
-        setElapsedSec(audio.currentTime);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
-  }, [isPlaying]);
-
-  const handleLanguageChange = (nextLang: LanguageKey) => {
-    if (nextLang === selectedLang) return;
-
-    const audio = audioRef.current;
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-    }
-
-    setIsPlaying(false);
-    setElapsedSec(0);
-    setDurationSec(CALL_SAMPLES[nextLang].defaultDurationSec);
-    setSelectedLang(nextLang);
-  };
-
-  const togglePlay = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (isPlaying) {
-      audio.pause();
-      setIsPlaying(false);
-      setElapsedSec(audio.currentTime);
-    } else {
-      try {
-        await audio.play();
-        setIsPlaying(true);
-      } catch (err) {
-        console.error("Audio playback failed:", err);
-        setIsPlaying(false);
-      }
-    }
-  };
-
-  const handleWaveformSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const safeDur =
-      durationSec > 0 ? durationSec : currentSample.defaultDurationSec;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    const nextSec = ratio * safeDur;
-    setElapsedSec(nextSec);
-    if (
-      audioRef.current &&
-      Number.isFinite(audioRef.current.duration) &&
-      audioRef.current.duration > 0
-    ) {
-      audioRef.current.currentTime = nextSec;
-    }
-  };
-
-  const signUpHref = workEmail.trim()
-    ? `/sign-up?email=${encodeURIComponent(workEmail.trim())}`
-    : "/sign-up";
-
-  const formatTimer = (sec: number) => {
-    const whole = Math.max(0, Math.floor(sec));
-    const mins = Math.floor(whole / 60);
-    const rem = whole % 60;
-    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-  };
-
-  const safeDuration =
-    durationSec > 0 ? durationSec : currentSample.defaultDurationSec;
-  const progressRatio = Math.min(1, Math.max(0, elapsedSec / safeDuration));
-  const activeTurnIndex = getTurnIndexAtTime(
-    currentSample.transcript,
-    elapsedSec
-  );
-  const activeTurn = currentSample.transcript[activeTurnIndex];
-
+  const signUpHref = workEmail.trim() ? `/sign-up?email=${encodeURIComponent(workEmail.trim())}` : "/sign-up";
   return (
     <section
       id="demo"
@@ -617,185 +666,8 @@ export const Hero = () => {
           </div>
         </div>
 
-        {/* Right Column: Call Recording Player */}
-        <div className="lg:col-span-6">
-          <div className="overflow-hidden rounded-2xl border border-[#E3DFD3] bg-white shadow-[0_14px_40px_rgba(27,28,24,0.07)]">
-            <audio
-              ref={audioRef}
-              preload="metadata"
-              src={currentSample.audioSrc}
-              onLoadedMetadata={(e) => {
-                const dur = e.currentTarget.duration;
-                if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
-              }}
-              onEnded={() => {
-                setIsPlaying(false);
-                setElapsedSec(0);
-              }}
-            />
-
-            {/* Header bar with Segmented Language Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9E8E1] bg-[#FAFAF8] px-5 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#22A06B]" />
-                <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.8px] text-[#1B1C18]">
-                  Call Recording
-                </span>
-              </div>
-
-              <div
-                role="tablist"
-                aria-label="Call recording language"
-                className="inline-flex items-center rounded-lg border border-[#E3DFD3] bg-[#F5F3EC] p-0.5"
-              >
-                {LANGUAGE_ORDER.map((langKey) => {
-                  const sample = CALL_SAMPLES[langKey];
-                  const isActive = selectedLang === langKey;
-                  return (
-                    <button
-                      key={langKey}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => handleLanguageChange(langKey)}
-                      className={`rounded-md px-2.5 py-1 font-['Space_Grotesk'] text-[11px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] ${
-                        isActive
-                          ? "bg-[#1B1C18] text-white shadow-2xs"
-                          : "text-[#525552] hover:text-[#1B1C18]"
-                      }`}
-                    >
-                      {sample.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Agent details & Audio Waveform Player */}
-            <div className="border-b border-[#E9E8E1] bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-['Space_Grotesk'] text-[13px] font-bold text-[#1B1C18]">
-                    {currentSample.agentTitle}
-                  </p>
-                  <p className="mt-0.5 font-['Space_Grotesk'] text-[12px] text-[#525552]">
-                    {currentSample.callerSubtitle}
-                  </p>
-                </div>
-
-                <span className="rounded-md bg-[#F5F3EC] px-2 py-1 font-['Space_Grotesk'] text-[11px] font-semibold text-[#1B1C18] tabular-nums">
-                  {currentSample.latencyLabel}
-                </span>
-              </div>
-
-              {/* Audio control bar */}
-              <div className="mt-4 flex items-center gap-3.5 rounded-xl border border-[#EAE6DC] bg-[#FBF9F2] px-4 py-3">
-                <button
-                  type="button"
-                  onClick={togglePlay}
-                  aria-label={
-                    isPlaying ? "Pause call recording" : "Play call recording"
-                  }
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] text-white shadow-xs transition-colors duration-150 hover:bg-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2"
-                >
-                  {isPlaying ? (
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <rect x="6" y="4" width="4" height="16" rx="1" />
-                      <rect x="14" y="4" width="4" height="16" rx="1" />
-                    </svg>
-                  ) : (
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      className="ml-0.5"
-                    >
-                      <polygon points="6 4 20 12 6 20 6 4" />
-                    </svg>
-                  )}
-                </button>
-
-                <div
-                  onClick={handleWaveformSeek}
-                  className="flex h-8 flex-1 cursor-pointer items-center justify-between gap-1"
-                  title="Click to seek"
-                  aria-hidden="true"
-                >
-                  {WAVEFORM_HEIGHTS.map((height, idx) => {
-                    const barRatio = idx / WAVEFORM_HEIGHTS.length;
-                    const isPlayed = elapsedSec > 0 && barRatio <= progressRatio;
-                    return (
-                      <span
-                        key={idx}
-                        style={{ height: `${height}%` }}
-                        className={`w-1 rounded-full ${
-                          isPlayed ? "bg-[#FD7032]" : "bg-[#1B1C18]/25"
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-
-                <span className="shrink-0 font-['Space_Grotesk'] text-[11px] font-semibold text-[#525552] tabular-nums">
-                  {formatTimer(elapsedSec)} / {formatTimer(safeDuration)}
-                </span>
-              </div>
-            </div>
-
-            {/* Active Turn Transcript */}
-            <div className="bg-white p-5">
-              <div className="rounded-xl border border-[#EAE6DC] bg-[#FCFBF8] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                    <span
-                      className={`font-semibold ${
-                        activeTurn.speaker === "agent"
-                          ? "text-[#FD7032]"
-                          : "text-[#525552]"
-                      }`}
-                    >
-                      {activeTurn.speaker}
-                    </span>
-                    <span className="text-[#9A9E9A]">›</span>
-                    <span className="rounded bg-[#F5F3EC] px-1.5 py-0.5 font-['Space_Grotesk'] text-[10px] font-semibold text-[#525552]">
-                      {activeTurn.language}
-                    </span>
-                  </div>
-
-                  <span className="font-mono text-[10.5px] text-[#525552] tabular-nums">
-                    {getVisibleTurnMeta(activeTurn.meta)}
-                  </span>
-                </div>
-
-                <p className="mt-2 font-['Space_Grotesk'] text-[13.5px] font-medium leading-[21px] text-[#1B1C18]">
-                  {activeTurn.line}
-                </p>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E9E8E1] bg-[#FAFAF8] px-5 py-3">
-              <div className="flex items-center gap-3 font-['Space_Grotesk'] text-[11px] font-medium text-[#525552] tabular-nums">
-                <span>Effective rate: ₹4.20/min</span>
-                <span aria-hidden="true">•</span>
-                <span>{currentSample.footerRef}</span>
-              </div>
-              <Link
-                href="/live-demo"
-                className="font-['Space_Grotesk'] text-[12px] font-semibold text-[#1B1C18] transition-colors duration-150 hover:text-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032]"
-              >
-                Test with your own script →
-              </Link>
-            </div>
-          </div>
+        <div className="min-w-0 lg:col-span-6">
+          <CallPlayer key={selectedLang} selectedLang={selectedLang} onLanguageChange={setSelectedLang} />
         </div>
       </div>
     </section>
