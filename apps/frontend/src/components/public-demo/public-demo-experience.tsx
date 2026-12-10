@@ -615,7 +615,7 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
               </button>
 
               <p className="text-center text-[9.5px] leading-3.5 text-[#969084]">
-                One demo call per phone number every hour. Calls are available from 9 AM to 8 PM IST and last up to two minutes. Standard carrier telephony streams at 8 kHz; use the Web Preview on the left for studio-quality 24 kHz audio.
+                One demo call per phone number every hour. Calls are available 24/7 and last up to two minutes. Standard carrier telephony streams at 8 kHz; use the Web Preview on the left for studio-quality 24 kHz audio.
               </p>
             </form>
           </>

@@ -95,15 +95,15 @@ export default function TermsOfServicePage() {
         The public live demo is an optional, one-time product demonstration. When you request a call,
         you confirm that you own the destination phone number or have permission to use it, and that
         you agree to receive one automated AI-generated demo call from Foolioo. The demo is currently
-        limited to eligible Indian mobile numbers, is available during the hours shown on the demo page,
-        and may be limited by capacity or abuse-prevention controls.
+        limited to eligible Indian mobile numbers, is available 24/7, and may be limited by capacity
+        or abuse-prevention controls.
       </p>
       <p>
         The showcase agent is an AI assistant and does not represent a real school, college or
         university. Do not provide sensitive personal, financial, identity or education information
         during the demo. Public demo calls last no longer than two minutes and are not recorded. You
         may end the call at any time. You may request another demo to the same number after the
-        24-hour cooldown.
+        one-hour cooldown.
       </p>
 
       <h2>7. Your content and data</h2>

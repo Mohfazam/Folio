@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getCurrentUser } from "@/lib/supabase/auth";
 import { User } from "@supabase/supabase-js";
@@ -465,6 +466,29 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
   const [error, setError] = useState("");
   const pendingSeek = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    // Capture the element now: React may clear the ref before cleanup.
+    const audio = audioRef.current;
+    if (!audio) return;
+    const stop = () => {
+      audio.pause();
+      if (audio.readyState > 0) audio.currentTime = 0;
+      pendingSeek.current = null;
+    };
+    stop();
+    setPlaying(false);
+    setElapsed(0);
+    setEnded(false);
+    setHasPlayed(false);
+    // pagehide handles full-page navigation and browser history caching,
+    // without interrupting playback when switching browser tabs.
+    window.addEventListener("pagehide", stop);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      stop();
+    };
+  }, [pathname]);
   // Combine consecutive segments from the same speaker into one conversational turn.
   const turns = useMemo(() => {
     const grouped: TranscriptTurn[] = [];
@@ -517,7 +541,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
     if (!audio) return;
     setError("");
     if (audio.ended) seek(0);
-    try { await audio.play(); } catch { if (audioRef.current === audio) setError("Unable to play recording. Please try again."); }
+    try { await audio.play(); } catch (error) { if (audioRef.current === audio && !(error instanceof DOMException && error.name === "AbortError")) setError("Unable to play recording. Please try again."); }
   }
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77776e] focus-visible:ring-offset-2";
   return (
