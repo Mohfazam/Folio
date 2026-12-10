@@ -59,8 +59,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
   const [liveCallPhase, setLiveCallPhase] = useState<"pending" | "in_progress" | "completed">("pending");
   const [callOutcome, setCallOutcome] = useState<string | null>(null);
   const [callDurationSeconds, setCallDurationSeconds] = useState<number | null>(null);
-  const [playingPreview, setPlayingPreview] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [captchaToken, setCaptchaToken] = useState("");
   const captchaRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
@@ -93,10 +91,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
 
     return () => {
       window.clearInterval(interval);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
       const w = window as TurnstileWindow;
       if (widgetId.current && w.turnstile) {
         w.turnstile.remove(widgetId.current);
@@ -104,59 +98,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
       widgetId.current = null;
     };
   }, [siteKey]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    setPlayingPreview(null);
-  }, [scenario, language]);
-
-  const previewDetails: Record<Scenario, { title: string; description: string; englishId: string; hindiId: string }> = {
-    admissions: {
-      title: "Admissions receptionist preview",
-      description: "Hear an opening about courses, eligibility, fees and application enquiries.",
-      englishId: "demo-admissions-en",
-      hindiId: "demo-admissions-hi",
-    },
-    "student-support": {
-      title: "Student support preview",
-      description: "Hear an opening about timetables, campus services and student assistance.",
-      englishId: "demo-student-support-en",
-      hindiId: "demo-student-support-hi",
-    },
-    "general-enquiry": {
-      title: "General receptionist preview",
-      description: "Hear an opening that welcomes the caller and understands their enquiry.",
-      englishId: "demo-general-en",
-      hindiId: "demo-general-hi",
-    },
-  };
-
-  const selectedPreview = previewDetails[scenario];
-  const previewId = language === "hi-IN" ? selectedPreview.hindiId : selectedPreview.englishId;
-
-  const togglePreview = (sampleId: string) => {
-    if (playingPreview === sampleId) {
-      audioRef.current?.pause();
-      setPlayingPreview(null);
-      return;
-    }
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-
-    const callingBaseUrl = process.env.NEXT_PUBLIC_CALLING_SERVICE_URL || "";
-    const previewUrl = `${callingBaseUrl}/preview/audio?id=${encodeURIComponent(sampleId)}`;
-    const audio = new Audio(previewUrl);
-    audioRef.current = audio;
-    setPlayingPreview(sampleId);
-    audio.play().catch(() => setPlayingPreview(null));
-    audio.onended = () => setPlayingPreview(null);
-    audio.onerror = () => setPlayingPreview(null);
-  };
 
   useEffect(() => {
     if (status !== "queued") return;
@@ -349,36 +290,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
           </p>
         </div>
 
-        {/* HIGH-FIDELITY 24KHZ WEB PREVIEW CARD */}
-        <div className="mt-5 max-w-[490px] rounded-xl border border-[#E7D8C8] bg-gradient-to-br from-white/95 to-[#FFF7ED] p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FD7032]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#FD7032]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#FD7032] animate-pulse" />
-              Selected scenario · 24 kHz preview
-            </span>
-            <span className="text-[11px] text-[#888] font-mono">Bulbul v3</span>
-          </div>
-
-          <p className="mt-2 text-[12px] font-semibold leading-[18px] text-[#292821]">
-            {selectedPreview.title}
-          </p>
-          <p className="mt-1 text-[11.5px] leading-[17px] text-[#66635B]">
-            {selectedPreview.description} This browser preview uses 24 kHz wideband audio; phone calls use standard 8 kHz carrier audio.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => togglePreview(previewId)}
-            className={`mt-3 inline-flex min-w-36 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-[11.5px] font-semibold transition ${
-              playingPreview === previewId
-                ? "bg-[#FD7032] text-white shadow-sm"
-                : "border border-[#E4DED2] bg-white text-[#292821] hover:border-[#FD7032]/50 hover:bg-[#FFF7ED]"
-            }`}
-          >
-            <span>{playingPreview === previewId ? "⏸" : "▶"}</span>
-            <span>{playingPreview === previewId ? "Stop preview" : "Play scenario preview"}</span>
-          </button>
-        </div>
       </div>
 
       {/* RIGHT COLUMN (FORM CARD) */}
@@ -625,7 +536,7 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
               </button>
 
               <p className="text-center text-[9.5px] leading-3.5 text-[#969084]">
-                One demo call per phone number every hour. Calls are available 24/7 and last up to two minutes. Standard carrier telephony streams at 8 kHz; use the scenario preview on the left for studio-quality 24 kHz audio.
+                One demo call per phone number every hour. Calls are available 24/7 and last up to two minutes. Standard carrier telephony streams at 8 kHz.
               </p>
             </form>
           </>
