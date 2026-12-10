@@ -532,8 +532,8 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
       </div>
       <div className="mt-1 min-h-4 text-[11px] leading-4 text-[#686961]" role="status">
         {error || (waveform?.failed ? "Waveform unavailable; playback controls remain available." : "")}
-        {hasPlayed && !ended && !error && (
-          <p>{muted ? "Recording is muted. Tap the speaker icon to unmute." : volume <= 0.15 ? "Player volume is low. Increase the volume to hear the recording." : "Can't hear the recording? Turn up your device volume."}</p>
+        {playing && !error && (muted || volume <= 0.15) && (
+          <p>{muted ? "Recording is muted. Tap the speaker icon to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
         )}
       </div>
       <div className="mt-2 border-t border-[#dedbd1] pt-4">
