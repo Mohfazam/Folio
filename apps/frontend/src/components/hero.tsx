@@ -432,6 +432,34 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
   const [speed, setSpeed] = useState(1);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeRef = useRef<HTMLDivElement>(null);
+  const volumeButtonRef = useRef<HTMLButtonElement>(null);
+  const lastVolume = useRef(1);
+  useEffect(() => {
+    if (!volumeOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!volumeRef.current?.contains(event.target as Node)) setVolumeOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setVolumeOpen(false); volumeButtonRef.current?.focus(); }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [volumeOpen]);
+  function changeVolume(next: number) {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = Math.max(0, Math.min(1, next));
+    audio.muted = false;
+    setVolume(audio.volume);
+    setMuted(audio.muted);
+    if (audio.volume > 0) lastVolume.current = audio.volume;
+  }
   const [hasPlayed, setHasPlayed] = useState(false);
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState("");
@@ -528,12 +556,21 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
         <span className="text-xs tabular-nums">{formatTimer(elapsed)} <span className="text-[#686961]">/ {formatTimer(duration)}</span></span>
         <div className="flex-1" />
         <button type="button" aria-label={`Playback speed ${speed} times; change speed`} onClick={() => { const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }} className={`min-w-10 text-sm ${focus}`}>{speed}×</button>
-        <button type="button" aria-label={muted ? "Unmute" : "Mute"} aria-pressed={muted} onClick={() => setMuted(!muted)} className={`p-2 ${focus}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/>{muted ? <path d="m16 9 5 6m0-6-5 6"/> : <><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg></button>
+        <div ref={volumeRef} className="relative shrink-0">
+          <button ref={volumeButtonRef} type="button" aria-label="Adjust recording volume" aria-expanded={volumeOpen} onClick={() => setVolumeOpen(open => !open)} className={`p-2 ${focus}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/>{muted || volume === 0 ? <path d="m16 9 5 6m0-6-5 6"/> : <><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg></button>
+          {volumeOpen && (
+            <div className="absolute bottom-full right-0 z-30 mb-2 w-48 rounded-xl border border-[#dedbd1] bg-[#FFFEFA] p-3 shadow-[0_6px_24px_rgba(27,28,24,0.12)]" role="group" aria-label="Recording volume">
+              <div className="flex items-center justify-between text-xs"><span>Volume</span><span className="tabular-nums">{Math.round((muted ? 0 : volume) * 100)}%</span></div>
+              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} onChange={e => changeVolume(Number(e.target.value))} aria-label="Recording volume" aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)} percent`} className={`mt-3 w-full cursor-pointer accent-[#1B1C18] ${focus}`} />
+              <button type="button" onClick={() => { if (muted || volume === 0) changeVolume(lastVolume.current); else { lastVolume.current = volume; if (audioRef.current) audioRef.current.muted = true; setMuted(true); } }} className={`mt-2 text-xs text-[#686961] hover:text-[#1B1C18] ${focus}`}>{muted || volume === 0 ? "Unmute" : "Mute"}</button>
+            </div>
+          )}
+        </div>
       </div>
       <div className="mt-1 min-h-4 text-[11px] leading-4 text-[#686961]" role="status">
         {error || (waveform?.failed ? "Waveform unavailable; playback controls remain available." : "")}
         {playing && !error && (muted || volume <= 0.15) && (
-          <p>{muted ? "Recording is muted. Tap the speaker icon to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
+          <p>{muted ? "Recording is muted. Open the volume control to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
         )}
       </div>
       <div className="mt-2 border-t border-[#dedbd1] pt-4">
