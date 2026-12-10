@@ -233,7 +233,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
         speaker: "caller",
         language: "हिंदी",
         startSec: 31.22,
-        line: "Achha, to mere ko course ke baare mein aur thode details hona na.",
+        line: "Achha, to mere ko course ke baare mein aur thode details hona.",
         meta: "00:31 – 00:34 · request: course details",
       },
       {
@@ -247,14 +247,14 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
         speaker: "caller",
         language: "हिंदी",
         startSec: 38.82,
-        line: "Aa, kal shaam paanch baje ki kar do.",
+        line: "Haan, kal shaam 5 baje ki kar do.",
         meta: "00:38 – 00:40 · counselling scheduled: tomorrow at 5:00 PM",
       },
       {
         speaker: "agent",
         language: "हिंदी",
         startSec: 42.72,
-        line: "Perfect, aapka session kal shaam paanch baje ke liye confirm hai.",
+        line: "Perfect, aapka session kal shaam 5 baje ke liye confirm hai.",
         meta: "00:42 – 00:45 · counselling confirmed: tomorrow at 5:00 PM",
       },
       {
