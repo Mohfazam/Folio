@@ -92,7 +92,7 @@ export default function TermsOfServicePage() {
 
       <h2>6. Public live demo calls</h2>
       <p>
-        The public live demo is an optional, one-time product demonstration. When you request a call,
+        The public live demo is an optional product demonstration. When you request a call,
         you confirm that you own the destination phone number or have permission to use it, and that
         you agree to receive one automated AI-generated demo call from Foolioo. The demo is currently
         limited to eligible Indian mobile numbers, is available 24/7, and may be limited by capacity

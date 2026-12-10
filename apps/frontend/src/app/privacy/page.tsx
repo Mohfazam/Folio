@@ -85,8 +85,9 @@ export default function PrivacyPolicyPage() {
       <p>
         Public demo calls are limited to two minutes and are not recorded. We do not retain the demo
         call transcript, summary or conversational analysis. The destination phone number is retained
-        for approximately 24 hours to enforce the one-call-per-number cooldown, then redacted during the
-        next 15-minute cleanup pass from the demo contact, queue and call records. Limited call metadata, such as whether the call connected,
+        for up to approximately 24 hours for anti-abuse controls and cleanup, with the one-call-per-number
+        cooldown lasting one hour, then redacted on the next 15-minute cleanup pass from the demo
+        contact, queue and call records. Limited call metadata, such as whether the call connected,
         duration and service cost, may remain for operational, security and accounting purposes.
       </p>
 
