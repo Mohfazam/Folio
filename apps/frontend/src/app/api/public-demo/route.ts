@@ -7,6 +7,18 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ ok: false, error }, { status });
 }
 
+function resolvePublicDemoUpstream(upstreamUrl: string): URL | null {
+  const upstream = new URL(upstreamUrl);
+  if (process.env.NODE_ENV !== "production") return upstream;
+
+  if (upstream.protocol === "http:") {
+    upstream.protocol = "https:";
+    if (upstream.port === "80") upstream.port = "";
+  }
+
+  return upstream.protocol === "https:" ? upstream : null;
+}
+
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
@@ -50,8 +62,8 @@ export async function POST(request: NextRequest) {
     ["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname);
 
   try {
-    const upstream = new URL(upstreamUrl);
-    if (upstream.protocol !== "https:" && process.env.NODE_ENV === "production") {
+    const upstream = resolvePublicDemoUpstream(upstreamUrl);
+    if (!upstream) {
       return jsonError("The public demo service must use HTTPS.", 500);
     }
 
@@ -96,8 +108,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const upstream = new URL(upstreamUrl);
-    if (upstream.protocol !== "https:" && process.env.NODE_ENV === "production") {
+    const upstream = resolvePublicDemoUpstream(upstreamUrl);
+    if (!upstream) {
       return jsonError("The public demo service must use HTTPS.", 500);
     }
 
