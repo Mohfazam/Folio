@@ -358,7 +358,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
 },
 };
 
-const LANGUAGE_ORDER: LanguageKey[] = ["hi", "en", "te"];
+const LANGUAGE_ORDER: LanguageKey[] = ["en", "hi", "te"];
 
 const PEAK_COUNT = 96;
 const peakCache = new Map<string, number[]>();
