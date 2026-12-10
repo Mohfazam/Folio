@@ -34,7 +34,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "en",
     label: "English",
     badge: "English",
-    audioSrc: "/samples/hero-sample-call-en.mp3",
+    audioSrc: "/samples/hero-sample-call-eng.mp3",
     defaultDurationSec: 55,
     agentTitle: "Priya · Bright Smile Dental",
     callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
