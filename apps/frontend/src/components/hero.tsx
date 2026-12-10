@@ -242,7 +242,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "te",
     label: "తెలుగు",
     badge: "తెలుగు",
-    audioSrc: "/samples/hero-sample-call-te.mp3",
+    audioSrc: "/samples/hero-sample-call-tel.mp3",
     defaultDurationSec: 55,
     agentTitle: "Priya · Bright Smile Dental",
     callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
