@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { openSttSession, type SttSession } from "../providers/sarvam/stt.js";
-import { generateReplyStream } from "../providers/gemini/generateReply.js";
+import { streamOrchestratedReply } from "../providers/llm/orchestrator.js";
+import type { LlmProviderId } from "../providers/llm/types.js";
 import { convertTextToSpeech, openSarvamTtsStream, type StreamingTtsSession } from "../providers/sarvam/tts.js";
 import { metricsCollector } from "../monitoring/metricsCollector.js";
 import { normalizeLanguageCode, detectLanguageFromText, isLanguageSwitchIntent } from "../utils/language.js";
@@ -98,6 +99,7 @@ export function createConversationSession(
   let activeTurn: AbortController | null = null;
   let turnInProgress = false; // serialize turns to prevent history corruption
   let turnInterrupted = false;
+  let preferredLlmProvider: LlmProviderId | undefined;
   let turnAudioStarted = false; // has the agent actually started speaking in the current turn?
   let agentSpeakingUntil = 0; // epoch ms when queued Plivo audio playback completes
   let sttReconnectAttempts = 0;
@@ -593,10 +595,10 @@ export function createConversationSession(
       // Sentences that arrive before TTS is attached are queued, then flushed in order.
       // (Previously the LLM call waited for the TTS socket, adding connect latency after every
       // interruption.)
-      console.log(`${tag} 🧠 Streaming Gemini reply...`);
-      const replyPromise = generateReplyStream(
-        history.slice(-HISTORY_WINDOW),
-        (sentence) => {
+      console.log(`${tag} 🧠 Streaming LLM reply...`);
+      const replyPromise = streamOrchestratedReply({
+        history: history.slice(-HISTORY_WINDOW),
+        onSentence: (sentence) => {
           if (isStale()) return;
           sentenceCount++;
           if (!firstSentenceLogged) {
@@ -611,12 +613,15 @@ export function createConversationSession(
           if (tts) safeSend(sentence);
           else pendingSentences.push(sentence);
         },
-        controller.signal,
-        false,
-        options?.instructions,
-        options?.sessionState?.isPublicDemo ? "showcase" : undefined,
-        lockedLanguage
-      );
+        signal: controller.signal,
+        customInstructions: options?.instructions,
+        modelProfile: options?.sessionState?.isPublicDemo ? "showcase" : undefined,
+        lockedLanguage,
+        preferredProvider: preferredLlmProvider,
+        onProviderSelected: (provider) => {
+          preferredLlmProvider = provider;
+        },
+      });
       void replyPromise.catch(() => {});
 
       const ttsSetup = (async () => {
