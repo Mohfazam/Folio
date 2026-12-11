@@ -23,5 +23,13 @@ export const env = {
   callingServiceSecret: isProduction ? required("CALLING_SERVICE_SECRET") : optional("CALLING_SERVICE_SECRET"),
   sarvamApiKey: required("SARVAM_API_KEY"),
   geminiApiKey: required("GEMINI_API_KEY"),
+  groqApiKey: optional("GROQ_API_KEY", ""),
+  groqModel: optional("GROQ_MODEL", "llama-3.3-70b-versatile"),
+  groqFallbackModel: optional("GROQ_FALLBACK_MODEL", "llama-3.1-8b-instant"),
+  cerebrasApiKey: optional("CEREBRAS_API_KEY", ""),
+  cerebrasModel: optional("CEREBRAS_MODEL", "llama-3.1-8b"),
+  llmPrimaryProvider: optional("LLM_PRIMARY_PROVIDER", "groq") as "groq" | "cerebras" | "gemini",
+  llmFirstTokenTimeoutMs: Number(optional("LLM_FIRST_TOKEN_TIMEOUT_MS", "850")) || 850,
+  llmCooldownMs: Number(optional("LLM_COOLDOWN_MS", "45000")) || 45000,
   publicUrl: required("PUBLIC_URL"), // Railway or ngrok URL for Plivo webhooks
 };
