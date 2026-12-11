@@ -2195,7 +2195,6 @@ export function CampaignsDashboard({
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactNotice, setContactNotice] = useState<string | null>(null);
   const [contactFile, setContactFile] = useState<File | null>(null);
-  const [contactPermissionConfirmed, setContactPermissionConfirmed] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [dailyStart, setDailyStart] = useState("09:00");
   const [dailyEnd, setDailyEnd] = useState("18:00");
@@ -2284,7 +2283,6 @@ export function CampaignsDashboard({
     setContactError(null);
     setContactNotice(null);
     setContactFile(null);
-    setContactPermissionConfirmed(false);
     setLoadingAudience(true);
     setSelectedContactIds([]);
     try {
@@ -2315,14 +2313,6 @@ export function CampaignsDashboard({
       setContactError("Enter a phone number.");
       return;
     }
-    if (
-      !window.confirm(
-        "I confirm that this person has given permission to be contacted and has not opted out.",
-      )
-    ) {
-      return;
-    }
-
     setContactBusy(true);
     setContactError(null);
     setContactNotice(null);
@@ -2350,7 +2340,7 @@ export function CampaignsDashboard({
               return;
             }
             setContactError(
-              "This phone number already exists in your workspace but is not eligible for this campaign.",
+              "This number already exists in your workspace, but it is excluded from this campaign. It may be opted out, marked invalid or do-not-call, a duplicate, or already queued for this campaign.",
             );
           } catch (error) {
             setContactError(
@@ -2388,7 +2378,7 @@ export function CampaignsDashboard({
   };
 
   const handleBulkContactImport = async () => {
-    if (!contactFile || !contactPermissionConfirmed || contactBusy) return;
+    if (!contactFile || contactBusy) return;
     if (!launchingCampaign) {
       setContactError("Choose a campaign before importing contacts.");
       return;
@@ -2419,7 +2409,6 @@ export function CampaignsDashboard({
       const failed = typeof data.failed === "number" ? data.failed : 0;
       setContactEntryMode(null);
       setContactFile(null);
-      setContactPermissionConfirmed(false);
       try {
         const { newlyEligible } = await refreshEligibleContacts(campaignId, true);
         setContactNotice(
@@ -2959,7 +2948,6 @@ export function CampaignsDashboard({
                     setContactEntryMode(contactEntryMode === "single" ? null : "single");
                     setContactError(null);
                     setContactNotice(null);
-                    setContactPermissionConfirmed(false);
                     setContactFile(null);
                   }}
                   className="rounded-[6px] border border-[#DCDDD6] bg-white px-3 py-2 font-['Space_Grotesk'] text-[13px] font-semibold text-[#444748] hover:bg-[#F7F6F1]"
@@ -2972,7 +2960,6 @@ export function CampaignsDashboard({
                     setContactEntryMode(contactEntryMode === "bulk" ? null : "bulk");
                     setContactError(null);
                     setContactNotice(null);
-                    setContactPermissionConfirmed(false);
                     setContactFile(null);
                   }}
                   className="rounded-[6px] bg-[#1B1C18] px-3 py-2 font-['Space_Grotesk'] text-[13px] font-semibold text-white hover:bg-[#34352F]"
@@ -3082,7 +3069,6 @@ export function CampaignsDashboard({
                     onChange={(event) => {
                       setContactFile(event.target.files?.[0] ?? null);
                       setContactError(null);
-                      setContactPermissionConfirmed(false);
                     }}
                   />
                 </label>
@@ -3099,7 +3085,6 @@ export function CampaignsDashboard({
                       type="button"
                       onClick={() => {
                         setContactFile(null);
-                        setContactPermissionConfirmed(false);
                       }}
                       className="font-['Space_Grotesk'] text-[12px] font-semibold text-[#A33A32]"
                     >
@@ -3107,18 +3092,6 @@ export function CampaignsDashboard({
                     </button>
                   ) : null}
                 </div>
-                <label className="mt-3 flex items-start gap-2 rounded-[6px] border border-[#E9E8E1] bg-white p-3 font-['Space_Grotesk'] text-[13px] leading-5 text-[#565B5B]">
-                  <input
-                    type="checkbox"
-                    checked={contactPermissionConfirmed}
-                    onChange={(event) => setContactPermissionConfirmed(event.target.checked)}
-                    className="mt-1 accent-[#7852D6]"
-                  />
-                  <span>
-                    I confirm that I have permission to contact the people in this file and that
-                    opt-out requests are represented correctly.
-                  </span>
-                </label>
                 {contactError ? (
                   <p
                     role="alert"
@@ -3135,7 +3108,6 @@ export function CampaignsDashboard({
                       setContactEntryMode(null);
                       setContactError(null);
                       setContactFile(null);
-                      setContactPermissionConfirmed(false);
                     }}
                     className="rounded-[6px] border border-[#DCDDD6] bg-white px-3 py-2 text-[13px] font-semibold text-[#444748] disabled:opacity-50"
                   >
@@ -3143,7 +3115,7 @@ export function CampaignsDashboard({
                   </button>
                   <button
                     type="button"
-                    disabled={!contactFile || !contactPermissionConfirmed || contactBusy}
+                    disabled={!contactFile || contactBusy}
                     onClick={handleBulkContactImport}
                     className="rounded-[6px] bg-[#1B1C18] px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
