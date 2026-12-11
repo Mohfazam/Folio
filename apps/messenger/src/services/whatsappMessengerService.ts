@@ -51,6 +51,14 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
   creditsCharged: number;
   reason?: string;
 }> {
+  // A single global Meta sender must never serve arbitrary workspaces.
+  if (!env.whatsappEnabled || !process.env.WHATSAPP_PREVIEW_CLIENT_ID || payload.clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID) {
+    return { ok: false, status: "suppressed", creditsCharged: 0, reason: "WhatsApp unavailable for this workspace." };
+  }
+  // Inbound persistence is not implemented yet; do not assume a service window.
+  if (!payload.templateName) {
+    return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Free-form messaging is unavailable until customer service windows are tracked." };
+  }
   const optedOut = await backendApi.checkOptOut(payload.clientId, payload.phoneNumber, "whatsapp");
   if (optedOut) {
     return {
@@ -102,6 +110,8 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
     errorMessage: sendResult.error || null,
     metadata: payload.metadata ?? null,
   });
+
+  if (!messageId) throw new Error("Message persistence could not be confirmed; do not automatically retry.");
 
   return {
     ok: sendResult.status === "sent",

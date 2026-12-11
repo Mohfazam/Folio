@@ -28,7 +28,7 @@ whatsappRouter.get("/webhook", (req: Request, res: Response) => {
   const token = req.query["hub.verify_token"];
   const challenge = req.query["hub.challenge"];
 
-  if (mode === "subscribe" && token === env.whatsappVerifyToken) {
+  if (mode === "subscribe" && Boolean(env.whatsappVerifyToken) && token === env.whatsappVerifyToken) {
     res.status(200).send(challenge);
     return;
   }
@@ -41,9 +41,9 @@ whatsappRouter.get("/webhook", (req: Request, res: Response) => {
  */
 whatsappRouter.post("/webhook", async (req: Request, res: Response) => {
   const signature = req.headers["x-hub-signature-256"] as string | undefined;
-  const rawBody = JSON.stringify(req.body);
+  const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
 
-  if (!verifyWhatsAppWebhookSignature(rawBody, signature)) {
+  if (!rawBody || !verifyWhatsAppWebhookSignature(rawBody, signature)) {
     res.status(401).json({ error: "Invalid Meta webhook signature" });
     return;
   }

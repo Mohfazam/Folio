@@ -37,7 +37,7 @@ export function verifyWhatsAppWebhookSignature(
   signatureHeader?: string,
   appSecret: string = env.whatsappAppSecret
 ): boolean {
-  if (!appSecret) return true; // Skip verification if appSecret is not configured
+  if (!appSecret) return false;
   if (!signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
 
   const expected = crypto
@@ -75,6 +75,7 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
     });
 
     const data = (await res.json()) as any;
@@ -84,6 +85,7 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
     }
 
     const messageId = data?.messages?.[0]?.id || "";
+    if (typeof messageId !== "string" || !messageId) return { status: "failed", providerMessageId: "", error: "Meta response did not confirm a message ID." };
     return { status: "sent", providerMessageId: messageId };
   } catch (err: any) {
     return {

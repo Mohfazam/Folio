@@ -53,8 +53,9 @@ export const backendApi = {
         throw new Error(`Backend credit check returned ${res.status}: ${errorBody.slice(0, 200)}`);
       }
       const data: BackendApiResponse = await res.json();
+      if (typeof data.allowed !== "boolean" || typeof data.creditsRemaining !== "number" || !Number.isFinite(data.creditsRemaining)) throw new Error("Invalid credit check response");
       return {
-        allowed: Boolean(data.allowed),
+        allowed: data.allowed,
         creditsRemaining: typeof data.creditsRemaining === "number" ? data.creditsRemaining : 0,
       };
     } catch (err: unknown) {

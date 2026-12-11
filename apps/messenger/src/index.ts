@@ -7,7 +7,9 @@ import { getMessengerMetricsSnapshot, messengerMetricsMiddleware } from "./monit
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ verify: (req, _res, buf) => {
+  (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+} }));
 app.use(express.urlencoded({ extended: true }));
 app.use(messengerMetricsMiddleware);
 

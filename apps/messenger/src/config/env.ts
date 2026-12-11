@@ -20,13 +20,13 @@ function optional(key: string, fallback: string): string {
 export const env = {
   port: parseInt(optional("PORT", optional("MESSENGER_PORT", "3002")), 10),
   publicUrl: optional("PUBLIC_URL", ""),
-  internalSecret: optional("MESSENGER_INTERNAL_SECRET", optional("BACKEND_WORKER_SECRET", "folio-messenger-internal-secret")),
-  backendWorkerSecret: optional("BACKEND_WORKER_SECRET", "folio-worker-secret-internal-access-token"),
+  internalSecret: optional("MESSENGER_INTERNAL_SECRET", ""),
+  backendWorkerSecret: optional("BACKEND_WORKER_SECRET", ""),
   whatsappEnabled: optional("WHATSAPP_ENABLED", "true").toLowerCase() === "true",
   whatsappPhoneNumberId: optional("WHATSAPP_PHONE_NUMBER_ID", ""),
   whatsappAccessToken: optional("WHATSAPP_ACCESS_TOKEN", ""),
   whatsappApiVersion: optional("WHATSAPP_API_VERSION", "v21.0"),
-  whatsappVerifyToken: optional("WHATSAPP_VERIFY_TOKEN", "folio-whatsapp-verify-token"),
+  whatsappVerifyToken: optional("WHATSAPP_VERIFY_TOKEN", ""),
   whatsappAppSecret: optional("WHATSAPP_APP_SECRET", ""),
   backendUrl: optional("BACKEND_URL", "http://localhost:3001"),
 };

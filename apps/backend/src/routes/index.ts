@@ -89,7 +89,7 @@ import {
   sendCampaignMessagesRoute,
   sendDirectMessageRoute,
 } from "./messages.js";
-import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute } from "./whatsappDashboard.js";
+import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute, requireWhatsAppWorkspace } from "./whatsappDashboard.js";
 
 export function registerRoutes(app: Express) {
   // Liveness & Readiness endpoints (unauthenticated, probe-friendly)
@@ -201,10 +201,7 @@ export function registerRoutes(app: Express) {
 
   api.get("/messages", requireSmsEnabled, getMessagesRoute);
   api.get("/messages/whatsapp", (req, res, next) => {
-    if (process.env.FEATURE_WHATSAPP_PREVIEW_ENABLED !== "true") {
-      res.status(404).json({ ok: false, error: "Messaging is currently unavailable" });
-      return;
-    }
+    if (!requireWhatsAppWorkspace(req, res)) return;
     next();
   }, getWhatsAppMessagesRoute);
   api.get("/messages/whatsapp/templates", requireClientAdmin, getApprovedTemplatesRoute);

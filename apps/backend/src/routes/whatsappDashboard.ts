@@ -6,7 +6,7 @@ import { env } from "../config/env.js";
 
 // The current messenger uses one global Meta account. Explicitly restrict the
 // preview to a single workspace until per-workspace credentials are implemented.
-function enabled(req: Request, res: Response): boolean {
+export function requireWhatsAppWorkspace(req: Request, res: Response): boolean {
   if (process.env.FEATURE_WHATSAPP_PREVIEW_ENABLED !== "true" || !process.env.WHATSAPP_PREVIEW_CLIENT_ID || req.clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID) {
     res.status(404).json({ ok: false, error: "WhatsApp sending is unavailable for this workspace." }); return false;
   }
@@ -22,12 +22,12 @@ async function messenger(path: string, body?: object) {
   return { response, data };
 }
 export async function getApprovedTemplatesRoute(req: Request, res: Response) {
-  if (!enabled(req, res)) return;
+  if (!requireWhatsAppWorkspace(req, res)) return;
   try { const { response, data } = await messenger("templates"); return res.status(response.status).json(data); }
   catch { return res.status(503).json({ ok: false, error: "Unable to load approved templates." }); }
 }
 export async function sendWhatsAppTemplateRoute(req: Request, res: Response) {
-  if (!enabled(req, res)) return;
+  if (!requireWhatsAppWorkspace(req, res)) return;
   const { contactId, templateName, languageCode, values } = req.body ?? {};
   if (typeof contactId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(contactId) || typeof templateName !== "string" || typeof languageCode !== "string" || !Array.isArray(values) || values.length > 30 || values.some(v => typeof v !== "string" || !v.trim() || v.length > 1024)) return res.status(400).json({ ok: false, error: "Select a contact and template and fill all required variables." });
   try {

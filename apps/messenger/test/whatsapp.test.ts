@@ -43,6 +43,8 @@ describe("WhatsApp helpers", () => {
       "sha256=" + crypto.createHmac("sha256", secret).update(body).digest("hex");
 
     assert.equal(verifyWhatsAppWebhookSignature(body, sig, secret), true);
+    assert.equal(verifyWhatsAppWebhookSignature(body, sig, ""), false);
+    assert.equal(verifyWhatsAppWebhookSignature(body + " ", sig, secret), false);
     assert.equal(verifyWhatsAppWebhookSignature(body, "sha256=bad", secret), false);
   });
 });
