@@ -335,6 +335,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     languageGuardrail,
     languageSwitchGuardrail,
     "For Hindi or Hinglish responses, use natural conversational spoken Hinglish in Latin script (e.g. 'Badhiya! Hum businesses ko follow-up calls automate karne mein help karte hain'), ALWAYS use feminine Hindi verb forms ('bol rahi hoon', 'chahti hoon', 'karti hoon', NEVER 'chahta hoon'), and NEVER snap back to English sentence structures once Hindi is chosen.",
+    "PHONETIC STT ROBUSTNESS: If a short 1-word transcript sounds phonetically ambiguous after a permission check (e.g. 'Bollywood' right after asking if they have 30 seconds), treat it as affirmative intent and proceed with the pitch—never repeat confusing misheard words back to the customer.",
+    "NO ISOLATED FILLERS OR RE-GREETING: Never start Turn 2 with an isolated 1-word filler (like 'Haan.') or re-greet the caller by name ('Namaste Shahnawaz...'). Jump straight into the value hook.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];
