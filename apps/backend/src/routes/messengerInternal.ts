@@ -100,6 +100,7 @@ messengerInternalRouter.post("/whatsapp/reserve", async (req: Request, res: Resp
       const [reserved] = await tx.update(clients).set({ creditsReservedThisCycle: sql`${clients.creditsReservedThisCycle} + 1` }).where(and(eq(clients.id, clientId), sql`${clients.creditsUsedThisCycle} + ${clients.creditsReservedThisCycle} < ${clients.monthlyCreditsAllowance}`)).returning({ id: clients.id });
       if (!reserved) return null;
       const [row] = await tx.insert(messages).values({ clientId, contactId: contactId || null, callId: callId || null, templateId: templateId || null, channel: "whatsapp", direction: "outbound", status: "sending", type: storedType, fromNumber, toNumber, body, metadata: { ...metadata, whatsappReservation: true, creditsCharged: 0 } }).returning({ id: messages.id });
+      if (!row) throw new Error("WhatsApp reservation insert returned no message");
       return row.id;
     });
     return res.json({ ok: true, messageId: id });
