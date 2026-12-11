@@ -107,6 +107,7 @@ export function createConversationSession(
   let sttReconnectTimer: NodeJS.Timeout | null = null;
   let pendingSttFailure: { message: string; session?: SttSession } | null = null;
   let sttConnectedOnce = false;
+  const CALL_CONNECT_BARGE_IN_GRACE_MS = 1800;
   let greetingStarted = false;
   let greetingDelivered = false;
   const stageFlags = {
@@ -883,8 +884,10 @@ export function createConversationSession(
           silenceWatchdog?.pause(2500);
           // Do not barge-in before the opening greeting has actually started playing
           if (!greetingDelivered) return;
+          // Ignore carrier announcements / early "Hello?" during initial 1.8s connect grace window
+          if (performance.now() - sessionStartTime < CALL_CONNECT_BARGE_IN_GRACE_MS) return;
           const trimmed = text?.trim();
-          if (!trimmed || isNoiseOrFiller(trimmed)) return;
+          if (!trimmed || isNoiseOrFiller(trimmed) || isCarrierAnnouncement(trimmed)) return;
           if (!turnInProgress && !isAgentSpeaking()) return;
 
           // Compare against what the agent is saying RIGHT NOW (current + recent speech), not just the
