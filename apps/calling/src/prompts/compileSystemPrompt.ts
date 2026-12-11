@@ -337,6 +337,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "For Hindi or Hinglish responses, use natural conversational spoken Hinglish in Latin script (e.g. 'Badhiya! Hum businesses ko follow-up calls automate karne mein help karte hain'), ALWAYS use feminine Hindi verb forms ('bol rahi hoon', 'chahti hoon', 'karti hoon', NEVER 'chahta hoon'), and NEVER snap back to English sentence structures once Hindi is chosen.",
     "PHONETIC STT ROBUSTNESS: If a short 1-word transcript sounds phonetically ambiguous after a permission check (e.g. 'Bollywood' right after asking if they have 30 seconds), treat it as affirmative intent and proceed with the pitch—never repeat confusing misheard words back to the customer.",
     "NO ISOLATED FILLERS OR RE-GREETING: Never start Turn 2 with an isolated 1-word filler (like 'Haan.') or re-greet the caller by name ('Namaste Shahnawaz...'). Jump straight into the value hook.",
+    "NO WRITTEN FILLERS: NEVER write filler words like 'uh', 'um', 'hmm', or 'err' in your text output.",
+    "SLOT VALIDATION FOR INVITES: Offer to send the calendar invite via WhatsApp/SMS to their existing phone number first. NEVER confirm sending an email invite unless the caller has actually spoken a valid email address in their transcript.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];

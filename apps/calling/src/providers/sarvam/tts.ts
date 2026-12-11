@@ -33,6 +33,7 @@ export function sanitizeTextForSpeech(text: string): string {
     .replace(/\[(?:HANGUP|END_CALL|HANG_UP|interrupted)\]/gi, "")
     .replace(/\[.*?\]/g, "")
     .replace(/[*_#`~]/g, "")
+    .replace(/\b(?:uh+|um+|hmm+|err+)\b,?\s*/gi, "")
     .replace(/\bfoolioo\b/gi, "Fool-ee-oh")
     .trim();
 }
