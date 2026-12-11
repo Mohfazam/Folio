@@ -108,7 +108,7 @@ export function createConversationSession(
   let pendingSttFailure: { message: string; session?: SttSession } | null = null;
   let sttConnectedOnce = false;
   const CALL_CONNECT_BARGE_IN_GRACE_MS = 2000;
-  const POST_TTS_ECHO_TAIL_MS = 300;
+  const POST_TTS_ECHO_TAIL_MS = 250;
   let greetingStarted = false;
   let greetingDelivered = false;
   const stageFlags = {
