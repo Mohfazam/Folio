@@ -4,6 +4,8 @@ import { db } from "../config/db.js";
 import { callQueue, contacts, messageOptOuts, messages } from "@repo/db";
 import { triggerCampaignSms, triggerDirectSms } from "../services/postCallMessengerDispatcher.js";
 
+import { normalizeMessageType } from "../utils/messageType.js";
+
 /**
  * GET /api/messages
  * Lists SMS messages for the authenticated workspace with optional filters.
@@ -29,7 +31,11 @@ export async function getMessagesRoute(req: Request, res: Response) {
       conditions.push(eq(messages.status, status as any));
     }
     if (type) {
-      conditions.push(eq(messages.type, type as any));
+      const storedType = normalizeMessageType(type);
+      if (!storedType) {
+        return res.status(400).json({ ok: false, error: "Unsupported message type" });
+      }
+      conditions.push(eq(messages.type, storedType));
     }
 
     const rows = await db
@@ -121,6 +127,10 @@ export async function sendDirectMessageRoute(req: Request, res: Response) {
       return res.status(400).json({ ok: false, error: "Message body is required" });
     }
 
+    if (!normalizeMessageType(type)) {
+      return res.status(400).json({ ok: false, error: "Unsupported message type" });
+    }
+
     let phoneNumber = typeof rawPhone === "string" ? rawPhone.trim() : "";
     if (!phoneNumber && contactId) {
       const [contact] = await db
@@ -176,6 +186,10 @@ export async function sendCampaignMessagesRoute(req: Request, res: Response) {
 
     if (!bodyTemplate || typeof bodyTemplate !== "string" || !bodyTemplate.trim()) {
       return res.status(400).json({ ok: false, error: "bodyTemplate is required" });
+    }
+
+    if (!normalizeMessageType(type)) {
+      return res.status(400).json({ ok: false, error: "Unsupported message type" });
     }
 
     let resolvedRecipients: Array<{

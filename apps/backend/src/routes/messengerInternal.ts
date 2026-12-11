@@ -4,6 +4,8 @@ import { db } from "../config/db.js";
 import { clients, contacts, messageDeliveryReceipts, messageOptOuts, messages } from "@repo/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 
+import { normalizeStoredMessageType } from "../utils/messageType.js";
+
 export const messengerInternalRouter: RouterType = Router();
 
 // Secure all endpoints with worker/internal secret
@@ -184,6 +186,11 @@ messengerInternalRouter.post("/messages", async (req: Request, res: Response) =>
       return res.status(400).json({ ok: false, error: "Missing required message parameters" });
     }
 
+    const storedType = normalizeStoredMessageType(type, direction);
+    if (!storedType) {
+      return res.status(400).json({ ok: false, error: "Unsupported message type" });
+    }
+
     const segments = Math.max(1, Number(numSegments) || 1);
     const shouldCharge = direction === "outbound" && status !== "failed";
     const creditsToDeduct = shouldCharge
@@ -202,7 +209,7 @@ messengerInternalRouter.post("/messages", async (req: Request, res: Response) =>
           channel,
           direction,
           status,
-          type,
+          type: storedType,
           fromNumber,
           toNumber,
           body,
