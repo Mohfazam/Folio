@@ -320,9 +320,10 @@ export function createConversationSession(
         const idx = history.lastIndexOf(u.historyEntry);
         if (idx >= 0) history.splice(idx, 1);
       }
+      options?.sessionState?.reconcileAssistantTurn(heardText ? `${heardText} —` : "");
     } else if (heardText) {
       pushHistory("assistant", `${heardText} —`);
-      options?.sessionState?.addAssistantTurn(heardText, false);
+      options?.sessionState?.addAssistantTurn(`${heardText} —`, false);
     }
     console.log(`${tag} ✂️ Interrupted after ~${Math.round(fraction * 100)}% of agent utterance: "${heardText}"`);
   }
@@ -1062,6 +1063,7 @@ export function createConversationSession(
     },
     close() {
       if (closed) return; // idempotent
+      reconcileInterruptedUtterance();
       closed = true;
       agentSpeakingUntil = 0;
       utterance = null;

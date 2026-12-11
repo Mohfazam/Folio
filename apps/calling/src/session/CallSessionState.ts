@@ -224,6 +224,19 @@ export class CallSessionState {
     });
   }
 
+  reconcileAssistantTurn(text: string): void {
+    for (let index = this._transcript.length - 1; index >= 0; index--) {
+      const turn = this._transcript[index];
+      if (turn?.speaker !== "assistant") continue;
+      if (!text) {
+        this._transcript.splice(index, 1);
+      } else {
+        this._transcript[index] = { ...turn, text, isComplete: false };
+      }
+      return;
+    }
+  }
+
   // ── Error recording ───────────────────────────────────────────
 
   recordError(
