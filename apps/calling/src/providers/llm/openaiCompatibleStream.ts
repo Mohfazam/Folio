@@ -37,7 +37,7 @@ function formatOpenAiMessages(systemInstruction: string, history: ChatTurn[]) {
     if (!text) continue;
     const role = turn.role === "assistant" ? "assistant" : "user";
     const last = msgs[msgs.length - 1];
-    if (last && last.role === role && role !== "system") {
+    if (last && last.role === role) {
       last.content = `${last.content}\n${text}`;
     } else {
       msgs.push({ role, content: text });
