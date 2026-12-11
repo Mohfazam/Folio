@@ -6,6 +6,8 @@ import {
 } from "../services/whatsappMessengerService.js";
 import { verifyWhatsAppWebhookSignature } from "../services/whatsappService.js";
 
+import { listApprovedTemplates } from "../services/approvedTemplates.js";
+
 export const whatsappRouter: Router = Router();
 
 function requireInternalSecret(req: Request, res: Response, next: () => void) {
@@ -83,6 +85,11 @@ whatsappRouter.post("/webhook", async (req: Request, res: Response) => {
  * POST /api/messenger/whatsapp/send
  * Internal endpoint for 1:1 direct WhatsApp messaging.
  */
+whatsappRouter.get("/templates", requireInternalSecret, async (_req, res) => {
+  try { res.json({ ok: true, templates: await listApprovedTemplates() }); }
+  catch { res.status(503).json({ ok: false, error: "Approved WhatsApp templates are unavailable. Check the business account configuration." }); }
+});
+
 whatsappRouter.post("/send", requireInternalSecret, async (req: Request, res: Response) => {
   try {
     const { clientId, phoneNumber, body, templateName } = req.body ?? {};
