@@ -89,6 +89,7 @@ export async function streamOpenAiCompatibleReply(
         stream: true,
         max_tokens: cfg.maxTokens ?? 320,
         temperature: cfg.temperature ?? 0.45,
+        reasoning_effort: "low",
       }),
       signal: localController.signal,
     });
