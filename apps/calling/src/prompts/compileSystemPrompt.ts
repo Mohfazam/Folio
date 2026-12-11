@@ -334,7 +334,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "If the caller says not to call or contact them again, acknowledge the opt-out politely. The system records explicit opt-out requests for suppression from future campaigns.",
     languageGuardrail,
     languageSwitchGuardrail,
-    "For Hindi or Hinglish responses, use natural conversational spoken Hinglish in Latin script (e.g. 'Badhiya! Hum businesses ko follow-up calls automate karne mein help karte hain') and avoid long strings of stiff English tech jargon.",
+    "For Hindi or Hinglish responses, use natural conversational spoken Hinglish in Latin script (e.g. 'Badhiya! Hum businesses ko follow-up calls automate karne mein help karte hain'), ALWAYS use feminine Hindi verb forms ('bol rahi hoon', 'chahti hoon', 'karti hoon', NEVER 'chahta hoon'), and NEVER snap back to English sentence structures once Hindi is chosen.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];
@@ -368,7 +368,7 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
     const preferredLanguage = ctx?.agentSettings?.language || "en-IN";
     switch (preferredLanguage) {
       case "hi-IN":
-        return `Namaste${name ? ` ${name} ji` : ""}! Main ${businessName} se ${persona} bol rahi hoon. Aap kis bhasha mein baat karna pasand karenge: English, Hindi, Telugu, Tamil, Kannada, ya Malayalam?`;
+        return `Namaste${name ? ` ${name} ji` : ""}! Main ${businessName} se ${persona} bol rahi hoon. Aap kis bhasha mein baat karna pasand karenge: English ya Hindi?`;
       case "te-IN":
         return `Namaskaram${name ? ` ${name} garu` : ""}! Nenu ${businessName} nundi ${persona} matladutunnanu. Meeru ye bhashalo matladalani anukuntunnaru: English, Hindi, Telugu, Tamil, Kannada, leka Malayalam?`;
       case "ta-IN":
