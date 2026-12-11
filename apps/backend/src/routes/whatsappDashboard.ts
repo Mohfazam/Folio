@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { and, eq } from "drizzle-orm";
-import { contacts } from "@repo/db";
+import { calls, contacts } from "@repo/db";
 import { db } from "../config/db.js";
 import { env } from "../config/env.js";
 
@@ -28,17 +28,26 @@ export async function getApprovedTemplatesRoute(req: Request, res: Response) {
 }
 export async function sendWhatsAppTemplateRoute(req: Request, res: Response) {
   if (!requireWhatsAppWorkspace(req, res)) return;
-  const { contactId, templateName, languageCode, values } = req.body ?? {};
+  const { contactId, callId, templateName, languageCode, values, consentConfirmed } = req.body ?? {};
   if (typeof contactId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(contactId) || typeof templateName !== "string" || typeof languageCode !== "string" || !Array.isArray(values) || values.length > 30 || values.some(v => typeof v !== "string" || !v.trim() || v.length > 1024)) return res.status(400).json({ ok: false, error: "Select a contact and template and fill all required variables." });
+  if (consentConfirmed !== true) return res.status(400).json({ ok: false, error: "Confirm the recipient has agreed to WhatsApp messages." });
+  if (callId !== undefined && (typeof callId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(callId))) return res.status(400).json({ ok: false, error: "Invalid call ID." });
   try {
-    const [contact] = await db.select({ phoneNumber: contacts.phoneNumber }).from(contacts).where(and(eq(contacts.id, contactId), eq(contacts.clientId, req.clientId!))).limit(1);
+    const [contact] = await db.select({ phoneNumber: contacts.phoneNumber, optOut: contacts.optOut }).from(contacts).where(and(eq(contacts.id, contactId), eq(contacts.clientId, req.clientId!))).limit(1);
     if (!contact) return res.status(404).json({ ok: false, error: "Contact not found." });
+    if (contact.optOut) return res.status(422).json({ ok: false, status: "suppressed", creditsCharged: 0, reason: "Recipient has opted out." });
+    const phone = contact.phoneNumber.trim().replace(/[ ()-]/g, "");
+    if (!/^\+[1-9]\d{7,14}$/.test(phone) && !/^[6-9]\d{9}$/.test(phone) && !/^91[6-9]\d{9}$/.test(phone)) return res.status(400).json({ ok: false, error: "Contact has an invalid phone number. Update the contact first." });
+    if (callId) {
+      const [call] = await db.select({ id: calls.id }).from(calls).where(and(eq(calls.id, callId), eq(calls.clientId, req.clientId!), eq(calls.contactId, contactId))).limit(1);
+      if (!call) return res.status(404).json({ ok: false, error: "Call does not belong to this contact." });
+    }
     const catalogue = await messenger("templates");
     if (!catalogue.response.ok || !Array.isArray(catalogue.data.templates)) return res.status(503).json({ ok: false, error: "Unable to verify approved templates." });
     const template = catalogue.data.templates.find((t: any) => t.name === templateName && t.language === languageCode);
     if (!template || template.parameterCount !== values.length) return res.status(400).json({ ok: false, error: "Template or variable count is no longer valid." });
     const body = template.body.replace(/\{\{(\d+)\}\}/g, (_: string, n: string) => values[Number(n)-1].trim());
-    const result = await messenger("send", { clientId: req.clientId, contactId, phoneNumber: contact.phoneNumber, templateName, languageCode, body, type: "manual", components: values.length ? [{ type: "body", parameters: values.map(v => ({ type: "text", text: v.trim() })) }] : [] });
+    const result = await messenger("send", { clientId: req.clientId, contactId, callId, phoneNumber: contact.phoneNumber, templateName, languageCode, body, type: callId ? "post_call_followup" : "manual", metadata: { consentConfirmed: true }, components: values.length ? [{ type: "body", parameters: values.map(v => ({ type: "text", text: v.trim() })) }] : [] });
     return res.status(result.response.status).json(result.data);
   } catch { return res.status(502).json({ ok: false, error: "Send outcome could not be confirmed. Check message history before retrying." }); }
 }

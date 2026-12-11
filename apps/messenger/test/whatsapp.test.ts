@@ -32,6 +32,7 @@ describe("mapMessageTypeToDb", () => {
 
 describe("WhatsApp helpers", () => {
   it("normalizes 10-digit Indian numbers to 91-prefixed digits", () => {
+    assert.equal(normalizeWhatsAppPhone("+4412345678"), "4412345678");
     assert.equal(normalizeWhatsAppPhone("9876543210"), "919876543210");
     assert.equal(normalizeWhatsAppPhone("+91 98765-43210"), "919876543210");
   });

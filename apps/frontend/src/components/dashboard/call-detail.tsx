@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { whatsappPreviewEnabled } from "@/lib/config/messaging";
+import { CallWhatsAppFollowup } from "./messaging/call-whatsapp-followup";
 import { smsEnabled } from "@/lib/features";
 import { CallMessagesPanel } from "./messages-dashboard";
 import { CallTranscript } from "./call-transcript";
@@ -310,6 +312,7 @@ export function CallDetailView({
 
               <CallTranscript key={call.id} callId={call.id} initialTranscript={call.initialTranscript} />
             </section>
+            {whatsappPreviewEnabled && call.contactId && <CallWhatsAppFollowup callId={call.id} contactId={call.contactId} />}
             {smsEnabled && <CallMessagesPanel callId={call.id} contactId={call.contactId} phoneNumber={call.phoneNumber} />}
           </section>
         </div>

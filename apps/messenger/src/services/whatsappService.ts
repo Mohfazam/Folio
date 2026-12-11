@@ -23,7 +23,7 @@ export interface WhatsAppTemplateComponent {
  */
 export function normalizeWhatsAppPhone(phone: string): string {
   const digits = phone.replace(/[^\d]/g, "");
-  if (digits.length === 10) {
+  if (!phone.trim().startsWith("+") && digits.length === 10) {
     return `91${digits}`;
   }
   return digits;
@@ -85,14 +85,10 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
     }
 
     const messageId = data?.messages?.[0]?.id || "";
-    if (typeof messageId !== "string" || !messageId) return { status: "failed", providerMessageId: "", error: "Meta response did not confirm a message ID." };
+    if (typeof messageId !== "string" || !messageId) throw new Error("Meta response did not confirm a message ID.");
     return { status: "sent", providerMessageId: messageId };
-  } catch (err: any) {
-    return {
-      status: "failed",
-      providerMessageId: "",
-      error: err?.message || "Network error calling Meta WhatsApp Cloud API",
-    };
+  } catch {
+    throw new Error("WhatsApp send outcome unknown. Check history before retrying.");
   }
 }
 
