@@ -27,7 +27,7 @@ export function MessagingShell() {
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const [offset, setOffset] = useState(0);
-  const query = useQuery({ queryKey: ["whatsapp-preview", offset], queryFn: () => fetchDashboardApi<{ messages: Message[]; total: number }>(`/messages/whatsapp?limit=100&offset=${offset}`) });
+  const query = useQuery({ queryKey: ["whatsapp-preview", offset], refetchInterval: 10000, queryFn: () => fetchDashboardApi<{ messages: Message[]; total: number }>(`/messages/whatsapp?limit=100&offset=${offset}`) });
   const groups = groupMessages(query.data?.messages ?? []);
   const filtered = groups.filter(group => group.phone.toLowerCase().includes(search.toLowerCase()) || group.messages.some(message => message.body?.toLowerCase().includes(search.toLowerCase())));
   const active = filtered.find(group => group.key === selected);

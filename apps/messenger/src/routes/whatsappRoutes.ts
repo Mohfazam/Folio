@@ -59,7 +59,7 @@ whatsappRouter.post("/webhook", async (req: Request, res: Response) => {
         if (!value || !clientId || !env.whatsappEnabled || !env.whatsappPhoneNumberId || value.metadata?.phone_number_id !== env.whatsappPhoneNumberId) continue;
         for (const event of Array.isArray(value.statuses) ? value.statuses : []) {
           if (!["sent", "delivered", "read", "failed"].includes(event.status)) continue;
-          await backendApi.recordWhatsAppEvent({ clientId, kind: "status", id: event.id, status: event.status, timestamp: event.timestamp });
+          await backendApi.recordWhatsAppEvent({ clientId, kind: "status", id: event.id, status: event.status, timestamp: event.timestamp, callbackId: event.biz_opaque_callback_data });
         }
         for (const msg of Array.isArray(value.messages) ? value.messages : []) {
           if (typeof msg.from !== "string" || !/^[1-9]\d{7,14}$/.test(msg.from)) continue;

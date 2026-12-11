@@ -85,9 +85,10 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
         payload.phoneNumber,
         payload.templateName,
         payload.languageCode || "en",
-        payload.components || []
+        payload.components || [],
+        messageId
       )
-    : await sendWhatsAppText(payload.phoneNumber, (payload.body || "").trim());
+    : await sendWhatsAppText(payload.phoneNumber, (payload.body || "").trim(), false, messageId);
 
   const creditsCharged = sendResult.status === "failed" ? 0 : 1;
   await backendApi.settleWhatsApp({ clientId: payload.clientId, messageId, status: sendResult.status, providerMessageId: sendResult.providerMessageId, errorMessage: sendResult.error });

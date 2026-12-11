@@ -38,7 +38,7 @@ export function verifyWhatsAppWebhookSignature(
   appSecret: string = env.whatsappAppSecret
 ): boolean {
   if (!appSecret) return false;
-  if (!signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
+  if (!signatureHeader || !/^sha256=[a-f0-9]{64}$/i.test(signatureHeader)) return false;
 
   const expected = crypto
     .createHmac("sha256", appSecret)
@@ -80,6 +80,7 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
 
     const data = (await res.json()) as any;
     if (!res.ok) {
+      if (res.status >= 500 || res.status === 408) throw new Error("Ambiguous provider response");
       const errMsg = data?.error?.message || `Meta Graph API error (${res.status})`;
       return { status: "failed", providerMessageId: "", error: errMsg };
     }
@@ -98,10 +99,12 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
 export async function sendWhatsAppText(
   toNumber: string,
   body: string,
-  previewUrl = false
+  previewUrl = false,
+  callbackId?: string
 ): Promise<WhatsAppSendResult> {
   return postWhatsAppGraphApi({
     messaging_product: "whatsapp",
+    ...(callbackId ? { biz_opaque_callback_data: callbackId } : {}),
     recipient_type: "individual",
     to: normalizeWhatsAppPhone(toNumber),
     type: "text",
@@ -119,10 +122,12 @@ export async function sendWhatsAppTemplate(
   toNumber: string,
   templateName: string,
   languageCode = "en",
-  components: WhatsAppTemplateComponent[] = []
+  components: WhatsAppTemplateComponent[] = [],
+  callbackId?: string
 ): Promise<WhatsAppSendResult> {
   return postWhatsAppGraphApi({
     messaging_product: "whatsapp",
+    ...(callbackId ? { biz_opaque_callback_data: callbackId } : {}),
     recipient_type: "individual",
     to: normalizeWhatsAppPhone(toNumber),
     type: "template",

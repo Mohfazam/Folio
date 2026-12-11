@@ -47,5 +47,7 @@ describe("WhatsApp helpers", () => {
     assert.equal(verifyWhatsAppWebhookSignature(body, sig, ""), false);
     assert.equal(verifyWhatsAppWebhookSignature(body + " ", sig, secret), false);
     assert.equal(verifyWhatsAppWebhookSignature(body, "sha256=bad", secret), false);
+    assert.equal(verifyWhatsAppWebhookSignature(body, sig + "zz", secret), false);
+    assert.equal(verifyWhatsAppWebhookSignature(body, sig + "a", secret), false);
   });
 });
