@@ -6,7 +6,7 @@ import {
 } from "../services/whatsappMessengerService.js";
 import { verifyWhatsAppWebhookSignature } from "../services/whatsappService.js";
 
-export const whatsappRouter = Router();
+export const whatsappRouter: Router = Router();
 
 function requireInternalSecret(req: Request, res: Response, next: () => void) {
   const secret = req.headers["x-internal-secret"] as string | undefined;
