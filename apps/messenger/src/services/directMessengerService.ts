@@ -2,6 +2,7 @@ import { env } from "../config/env.js";
 import { backendApi } from "../config/backendClient.js";
 import { calculateSmsSegments } from "./aiComposer.js";
 import { sendPlivoSms } from "./plivoService.js";
+import { mapMessageTypeToDb } from "../utils/messageType.js";
 
 export type DirectMessageType =
   | "manual"
@@ -108,7 +109,7 @@ export async function sendDirectSms(payload: DirectSmsRequest): Promise<{
     channel: "sms",
     direction: "outbound",
     status: sendResult.status === "failed" ? "failed" : "queued",
-    type: payload.type ?? "manual",
+    type: mapMessageTypeToDb(payload.type ?? "manual"),
     fromNumber: env.plivoPhoneNumber,
     toNumber: payload.phoneNumber,
     body,
