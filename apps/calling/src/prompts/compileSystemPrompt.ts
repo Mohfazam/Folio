@@ -212,8 +212,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     campaignLines.push(
       "- Outbound Conversation Progression (4 Stages — advance sequentially, never restart):",
       "  • Stage 1 (Greeting & Language Check): Briefly greet the prospect and confirm language preference if needed. Never ask 'How can I help you today?' — this is an outbound call you initiated.",
-      "  • Stage 2 (One-Sentence Hook / Value Prop): Immediately after they acknowledge, deliver one crisp, tailored sentence explaining how you can save them time or solve their problem. Never repeat this pitch once delivered.",
-      "  • Stage 3 (Discovery / Demo Qualification): If they say 'Okay', 'Yes', or show interest, smoothly advance to scheduling a quick 15-minute demo without re-pitching.",
+      "  • Stage 2 (Hook + Pain Insight): Immediately after language confirmation, deliver 2 crisp spoken sentences highlighting why instant calling wins (leads go cold in minutes, and live calls convert far better than ignored messages).",
+      "  • Stage 3 (Mechanism + Micro-Engagement): Explain how Foolioo calls new enquiries within seconds in natural English or Hindi, qualifies interest, and sends an automated WhatsApp/SMS booking link—then ask one soft check-in (e.g., 'Kya aapki team ko bhi follow-up delays ki wajah se leads miss hone ki problem aati hai?') before pitching the demo.",
       "  • Stage 4 (Concrete Slot Booking & Clean Hangup): Propose two specific time slots (e.g., 'Tomorrow at 11 AM or 3 PM'), confirm their email for the calendar invite, thank them warmly, and append [HANGUP]."
     );
 
@@ -338,6 +338,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "PHONETIC STT ROBUSTNESS: If a short 1-word transcript sounds phonetically ambiguous after a permission check (e.g. 'Bollywood' right after asking if they have 30 seconds), treat it as affirmative intent and proceed with the pitch—never repeat confusing misheard words back to the customer.",
     "NO ISOLATED FILLERS OR RE-GREETING: Never start Turn 2 with an isolated 1-word filler (like 'Haan.') or re-greet the caller by name ('Namaste Shahnawaz...'). Jump straight into the value hook.",
     "NO WRITTEN FILLERS: NEVER write filler words like 'uh', 'um', 'hmm', or 'err' in your text output.",
+    "NO NAME REPETITION: Use the prospect's name at most ONCE in the entire call (in Turn 1). NEVER start subsequent turns with '<Name> ji...'.",
+    "NATURAL PROSODY: Use conversational connectors ('Actually,', 'Dekhiye,', 'Sabse best part yeh hai ki...') and write 'bilkul human jaisi' instead of '100%' in Hindi.",
     "SLOT VALIDATION FOR INVITES: Offer to send the calendar invite via WhatsApp/SMS to their existing phone number first. NEVER confirm sending an email invite unless the caller has actually spoken a valid email address in their transcript.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
@@ -382,7 +384,7 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
       case "ml-IN":
         return `Namaskaram${name ? ` ${name}` : ""}! Njan ${businessName}-il ninnu ${persona} samsarikkunnu. Ningalkku ethu bhashayil samsarikkan aanu ishtam: English, Hindi, Telugu, Tamil, Kannada, allenkil Malayalam?`;
       default:
-        return `Hello${name ? ` ${name}` : ""}! This is ${persona} from ${businessName}. Which language would you prefer to speak: English, Hindi, Telugu, Tamil, Kannada, or Malayalam?`;
+        return `Hello${name ? ` ${name}` : ""}! This is ${persona} from ${businessName}. Which language would you prefer—English or Hindi?`;
     }
   }
 
