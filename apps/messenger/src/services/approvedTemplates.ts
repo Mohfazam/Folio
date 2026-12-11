@@ -1,6 +1,6 @@
 import { env } from "../config/env.js";
 
-export type ApprovedTemplate = { name: string; language: string; body: string; parameterCount: number };
+export type ApprovedTemplate = { name: string; language: string; body: string; parameterCount: number; status: "APPROVED"; category?: string };
 
 // Phase 2 supports positional text-only body templates. Other component types
 // require their own composer and must not be silently dropped.
@@ -12,7 +12,7 @@ export function parseApprovedTemplate(value: any): ApprovedTemplate | null {
   const indexes = [...body.matchAll(/\{\{(\d+)\}\}/g)].map(m => Number(m[1]));
   const parameterCount = Math.max(0, ...indexes);
   if (parameterCount > 30 || indexes.some(i => i < 1) || new Set(indexes).size !== parameterCount || /\{\{|\}\}/.test(body.replace(/\{\{\d+\}\}/g, ""))) return null;
-  return { name: value.name, language: value.language, body, parameterCount };
+  return { name: value.name, language: value.language, body, parameterCount, status: "APPROVED", ...(typeof value.category === "string" ? { category: value.category } : {}) };
 }
 
 export async function listApprovedTemplates(): Promise<ApprovedTemplate[]> {
@@ -22,7 +22,7 @@ export async function listApprovedTemplates(): Promise<ApprovedTemplate[]> {
   let after: string | undefined;
   for (let page = 0; page < 20; page++) {
     const url = new URL(`https://graph.facebook.com/${env.whatsappApiVersion}/${account}/message_templates`);
-    url.searchParams.set("fields", "name,language,status,components,parameter_format");
+    url.searchParams.set("fields", "name,language,status,category,components,parameter_format");
     url.searchParams.set("limit", "100");
     if (after) url.searchParams.set("after", after);
     const response = await fetch(url, { headers: { Authorization: `Bearer ${env.whatsappAccessToken}` }, signal: AbortSignal.timeout(8000) });
