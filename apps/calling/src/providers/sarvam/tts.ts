@@ -24,7 +24,7 @@ export interface TextToSpeechOptions {
 }
 
 function normalizePace(value: number | undefined): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1.15;
   return Math.max(0.5, Math.min(2, value));
 }
 
