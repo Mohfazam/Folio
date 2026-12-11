@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { smsEnabled } from "@/lib/features";
 import { CallMessagesPanel } from "./messages-dashboard";
 import { CallTranscript } from "./call-transcript";
 import { CallRecordingPlayer } from "./call-recording-player";
@@ -309,7 +310,7 @@ export function CallDetailView({
 
               <CallTranscript key={call.id} callId={call.id} initialTranscript={call.initialTranscript} />
             </section>
-            <CallMessagesPanel callId={call.id} contactId={call.contactId} phoneNumber={call.phoneNumber} />
+            {smsEnabled && <CallMessagesPanel callId={call.id} contactId={call.contactId} phoneNumber={call.phoneNumber} />}
           </section>
         </div>
 

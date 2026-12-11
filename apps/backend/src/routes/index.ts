@@ -1,4 +1,4 @@
-import { Router, type Express } from "express";
+import { Router, type Express, type RequestHandler } from "express";
 import {
   requireAuth,
   requireClientAdmin,
@@ -185,17 +185,24 @@ export function registerRoutes(app: Express) {
   api.post("/calls/sync-recordings", requireClientAdmin, syncAllPlivoRecordingsRoute);
   api.get("/calls/live", getLiveCallsRoute);
   api.get("/calls/:id/transcript", requireOwnedResource("calls"), getCallTranscriptRoute);
-  api.get("/calls/:id/messages", requireOwnedResource("calls"), getCallMessagesRoute);
+  const requireSmsEnabled: RequestHandler = (_req, res, next) => {
+    if (process.env.FEATURE_SMS_ENABLED !== "true") {
+      res.status(404).json({ ok: false, error: "Messaging is currently unavailable" });
+      return;
+    }
+    next();
+  };
+  api.get("/calls/:id/messages", requireSmsEnabled, requireOwnedResource("calls"), getCallMessagesRoute);
   api.get("/calls/:id/recording/stream", requireOwnedResource("calls"), streamCallRecordingRoute);
   api.get("/calls/:id/recording", requireOwnedResource("calls"), getCallRecordingRoute);
   api.get("/calls/:id", requireOwnedResource("calls"), getCallByIdRoute);
 
-  api.get("/messages", getMessagesRoute);
-  api.post("/messages/send", requireClientAdmin, sendDirectMessageRoute);
-  api.post("/messages/campaign", requireClientAdmin, sendCampaignMessagesRoute);
-  api.get("/messages/opt-outs", getMessageOptOutsRoute);
-  api.post("/messages/opt-outs", requireClientAdmin, addMessageOptOutRoute);
-  api.delete("/messages/opt-outs/:id", requireClientAdmin, deleteMessageOptOutRoute);
+  api.get("/messages", requireSmsEnabled, getMessagesRoute);
+  api.post("/messages/send", requireSmsEnabled, requireClientAdmin, sendDirectMessageRoute);
+  api.post("/messages/campaign", requireSmsEnabled, requireClientAdmin, sendCampaignMessagesRoute);
+  api.get("/messages/opt-outs", requireSmsEnabled, getMessageOptOutsRoute);
+  api.post("/messages/opt-outs", requireSmsEnabled, requireClientAdmin, addMessageOptOutRoute);
+  api.delete("/messages/opt-outs/:id", requireSmsEnabled, requireClientAdmin, deleteMessageOptOutRoute);
 
   api.get("/follow-ups", getFollowUpsRoute);
   api.post("/follow-ups", requireClientAdmin, createFollowUpRoute);

@@ -34,6 +34,9 @@ export async function sendPlivoSms(
   body: string,
   options?: string | SendSmsOptions
 ): Promise<SendSmsResult> {
+  if (process.env.FEATURE_SMS_ENABLED !== "true") {
+    return { providerMessageId: "", status: "failed", numSegments: calculateSmsSegments(body), error: "SMS is currently disabled" };
+  }
   const client = getPlivo();
   const opts: SendSmsOptions = typeof options === "string" ? { fromNumber: options } : (options ?? {});
   const from = opts.fromNumber || env.plivoPhoneNumber;

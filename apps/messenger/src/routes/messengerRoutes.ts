@@ -7,6 +7,15 @@ import { sendCampaignSmsBatch, sendDirectSms } from "../services/directMessenger
 
 export const messengerRouter: RouterType = Router();
 
+// Keep callbacks active while blocking new outbound SMS jobs.
+function requireSmsEnabled(_req: Request, res: Response, next: () => void) {
+  if (process.env.FEATURE_SMS_ENABLED !== "true") {
+    res.status(503).json({ ok: false, error: "SMS is currently disabled" });
+    return;
+  }
+  next();
+}
+
 // Internal authentication middleware
 function requireInternalSecret(req: Request, res: Response, next: () => void) {
   const secret = req.headers["x-internal-secret"];
@@ -21,7 +30,7 @@ function requireInternalSecret(req: Request, res: Response, next: () => void) {
  * Internal endpoint triggered by the backend when a call concludes with interest
  * or requested information.
  */
-messengerRouter.post("/post-call", requireInternalSecret, async (req: Request, res: Response) => {
+messengerRouter.post("/post-call", requireInternalSecret, requireSmsEnabled, async (req: Request, res: Response) => {
   try {
     const { callId, clientId, contactId, phoneNumber } = req.body;
     if (!callId || !clientId || !contactId || !phoneNumber) {
@@ -44,7 +53,7 @@ messengerRouter.post("/post-call", requireInternalSecret, async (req: Request, r
  * POST /api/messenger/send
  * Internal endpoint for 1:1 direct SMS (manual follow-ups, reminders, transactional, OTP).
  */
-messengerRouter.post("/send", requireInternalSecret, async (req: Request, res: Response) => {
+messengerRouter.post("/send", requireInternalSecret, requireSmsEnabled, async (req: Request, res: Response) => {
   try {
     const { clientId, phoneNumber, body } = req.body ?? {};
     if (!clientId || !phoneNumber || !body || typeof body !== "string" || !body.trim()) {
@@ -64,7 +73,7 @@ messengerRouter.post("/send", requireInternalSecret, async (req: Request, res: R
  * POST /api/messenger/campaign
  * Internal endpoint for campaign / bulk SMS dispatch.
  */
-messengerRouter.post("/campaign", requireInternalSecret, async (req: Request, res: Response) => {
+messengerRouter.post("/campaign", requireInternalSecret, requireSmsEnabled, async (req: Request, res: Response) => {
   try {
     const { clientId, bodyTemplate, recipients } = req.body ?? {};
     if (!clientId || !bodyTemplate || !Array.isArray(recipients) || recipients.length === 0) {

@@ -64,6 +64,7 @@ function messengerHeaders(): Record<string, string> {
  * and send a contextual AI follow-up SMS.
  */
 export async function triggerPostCallMessage(payload: PostCallMessengerPayload): Promise<void> {
+  if (process.env.FEATURE_SMS_ENABLED !== "true") return;
   const targetUrl = messengerUrl("/api/messenger/post-call");
   try {
     const res = await fetch(targetUrl, {

@@ -1,7 +1,9 @@
+import { smsEnabled } from "@/lib/features";
 import { NextResponse } from "next/server";
 import { getDashboardAuthContext } from "./dashboard-request";
 
 export async function proxyMessages(request: Request, path: string) {
+  if (!smsEnabled) return NextResponse.json({ ok: false, error: "Messaging is currently unavailable" }, { status: 404 });
   const auth = await getDashboardAuthContext();
   if (!auth) return NextResponse.json({ ok: false, error: "You must be signed in" }, { status: 401 });
   const base = (process.env.BACKEND_API_URL?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:4000").replace(/\/+$/, "");
