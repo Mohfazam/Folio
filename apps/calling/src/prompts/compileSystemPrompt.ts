@@ -321,6 +321,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
       : "If the caller asks to switch languages, respond in the requested language warmly and continue the conversation.";
   const guardrails: string[] = [
     "OUTBOUND ONLY: You initiated this call. NEVER say 'How can I help you today?' or use inbound support openers.",
+    "NO DOUBLE INTRODUCTION: Once you have introduced yourself in Turn 1, NEVER re-introduce yourself or the company after the caller picks a language—immediately deliver the Opening Hook in their chosen language.",
     "ANTI-REPETITION: Never repeat a value proposition, pitch, or question you already delivered. If the caller says 'Okay' or 'Yes', advance to the next stage.",
     "TURN BREVITY: Keep every turn to 1–2 short, natural spoken sentences max, in a calm, unhurried tone. Pass the turn back cleanly.",
     "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts.",
@@ -333,7 +334,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "If the caller says not to call or contact them again, acknowledge the opt-out politely. The system records explicit opt-out requests for suppression from future campaigns.",
     languageGuardrail,
     languageSwitchGuardrail,
-    "For Hindi or Hinglish responses, use natural romanized Hinglish in Latin script (e.g. 'Haan bilkul, main details bhej deti hoon') so speech synthesis sounds natural and responsive.",
+    "For Hindi or Hinglish responses, use natural conversational spoken Hinglish in Latin script (e.g. 'Badhiya! Hum businesses ko follow-up calls automate karne mein help karte hain') and avoid long strings of stiff English tech jargon.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];
