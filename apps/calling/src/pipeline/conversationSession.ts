@@ -107,7 +107,8 @@ export function createConversationSession(
   let sttReconnectTimer: NodeJS.Timeout | null = null;
   let pendingSttFailure: { message: string; session?: SttSession } | null = null;
   let sttConnectedOnce = false;
-  const CALL_CONNECT_BARGE_IN_GRACE_MS = 1800;
+  const CALL_CONNECT_BARGE_IN_GRACE_MS = 2000;
+  const POST_TTS_ECHO_TAIL_MS = 300;
   let greetingStarted = false;
   let greetingDelivered = false;
   const stageFlags = {
@@ -168,7 +169,7 @@ export function createConversationSession(
   }
 
   function isAgentSpeaking(): boolean {
-    return Date.now() < agentSpeakingUntil;
+    return Date.now() < agentSpeakingUntil + POST_TTS_ECHO_TAIL_MS;
   }
 
   function playAgentAudio(audio: Buffer): void {
@@ -884,8 +885,10 @@ export function createConversationSession(
           silenceWatchdog?.pause(2500);
           // Do not barge-in before the opening greeting has actually started playing
           if (!greetingDelivered) return;
-          // Ignore carrier announcements / early "Hello?" during initial 1.8s connect grace window
+          // Ignore carrier announcements / early "Hello?" during initial 2.0s connect grace window
           if (performance.now() - sessionStartTime < CALL_CONNECT_BARGE_IN_GRACE_MS) return;
+          // Gate barge-in while TTS audio is actively playing (+ 300ms echo tail) to prevent self-interruption
+          if (isAgentSpeaking()) return;
           const trimmed = text?.trim();
           if (!trimmed || isNoiseOrFiller(trimmed) || isCarrierAnnouncement(trimmed)) return;
           if (!turnInProgress && !isAgentSpeaking()) return;
