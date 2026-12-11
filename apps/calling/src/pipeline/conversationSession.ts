@@ -109,6 +109,17 @@ export function createConversationSession(
   let sttConnectedOnce = false;
   let greetingStarted = false;
   let greetingDelivered = false;
+  const stageFlags = {
+    greeting_sent: false,
+    language_confirmed: false,
+    pitch_delivered: false,
+    booking_proposed: false,
+    slot_confirmed: false,
+  };
+
+  function isCarrierAnnouncement(text: string): boolean {
+    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|recorded for quality|press \d+ to)\b/i.test(text);
+  }
   let consecutiveModelFailures = 0;
   let currentLanguage = normalizeLanguageCode(options?.language ?? options?.sessionState?.language);
   const speaker = options?.speaker ?? options?.sessionState?.voiceId ?? "priya";
@@ -391,6 +402,7 @@ export function createConversationSession(
       utterance = { text: greetingText, audioBytes: audio.length, historyEntry: entry };
       options?.sessionState?.addAssistantTurn(greetingText);
       greetingDelivered = true;
+      stageFlags.greeting_sent = true;
       conversationalEngine.markIntroCompleted();
       conversationalEngine.setLastAssistantReply(greetingText);
       const greetingDurationMs = Math.round((audio.length / 8000) * 1000);
@@ -891,6 +903,16 @@ export function createConversationSession(
           silenceWatchdog?.registerSpeech();
           const finalTrimmed = text?.trim() || "";
           if (!finalTrimmed || isNoiseOrFiller(finalTrimmed)) {
+            return;
+          }
+
+          if (isCarrierAnnouncement(finalTrimmed)) {
+            console.log(`${tag} 🔇 Ignored carrier announcement: "${finalTrimmed}"`);
+            return;
+          }
+
+          if (!greetingStarted && !greetingDelivered) {
+            console.log(`${tag} 🔇 Ignored pre-greeting audio: "${finalTrimmed}"`);
             return;
           }
 
