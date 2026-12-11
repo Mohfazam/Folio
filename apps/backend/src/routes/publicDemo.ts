@@ -290,7 +290,7 @@ export async function createPublicDemoRoute(
         };
       }
 
-      // Enforce one request per phone number every 24 hours.
+      // Enforce one request per phone number every hour.
       const cutoff = new Date(Date.now() - PHONE_COOLDOWN_MS);
 
       if (!isLocalPublicDemoDevelopmentRequest(req)) {
