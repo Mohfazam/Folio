@@ -33,10 +33,10 @@ export interface SttSession {
  */
 function vadSettings() {
   return {
-    threshold: process.env.STT_VAD_THRESHOLD?.trim() || "0.20",
-    min_speech_duration_ms: process.env.STT_MIN_SPEECH_MS?.trim() || "80",
+    threshold: process.env.STT_VAD_THRESHOLD?.trim() || "0.45",
+    min_speech_duration_ms: process.env.STT_MIN_SPEECH_MS?.trim() || "150",
     prefix_padding_ms: process.env.STT_PREFIX_PADDING_MS?.trim() || "300",
-    silence_duration_ms: process.env.STT_SILENCE_MS?.trim() || "500",
+    silence_duration_ms: process.env.STT_SILENCE_MS?.trim() || "550",
   };
 }
 
