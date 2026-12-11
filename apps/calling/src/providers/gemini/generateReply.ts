@@ -21,7 +21,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
   "ml-IN": "Malayalam",
 };
 
-function buildSystemInstruction(lockedLanguage?: string): string {
+export function buildSystemInstruction(lockedLanguage?: string): string {
   const isLocked = Boolean(lockedLanguage && lockedLanguage !== "auto");
   const langLabel = lockedLanguage ? (LANGUAGE_LABELS[lockedLanguage] ?? lockedLanguage) : "";
 
