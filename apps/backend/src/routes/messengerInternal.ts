@@ -89,6 +89,39 @@ messengerInternalRouter.get("/credits/check", async (req: Request, res: Response
   }
 });
 
+// Reserve before contacting Meta. A sending row is a durable record of an
+// ambiguous attempt; never automatically resend or release it on a timeout.
+messengerInternalRouter.post("/whatsapp/reserve", async (req: Request, res: Response) => {
+  const { clientId, contactId, callId, templateId, fromNumber, toNumber, body, type, metadata } = req.body ?? {};
+  const storedType = normalizeStoredMessageType(type, "outbound");
+  if (!clientId || clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID || !fromNumber || !toNumber || !body || !storedType) return res.sendStatus(400);
+  try {
+    const id = await db.transaction(async tx => {
+      const [reserved] = await tx.update(clients).set({ creditsReservedThisCycle: sql`${clients.creditsReservedThisCycle} + 1` }).where(and(eq(clients.id, clientId), sql`${clients.creditsUsedThisCycle} + ${clients.creditsReservedThisCycle} < ${clients.monthlyCreditsAllowance}`)).returning({ id: clients.id });
+      if (!reserved) return null;
+      const [row] = await tx.insert(messages).values({ clientId, contactId: contactId || null, callId: callId || null, templateId: templateId || null, channel: "whatsapp", direction: "outbound", status: "sending", type: storedType, fromNumber, toNumber, body, metadata: { ...metadata, whatsappReservation: true, creditsCharged: 0 } }).returning({ id: messages.id });
+      return row.id;
+    });
+    return res.json({ ok: true, messageId: id });
+  } catch (err) { console.error("[whatsapp] reservation failed", err); return res.sendStatus(500); }
+});
+
+messengerInternalRouter.post("/whatsapp/settle", async (req: Request, res: Response) => {
+  const { clientId, messageId, status, providerMessageId, errorMessage } = req.body ?? {};
+  if (!clientId || clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID || !messageId || !["sent", "failed"].includes(status) || (status === "sent" && !providerMessageId)) return res.sendStatus(400);
+  try {
+    const settled = await db.transaction(async tx => {
+      // Lock the client first, matching the reservation lock order.
+      await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId)).for("update");
+      const [row] = await tx.update(messages).set({ status, providerMessageId: providerMessageId || null, errorMessage: errorMessage || null, sentAt: status === "sent" ? new Date() : null, failedAt: status === "failed" ? new Date() : null, updatedAt: new Date(), metadata: sql`coalesce(${messages.metadata}, '{}'::jsonb) || jsonb_build_object('whatsappReservation', false, 'creditsCharged', ${status === "sent" ? 1 : 0}::int)` }).where(and(eq(messages.id, messageId), eq(messages.clientId, clientId), eq(messages.channel, "whatsapp"), eq(messages.status, "sending"), sql`${messages.metadata}->>'whatsappReservation' = 'true'`)).returning({ id: messages.id });
+      if (!row) return false;
+      await tx.update(clients).set({ creditsReservedThisCycle: sql`greatest(0, ${clients.creditsReservedThisCycle} - 1)`, creditsUsedThisCycle: sql`${clients.creditsUsedThisCycle} + ${status === "sent" ? 1 : 0}` }).where(eq(clients.id, clientId));
+      return true;
+    });
+    return res.status(settled ? 200 : 409).json({ ok: settled });
+  } catch (err) { console.error("[whatsapp] settlement failed", err); return res.sendStatus(500); }
+});
+
 /**
  * GET /api/internal/messenger/messages/by-call/:callId
  * Idempotency lookup for post-call follow-up SMS.

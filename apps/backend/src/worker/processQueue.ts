@@ -1,6 +1,6 @@
 import { eq, lte, sql, and, asc, isNull, inArray, or } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { callQueue, clients, contacts, campaigns, businessProfiles, knowledgeBaseEntries } from "@repo/db";
+import { callQueue, clients, contacts, messages, campaigns, businessProfiles, knowledgeBaseEntries } from "@repo/db";
 import { env } from "../config/env.js";
 import { getWorkspaceAgentRuntimeSettings, isFooliooSystemContact } from "../services/workspaceConfiguration.js";
 
@@ -298,20 +298,24 @@ async function recoverExpiredQueueClaims() {
   // Self-heal ghost credit reservations:
   // Reconcile clients whose creditsReservedThisCycle doesn't match active in_progress queue entries
   try {
-    await db.execute(sql`
+    await db.transaction(async tx => {
+      // Serialize with WhatsApp reserve/settle before taking the count snapshot.
+      const previewClient = process.env.WHATSAPP_PREVIEW_CLIENT_ID;
+      if (previewClient) await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, previewClient)).for("update");
+    await tx.execute(sql`
       UPDATE ${clients} c
       SET "credits_reserved_this_cycle" = COALESCE((
         SELECT SUM("reserved_credits")::int
         FROM ${callQueue} q
         WHERE q."client_id" = c."id" AND q."status" = 'in_progress'
-      ), 0)
-      WHERE c."credits_reserved_this_cycle" > 0
-        AND c."credits_reserved_this_cycle" != COALESCE((
+      ), 0) + (SELECT count(*)::int FROM ${messages} m WHERE m.client_id = c.id AND m.channel = 'whatsapp' AND m.status = 'sending' AND m.metadata->>'whatsappReservation' = 'true')
+      WHERE c."credits_reserved_this_cycle" != COALESCE((
           SELECT SUM("reserved_credits")::int
           FROM ${callQueue} q
           WHERE q."client_id" = c."id" AND q."status" = 'in_progress'
-        ), 0)
+        ), 0) + (SELECT count(*)::int FROM ${messages} m WHERE m.client_id = c.id AND m.channel = 'whatsapp' AND m.status = 'sending' AND m.metadata->>'whatsappReservation' = 'true')
     `);
+    });
   } catch (reconcileErr) {
     console.warn("[worker] Ghost credit reservation reconciliation notice:", reconcileErr);
   }

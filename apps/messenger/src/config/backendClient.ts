@@ -19,6 +19,17 @@ function backendHeaders(json = false): Record<string, string> {
  * All database and credit operations are forwarded to backend internal endpoints.
  */
 export const backendApi = {
+  async reserveWhatsApp(record: Record<string, unknown>): Promise<string | null> {
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/reserve`, { method: "POST", headers: backendHeaders(true), body: JSON.stringify(record), signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error("WhatsApp reservation outcome unknown");
+    const data = await res.json();
+    if (data.messageId !== null && typeof data.messageId !== "string") throw new Error("Invalid reservation response");
+    return data.messageId;
+  },
+  async settleWhatsApp(record: Record<string, unknown>): Promise<void> {
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/settle`, { method: "POST", headers: backendHeaders(true), body: JSON.stringify(record), signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error("WhatsApp settlement unconfirmed; do not resend");
+  },
   async isWhatsAppWindowOpen(clientId: string, phone: string): Promise<boolean> {
     const query = new URLSearchParams({ clientId, phone });
     const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/window?${query}`, { headers: backendHeaders(), signal: AbortSignal.timeout(5000) });

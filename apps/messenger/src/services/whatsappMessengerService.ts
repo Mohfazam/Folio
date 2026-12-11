@@ -70,19 +70,16 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
     };
   }
 
-  const creditCheck = await backendApi.checkCredits(payload.clientId, 1);
-  if (!creditCheck.allowed) {
-    return {
-      ok: false,
-      status: "suppressed",
-      creditsCharged: 0,
-      reason: `Insufficient credits (required: 1, available: ${creditCheck.creditsRemaining}).`,
-    };
-  }
-
   if (!payload.templateName && !(await backendApi.isWhatsAppWindowOpen(payload.clientId, canonicalPhone))) {
     return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Customer service window closed. Send an approved template instead." };
   }
+  const messageId = await backendApi.reserveWhatsApp({
+    clientId: payload.clientId, contactId: payload.contactId, callId: payload.callId,
+    templateId: payload.templateId, fromNumber: env.whatsappPhoneNumberId || "whatsapp-cloud",
+    toNumber: canonicalPhone, body: payload.body?.trim() || `[Template: ${payload.templateName}]`,
+    type: mapMessageTypeToDb(payload.type ?? "manual"), metadata: payload.metadata,
+  });
+  if (!messageId) return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Insufficient credits." };
   const sendResult = payload.templateName
     ? await sendWhatsAppTemplate(
         payload.phoneNumber,
@@ -93,29 +90,7 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
     : await sendWhatsAppText(payload.phoneNumber, (payload.body || "").trim());
 
   const creditsCharged = sendResult.status === "failed" ? 0 : 1;
-  const loggedBody =
-    payload.body?.trim() || `[Template: ${payload.templateName || "unknown"}]`;
-
-  const messageId = await backendApi.logMessage({
-    clientId: payload.clientId,
-    contactId: payload.contactId ?? null,
-    callId: payload.callId ?? null,
-    templateId: payload.templateId ?? null,
-    channel: "whatsapp",
-    direction: "outbound",
-    status: sendResult.status,
-    type: mapMessageTypeToDb(payload.type ?? "manual"),
-    fromNumber: env.whatsappPhoneNumberId || "whatsapp-cloud",
-    toNumber: canonicalPhone,
-    body: loggedBody,
-    numSegments: 1,
-    creditsCharged,
-    providerMessageId: sendResult.providerMessageId || null,
-    errorMessage: sendResult.error || null,
-    metadata: payload.metadata ?? null,
-  });
-
-  if (!messageId) throw new Error("Message persistence could not be confirmed; do not automatically retry.");
+  await backendApi.settleWhatsApp({ clientId: payload.clientId, messageId, status: sendResult.status, providerMessageId: sendResult.providerMessageId, errorMessage: sendResult.error });
 
   return {
     ok: sendResult.status === "sent",
