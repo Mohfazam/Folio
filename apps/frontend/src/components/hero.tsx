@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getCurrentUser } from "@/lib/supabase/auth";
 import { User } from "@supabase/supabase-js";
@@ -24,7 +25,7 @@ type CallSample = {
   defaultDurationSec: number;
   agentTitle: string;
   callerSubtitle: string;
-  latencyLabel: string;
+
   footerRef: string;
   transcript: TranscriptTurn[];
 };
@@ -34,75 +35,138 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "en",
     label: "English",
     badge: "English",
-    audioSrc: "/samples/hero-sample-call-en.mp3",
-    defaultDurationSec: 55,
-    agentTitle: "Priya · Bright Smile Dental",
-    callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
-    latencyLabel: "230ms latency",
-    footerRef: "Booking B-4-2-8-1 updated",
+    audioSrc: "/samples/hero-sample-call-eng.mp3",
+    defaultDurationSec: 49,
+    agentTitle: "Sarah · Folio",
+    callerSubtitle: "Rahul · Customer Support Automation",
+
+    footerRef: "Demo booked · Tomorrow at 3:00 PM",
     transcript: [
       {
         speaker: "agent",
         language: "English",
         startSec: 0.0,
-        line: "Hello, welcome to Bright Smile Dental, this is Priya speaking. How can I help you today?",
-        meta: "00:00 – 00:06 · tool: greet_caller",
-      },
-      {
-        speaker: "caller",
-        language: "English",
-        startSec: 7.0,
-        line: "Hi, I need to reschedule my dental cleaning appointment scheduled for this Friday.",
-        meta: "00:07 – 00:12 · intent: reschedule",
+        line: "Hi Rahul, this is Sarah from Folio.",
+        meta: "00:00 – 00:01 · outbound introduction",
       },
       {
         speaker: "agent",
         language: "English",
-        startSec: 13.0,
-        line: "Sure, let me pull that up right away. Could you share your booking ID or full name?",
-        meta: "00:13 – 00:18 · tool: lookup_prompt",
-      },
-      {
-        speaker: "caller",
-        language: "English",
-        startSec: 19.0,
-        line: "Yes, it is B-4-2-8-1 under Rahul Sharma.",
-        meta: "00:19 – 00:23 · booking_ref: B-4-2-8-1",
+        startSec: 2.12,
+        line: "You recently enquired about our customer support automation solution.",
+        meta: "00:02 – 00:05 · enquiry: support automation",
       },
       {
         speaker: "agent",
         language: "English",
-        startSec: 24.0,
-        line: "Got it, Rahul. You are booked with Dr. Patel on Friday at 11 AM. When would you like to move it?",
-        meta: "00:24 – 00:31 · tool: get_booking",
+        startSec: 5.76,
+        line: "Is now a good time?",
+        meta: "00:05 – 00:06 · availability check",
       },
       {
         speaker: "caller",
         language: "English",
-        startSec: 32.0,
-        line: "Any time next week works. Is Tuesday afternoon available?",
-        meta: "00:32 – 00:36 · preferred_day: Tue",
+        startSec: 7.48,
+        line: "Yeah, sure. Go ahead.",
+        meta: "00:07 – 00:09 · call accepted",
       },
       {
         speaker: "agent",
         language: "English",
-        startSec: 37.0,
-        line: "Dr. Patel has a 3 PM slot open on Tuesday. Shall I lock that in for you?",
-        meta: "00:37 – 00:42 · slot: Tue 3:00 PM",
+        startSec: 9.66,
+        line: "Great! How are you currently handling your customer enquiries?",
+        meta: "00:09 – 00:12 · discovery: current process",
       },
       {
         speaker: "caller",
         language: "English",
-        startSec: 43.0,
-        line: "Yes, Tuesday at 3 PM works great.",
-        meta: "00:43 – 00:46 · slot_confirmed: Tue 3:00 PM",
+        startSec: 13.88,
+        line: "We have a small support team, but we are struggling to keep up.",
+        meta: "00:13 – 00:17 · challenge: team capacity",
       },
       {
         speaker: "agent",
         language: "English",
-        startSec: 47.0,
-        line: "Done. I have moved your appointment to Tuesday at 3 PM and sent a confirmation SMS to your phone.",
-        meta: "00:47 – 00:55 · Rescheduled · Tue 3:00 PM",
+        startSec: 17.82,
+        line: "I understand. Roughly, how many enquiries do you receive every day?",
+        meta: "00:17 – 00:21 · discovery: enquiry volume",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 22.58,
+        line: "Around 200 to 300 a day.",
+        meta: "00:22 – 00:24 · enquiry volume: 200–300/day",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 24.74,
+        line: "Our solution can handle those repetitive enquiries and reduce the workload on your existing team.",
+        meta: "00:24 – 00:29 · capability: automate repetitive enquiries",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 30.48,
+        line: "Okay, that sounds interesting.",
+        meta: "00:30 – 00:31 · interest: positive",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 31.78,
+        line: "But can it work with our existing CRM?",
+        meta: "00:31 – 00:34 · question: CRM integration",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 34.7,
+        line: "Absolutely.",
+        meta: "00:34 – 00:35 · CRM integration: supported",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 35.48,
+        line: "We can explore integrating with your existing CRM.",
+        meta: "00:35 – 00:38 · next step: explore integration",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 38.34,
+        line: "Would you be available for a quick demo tomorrow at 3pm?",
+        meta: "00:38 – 00:41 · demo proposed: tomorrow at 3:00 PM",
+      },
+      {
+        speaker: "caller",
+        language: "English",
+        startSec: 41.76,
+        line: "Yeah, tomorrow at 3 works for me.",
+        meta: "00:41 – 00:43 · demo confirmed: tomorrow at 3:00 PM",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 44.2,
+        line: "Perfect.",
+        meta: "00:44 – 00:44 · confirmation",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 44.94,
+        line: "You're all set for tomorrow at 3.",
+        meta: "00:44 – 00:46 · demo booked: tomorrow at 3:00 PM",
+      },
+      {
+        speaker: "agent",
+        language: "English",
+        startSec: 46.8,
+        line: "Thanks for your time, Rahul.",
+        meta: "00:46 – 00:48 · call complete",
       },
     ],
   },
@@ -110,232 +174,453 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "hi",
     label: "हिंदी",
     badge: "हिंदी",
-    audioSrc: "/samples/hero-sample-call-hi.mp3",
-    defaultDurationSec: 57,
-    agentTitle: "Priya · Bright Smile Dental",
-    callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
-    latencyLabel: "240ms latency",
-    footerRef: "Booking B-4-2-8-1 updated",
+    audioSrc: "/samples/hero-sample-call-hin.mp3",
+    defaultDurationSec: 47,
+    agentTitle: "Priya · Data Science Course",
+    callerSubtitle: "Rahul · Course Enquiry",
+
+    footerRef: "Counselling session · Tomorrow at 5:00 PM",
     transcript: [
       {
         speaker: "agent",
         language: "हिंदी",
         startSec: 0.0,
-        line: "Hello, Bright Smile Dental mein aapka swagat hai, main Priya bol rahi hoon. Bataiye, main aapki kaise help kar sakti hoon?",
-        meta: "00:00 – 00:06 · tool: greet_caller",
+        line: "Hello Rahul, main Priya bol rahi hoon. Aapne hamare data science course ke liye enquiry ki thi. Kya abhi baat kar sakte hain?",
+        meta: "00:00 – 00:06 · course enquiry",
       },
       {
         speaker: "caller",
         language: "हिंदी",
         startSec: 7.0,
-        line: "Hello, haan, mujhe apni Friday wali appointment reschedule karni hai.",
-        meta: "00:07 – 00:11 · intent: reschedule",
+        line: "Haan ji, bataiye.",
+        meta: "00:07 – 00:07 · call accepted",
       },
       {
         speaker: "agent",
         language: "हिंदी",
-        startSec: 12.0,
-        line: "Sure, main abhi dekhti hoon. Kya aap apna booking ID ya naam bata sakte hain?",
-        meta: "00:12 – 00:16 · tool: lookup_prompt",
+        startSec: 8.8,
+        line: "Achha, aap abhi student hain ya working professional?",
+        meta: "00:08 – 00:11 · discovery: current status",
       },
       {
         speaker: "caller",
         language: "हिंदी",
-        startSec: 17.0,
-        line: "Haan, note kijiye B-4-2-8-1, Rahul Sharma ke naam se hoga.",
-        meta: "00:17 – 00:23 · booking_ref: B-4-2-8-1",
+        startSec: 12.2,
+        line: "Actually main job kar raha hoon, isliye weekends par time nahi milta mere ko.",
+        meta: "00:12 – 00:15 · challenge: weekend availability",
       },
       {
         speaker: "agent",
         language: "हिंदी",
-        startSec: 24.0,
-        line: "Mil gaya Rahul ji, ek minute.",
-        meta: "00:24 – 00:26 · tool: get_booking",
-      },
-      {
-        speaker: "agent",
-        language: "हिंदी",
-        startSec: 26.0,
-        line: "Aapki cleaning hai Dr. Patel ke saath Friday 11 baje.",
-        meta: "00:26 – 00:29 · booking: Fri 11:00 AM",
-      },
-      {
-        speaker: "agent",
-        language: "हिंदी",
-        startSec: 30.0,
-        line: "Kab move karna chahenge?",
-        meta: "00:30 – 00:31 · prompt: target_time",
+        startSec: 15.58,
+        line: "Hamare paas weekend batches bhi hai, jisme live classes aur practical projects included hai.",
+        meta: "00:15 – 00:20 · course: weekend batches",
       },
       {
         speaker: "caller",
         language: "हिंदी",
-        startSec: 32.0,
-        line: "Agle hafte koi bhi time chalega mujhe.",
-        meta: "00:32 – 00:34 · window: next_week",
+        startSec: 20.58,
+        line: "Achha, lekin mere ko coding ka zyada experience to nahi hai, problem to nahi hoti na?",
+        meta: "00:20 – 00:24 · question: coding experience",
+      },
+      {
+        speaker: "agent",
+        language: "हिंदी",
+        startSec: 25.42,
+        line: "Nahi, bilkul nahi. Course basic se shuru hota hai, to previous coding experience zaroori nahi hai.",
+        meta: "00:25 – 00:30 · course: beginner-friendly",
       },
       {
         speaker: "caller",
         language: "हिंदी",
-        startSec: 35.0,
-        line: "Tuesday possible hai kya?",
-        meta: "00:35 – 00:36 · preferred_day: Tue",
+        startSec: 31.22,
+        line: "Achha, to mere ko course ke baare mein aur thode details hona.",
+        meta: "00:31 – 00:34 · request: course details",
       },
       {
         speaker: "agent",
         language: "हिंदी",
-        startSec: 37.0,
-        line: "Tuesday check karti hoon.",
-        meta: "00:37 – 00:38 · tool: check_slots",
-      },
-      {
-        speaker: "agent",
-        language: "हिंदी",
-        startSec: 39.0,
-        line: "Dr. Patel ke saath 3 PM ka slot available hai. Chalega?",
-        meta: "00:39 – 00:42 · slot: Tue 3:00 PM",
+        startSec: 35.02,
+        line: "Sure, kya main kal aapke liye ek free counselling session schedule kar doon?",
+        meta: "00:35 – 00:38 · next step: free counselling",
       },
       {
         speaker: "caller",
         language: "हिंदी",
-        startSec: 44.0,
-        line: "Haan... haan, theek hai, chalega.",
-        meta: "00:44 – 00:45 · slot_confirmed: Tue 3:00 PM",
+        startSec: 38.82,
+        line: "Haan, kal shaam 5 baje ki kar do.",
+        meta: "00:38 – 00:40 · counselling scheduled: tomorrow at 5:00 PM",
       },
       {
         speaker: "agent",
         language: "हिंदी",
-        startSec: 46.0,
-        line: "Tuesday 3 baje book kar diya.",
-        meta: "00:46 – 00:48 · tool: book_appointment",
+        startSec: 42.72,
+        line: "Perfect, aapka session kal shaam 5 baje ke liye confirm hai.",
+        meta: "00:42 – 00:45 · counselling confirmed: tomorrow at 5:00 PM",
       },
       {
         speaker: "agent",
         language: "हिंदी",
-        startSec: 48.0,
-        line: "Aur confirmation aapke phone pe aa jayega.",
-        meta: "00:48 – 00:50 · sms_queued",
-      },
-      {
-        speaker: "agent",
-        language: "हिंदी",
-        startSec: 50.0,
-        line: "Aur kuch help chahiye?",
-        meta: "00:50 – 00:51 · prompt: follow_up",
-      },
-      {
-        speaker: "caller",
-        language: "हिंदी",
-        startSec: 52.0,
-        line: "Nahi, aur kuch nahi. Thanks.",
-        meta: "00:52 – 00:53 · call_state: wrap_up",
-      },
-      {
-        speaker: "agent",
-        language: "हिंदी",
-        startSec: 53.0,
-        line: "Of course, aapka din shubh ho Rahul ji.",
-        meta: "00:53 – 00:57 · Rescheduled · Tue 3:00 PM",
+        startSec: 45.76,
+        line: "Thank you Rahul.",
+        meta: "00:45 – 00:46 · call complete",
       },
     ],
   },
   te: {
-    key: "te",
-    label: "తెలుగు",
-    badge: "తెలుగు",
-    audioSrc: "/samples/hero-sample-call-te.mp3",
-    defaultDurationSec: 55,
-    agentTitle: "Priya · Bright Smile Dental",
-    callerSubtitle: "Rahul Sharma · Dr. Patel Reschedule",
-    latencyLabel: "245ms latency",
-    footerRef: "Booking B-4-2-8-1 updated",
-    transcript: [
-      {
-        speaker: "agent",
-        language: "తెలుగు",
-        startSec: 0.0,
-        line: "Hello, Bright Smile Dental ki swagatham, nenu Priya matladuthunnanu. Meeku ela sahayam cheyagalanu?",
-        meta: "00:00 – 00:06 · tool: greet_caller",
-      },
-      {
-        speaker: "caller",
-        language: "తెలుగు",
-        startSec: 7.0,
-        line: "Hello, naa Friday appointment ni reschedule cheyali.",
-        meta: "00:07 – 00:12 · intent: reschedule",
-      },
-      {
-        speaker: "agent",
-        language: "తెలుగు",
-        startSec: 13.0,
-        line: "Tappakunda, nenu ipude check chesthanu. Mee booking ID leda peru cheppagalara?",
-        meta: "00:13 – 00:18 · tool: lookup_prompt",
-      },
-      {
-        speaker: "caller",
-        language: "తెలుగు",
-        startSec: 19.0,
-        line: "B-4-2-8-1, Rahul Sharma peru meeda untundi.",
-        meta: "00:19 – 00:23 · booking_ref: B-4-2-8-1",
-      },
-      {
-        speaker: "agent",
-        language: "తెలుగు",
-        startSec: 24.0,
-        line: "Dorikindi Rahul garu. Friday 11 AM ki Dr. Patel tho mee appointment undi. Eppatiki marchali?",
-        meta: "00:24 – 00:31 · tool: get_booking",
-      },
-      {
-        speaker: "caller",
-        language: "తెలుగు",
-        startSec: 32.0,
-        line: "Next week lo eppudaina parvaledu. Tuesday afternoon slot unda?",
-        meta: "00:32 – 00:36 · preferred_day: Tue",
-      },
-      {
-        speaker: "agent",
-        language: "తెలుగు",
-        startSec: 37.0,
-        line: "Tuesday 3 PM ki Dr. Patel slot available ga undi. Confirm cheyamantara?",
-        meta: "00:37 – 00:42 · slot: Tue 3:00 PM",
-      },
-      {
-        speaker: "caller",
-        language: "తెలుగు",
-        startSec: 43.0,
-        line: "Avunu, Tuesday 3 PM ki confirm cheyandi.",
-        meta: "00:43 – 00:46 · slot_confirmed: Tue 3:00 PM",
-      },
-      {
-        speaker: "agent",
-        language: "తెలుగు",
-        startSec: 47.0,
-        line: "Tuesday 3 PM ki book chesanu. Confirmation SMS mee phone ki vastundi.",
-        meta: "00:47 – 00:55 · Rescheduled · Tue 3:00 PM",
-      },
-    ],
-  },
+  key: "te",
+  label: "తెలుగు",
+  badge: "తెలుగు",
+  audioSrc: "/samples/hero-sample-call-tel.mp3",
+  defaultDurationSec: 52.23,
+  agentTitle: "Priya · Real Estate Advisor",
+  callerSubtitle: "Rahul · Apartment Enquiry",
+
+  footerRef: "Site visit scheduled · Sunday 11 AM",
+  transcript: [
+    {
+      speaker: "agent",
+      language: "తెలుగు",
+      startSec: 0.0,
+      line: "Hello Rahul garu, namaste. Meeru maa apartment project gurinchi enquiry chesaru kada. Ippudu matladataniki veelundha?",
+      meta: "00:00 – 00:07 · intent: lead_followup",
+    },
+    {
+      speaker: "caller",
+      language: "తెలుగు",
+      startSec: 6.98,
+      line: "Haa, cheppandi.",
+      meta: "00:07 – 00:08 · available_to_talk",
+    },
+    {
+      speaker: "agent",
+      language: "తెలుగు",
+      startSec: 8.90,
+      line: "Meeru 2 BHK kosam chustunnara leka 3 BHK kosam chustunnara?",
+      meta: "00:09 – 00:13 · intent: qualify_lead",
+    },
+    {
+      speaker: "caller",
+      language: "తెలుగు",
+      startSec: 13.22,
+      line: "3 BHK chustunna nenu. Naa budget oka 80 lakhs varaku undi.",
+      meta: "00:13 – 00:17 · budget: ₹80L · 3 BHK",
+    },
+    {
+      speaker: "agent",
+      language: "తెలుగు",
+      startSec: 16.70,
+      line: "Sare sir, mee budget lo 3 BHK flats available unnayi. Project Miyapur daggara undi.",
+      meta: "00:17 – 00:24 · property_match: Miyapur",
+    },
+    {
+      speaker: "caller",
+      language: "తెలుగు",
+      startSec: 23.58,
+      line: "Okay, metro station daggara undha? Inka amenities etla unnayi?",
+      meta: "00:24 – 00:28 · intent: property_details",
+    },
+    {
+      speaker: "agent",
+      language: "తెలుగు",
+      startSec: 28.76,
+      line: "Avunandi, metro station daggaralo undi. Car parking, gym and swimming pool facilities kuda unnayi.",
+      meta: "00:29 – 00:35 · amenities_shared",
+    },
+    {
+      speaker: "caller",
+      language: "తెలుగు",
+      startSec: 35.50,
+      line: "Okay, anni baane unnayi. Oka sari site visit cheyocha?",
+      meta: "00:36 – 00:39 · intent: site_visit",
+    },
+    {
+      speaker: "agent",
+      language: "తెలుగు",
+      startSec: 38.98,
+      line: "Tappakunda sir. Sunday morning eleven ki site visit arrange cheyamantara?",
+      meta: "00:39 – 00:44 · proposed_slot: Sun 11 AM",
+    },
+    {
+      speaker: "caller",
+      language: "తెలుగు",
+      startSec: 44.08,
+      line: "Haa, Sunday eleven ki okay.",
+      meta: "00:44 – 00:46 · slot_confirmed: Sun 11 AM",
+    },
+    {
+      speaker: "agent",
+      language: "తెలుగు",
+      startSec: 46.50,
+      line: "Perfect sir! Mee site visit Sunday morning eleven ki confirm chesanu. Thank you!",
+      meta: "00:47 – 00:52 · Site visit scheduled",
+    },
+  ],
+},
 };
 
 const LANGUAGE_ORDER: LanguageKey[] = ["hi", "en", "te"];
 
-const WAVEFORM_HEIGHTS = [
-  32, 68, 48, 88, 60, 96, 44, 78, 54, 92, 38, 74, 84, 50, 66, 90, 42, 72,
-];
+const PEAK_COUNT = 96;
+const peakCache = new Map<string, number[]>();
+// Set false to compare the solid card without changing any other styling.
+const GLASS_CARD = true;
+const SPEEDS = [1, 1.25, 1.5];
+const TITLES: Record<LanguageKey, string> = {
+  hi: "Education counselling", en: "Customer support automation", te: "Real estate enquiry",
+};
 
-function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number): number {
-  let currentIdx = 0;
-  for (let i = 0; i < transcript.length; i++) {
-    if (sec >= transcript[i].startSec) {
-      currentIdx = i;
-    } else {
-      break;
-    }
-  }
-  return currentIdx;
+function formatTimer(sec: number) {
+  const whole = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-function getVisibleTurnMeta(meta: string): string {
-  return meta.replace(/^[^·]+·\s*/, "");
+function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number) {
+  let index = 0;
+  for (let i = 0; i < transcript.length; i++) {
+    if (transcript[i].startSec > sec) break;
+    index = i;
+  }
+  return index;
+}
+
+function useWaveform(src: string) {
+  const [result, setResult] = useState<{ src: string; peaks: number[] | null; failed?: boolean } | null>(null);
+  useEffect(() => {
+    const cached = peakCache.get(src);
+    if (cached) { setResult({ src, peaks: cached }); return; }
+    const controller = new AbortController();
+    let disposed = false;
+    let context: AudioContext | undefined;
+    async function load() {
+      try {
+        const response = await fetch(src, { signal: controller.signal });
+        if (!response.ok) throw new Error("Audio unavailable");
+        const bytes = await response.arrayBuffer();
+        if (disposed) return;
+        context = new AudioContext();
+        const buffer = await context.decodeAudioData(bytes);
+        const peaks = Array.from({ length: PEAK_COUNT }, (_, i) => {
+          const start = Math.floor(i * buffer.length / PEAK_COUNT);
+          const end = Math.floor((i + 1) * buffer.length / PEAK_COUNT);
+          let peak = 0;
+          for (let c = 0; c < buffer.numberOfChannels; c++) {
+            const channel = buffer.getChannelData(c);
+            for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(channel[j]));
+          }
+          return peak;
+        });
+        const max = Math.max(...peaks, 0.001);
+        const normalized = peaks.map(p => Math.max(0.035, Math.pow(p / max, 0.75)));
+        if (!disposed) { peakCache.set(src, normalized); setResult({ src, peaks: normalized }); }
+      } catch {
+        if (!disposed) setResult({ src, peaks: null, failed: true });
+      } finally {
+        if (context && context.state !== "closed") void context.close().catch(() => {});
+      }
+    }
+    void load();
+    return () => { disposed = true; controller.abort(); };
+  }, [src]);
+  return result?.src === src ? result : null;
+}
+
+function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: LanguageKey; onLanguageChange: (lang: LanguageKey) => void }) {
+  const sample = CALL_SAMPLES[selectedLang];
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(sample.defaultDurationSec);
+  const [speed, setSpeed] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeRef = useRef<HTMLDivElement>(null);
+  const volumeButtonRef = useRef<HTMLButtonElement>(null);
+  const lastVolume = useRef(1);
+  useEffect(() => {
+    if (!volumeOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!volumeRef.current?.contains(event.target as Node)) setVolumeOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setVolumeOpen(false); volumeButtonRef.current?.focus(); }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [volumeOpen]);
+  function changeVolume(next: number) {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = Math.max(0, Math.min(1, next));
+    audio.muted = false;
+    setVolume(audio.volume);
+    setMuted(audio.muted);
+    if (audio.volume > 0) lastVolume.current = audio.volume;
+  }
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [error, setError] = useState("");
+  const pendingSeek = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    // Capture the element now: React may clear the ref before cleanup.
+    const audio = audioRef.current;
+    if (!audio) return;
+    const stop = () => {
+      audio.pause();
+      if (audio.readyState > 0) audio.currentTime = 0;
+      pendingSeek.current = null;
+    };
+    stop();
+    setPlaying(false);
+    setElapsed(0);
+    setEnded(false);
+    setHasPlayed(false);
+    // pagehide handles full-page navigation and browser history caching,
+    // without interrupting playback when switching browser tabs.
+    window.addEventListener("pagehide", stop);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      stop();
+    };
+  }, [pathname]);
+  // Combine consecutive segments from the same speaker into one conversational turn.
+  const turns = useMemo(() => {
+    const grouped: TranscriptTurn[] = [];
+    for (const turn of sample.transcript) {
+      const previous = grouped[grouped.length - 1];
+      if (previous?.speaker === turn.speaker) previous.line += ` ${turn.line}`;
+      else grouped.push({ ...turn });
+    }
+    return grouped;
+  }, [sample]);
+  const waveform = useWaveform(sample.audioSrc);
+  const active = getTurnIndexAtTime(turns, elapsed);
+  const progress = Math.min(1, Math.max(0, elapsed / duration));
+  const agent = sample.agentTitle.split(" · ")[0];
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [transcriptLayout, setTranscriptLayout] = useState<{ offset: number; height: number } | null>(null);
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const measure = () => {
+      const first = track.children[active] as HTMLElement | undefined;
+      const last = (track.children[active + 1] || first) as HTMLElement | undefined;
+      if (!first || !last) return;
+      const offset = first.offsetTop;
+      const height = last.offsetTop + last.offsetHeight - offset;
+      setTranscriptLayout(previous => previous?.offset === offset && previous.height === height ? previous : { offset, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    Array.from(track.children).forEach(child => observer.observe(child));
+    return () => observer.disconnect();
+  }, [active, turns]);
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const tick = () => { if (audioRef.current) setElapsed(audioRef.current.currentTime); frame = requestAnimationFrame(tick); };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+  function seek(time: number) {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!Number.isFinite(audio.duration)) { pendingSeek.current = time; return; }
+    audio.currentTime = Math.max(0, Math.min(time, audio.duration));
+    setElapsed(audio.currentTime); setEnded(false);
+  }
+  async function play() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setError("");
+    if (audio.ended) seek(0);
+    try { await audio.play(); } catch (error) { if (audioRef.current === audio && !(error instanceof DOMException && error.name === "AbortError")) setError("Unable to play recording. Please try again."); }
+  }
+  const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77776e] focus-visible:ring-offset-2";
+  return (
+    <div className={`min-w-0 rounded-[20px] border border-[#dedbd1] p-5 font-['Space_Grotesk'] text-[#1B1C18] shadow-[0_12px_38px_rgba(27,28,24,0.06)] sm:p-7 ${GLASS_CARD ? "bg-white/55 backdrop-blur-md" : "bg-[#FFFEFA]"}`}>
+      <audio ref={audioRef} src={sample.audioSrc} preload="metadata" muted={muted}
+        onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDuration(d); e.currentTarget.playbackRate = speed; if (pendingSeek.current !== null) { seek(pendingSeek.current); pendingSeek.current = null; } }}
+        onVolumeChange={e => { setMuted(e.currentTarget.muted); setVolume(e.currentTarget.volume); }}
+        onPlay={() => { setPlaying(true); setEnded(false); setHasPlayed(true); }} onPause={() => setPlaying(false)}
+        onTimeUpdate={e => setElapsed(e.currentTarget.currentTime)}
+        onEnded={e => { setPlaying(false); setElapsed(e.currentTarget.currentTime); setEnded(true); }}
+        onError={() => { setPlaying(false); setError("Recording unavailable."); }} />
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#686961]">Call recording</span>
+        <span className="text-xs text-[#686961]">Sample conversation</span>
+      </div>
+      <div className="mt-4 flex items-center gap-6 border-b border-[#dedbd1]" aria-label="Recording language">
+        {LANGUAGE_ORDER.map(lang => <button key={lang} type="button" aria-pressed={selectedLang === lang} onClick={() => onLanguageChange(lang)} className={`relative pb-3 text-sm transition-colors motion-reduce:transition-none ${focus} ${selectedLang === lang ? "font-semibold text-[#1B1C18]" : "text-[#686961] hover:text-[#1B1C18]"}`}>
+          {CALL_SAMPLES[lang].label}<span className={`absolute inset-x-0 bottom-[-1px] h-[2px] ${selectedLang === lang ? "bg-[#1B1C18]" : "bg-transparent"}`} />
+        </button>)}
+      </div>
+      <div className="mt-5 min-h-[60px]">
+        <h2 className="text-[clamp(20px,2vw,26px)] font-medium leading-tight tracking-[-0.035em]">{TITLES[selectedLang]}</h2>
+        <p className="mt-1 text-xs text-[#686961]">{agent}, AI agent · Rahul, customer</p>
+      </div>
+      <div className="relative mt-3 h-[76px]">
+        <svg viewBox="0 0 480 76" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
+          {waveform?.peaks ? waveform.peaks.map((peak, i) => <rect key={i} x={i * 5 + 1} y={38 - peak * 35} width="2.7" height={peak * 70} rx="1.35" fill={i / PEAK_COUNT < progress ? "#1B1C18" : "#b9b9b0"} />) : <line x1="0" y1="38" x2="480" y2="38" stroke="#c8c7bd" />}
+          {elapsed > 0 && <line x1={progress * 480} x2={progress * 480} y1="0" y2="76" stroke="#1B1C18" strokeWidth="1" />}
+        </svg>
+        <input type="range" min={0} max={duration} step={0.01} value={Math.min(elapsed, duration)} onChange={e => seek(Number(e.target.value))} aria-label="Seek recording" aria-valuetext={formatTimer(elapsed)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-100 focus-visible:accent-[#1B1C18]" />
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button type="button" onClick={() => playing ? audioRef.current?.pause() : void play()} aria-label={playing ? "Pause recording" : "Play recording"} className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] text-white hover:bg-[#383932] ${focus}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{playing ? <><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></> : <path d="M8 5v14l12-7z"/>}</svg>
+        </button>
+        <span className="text-xs tabular-nums">{formatTimer(elapsed)} <span className="text-[#686961]">/ {formatTimer(duration)}</span></span>
+        <div className="flex-1" />
+        <button type="button" aria-label={`Playback speed ${speed} times; change speed`} onClick={() => { const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }} className={`min-w-10 text-sm ${focus}`}>{speed}×</button>
+        <div ref={volumeRef} className="relative shrink-0">
+          <button ref={volumeButtonRef} type="button" aria-label="Adjust recording volume" aria-expanded={volumeOpen} onClick={() => setVolumeOpen(open => !open)} className={`p-2 ${focus}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/>{muted || volume === 0 ? <path d="m16 9 5 6m0-6-5 6"/> : <><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg></button>
+          {volumeOpen && (
+            <div className="absolute bottom-full right-0 z-30 mb-2 w-48 rounded-xl border border-[#dedbd1] bg-[#FFFEFA] p-3 shadow-[0_6px_24px_rgba(27,28,24,0.12)]" role="group" aria-label="Recording volume">
+              <div className="flex items-center justify-between text-xs"><span>Volume</span><span className="tabular-nums">{Math.round((muted ? 0 : volume) * 100)}%</span></div>
+              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} onChange={e => changeVolume(Number(e.target.value))} aria-label="Recording volume" aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)} percent`} className={`mt-3 w-full cursor-pointer accent-[#1B1C18] ${focus}`} />
+              <button type="button" onClick={() => { if (muted || volume === 0) changeVolume(lastVolume.current); else { lastVolume.current = volume; if (audioRef.current) audioRef.current.muted = true; setMuted(true); } }} className={`mt-2 text-xs text-[#686961] hover:text-[#1B1C18] ${focus}`}>{muted || volume === 0 ? "Unmute" : "Mute"}</button>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="mt-1 min-h-4 text-[11px] leading-4 text-[#686961]" role="status">
+        {error || (waveform?.failed ? "Waveform unavailable; playback controls remain available." : "")}
+        {playing && !error && (muted || volume <= 0.15) && (
+          <p>{muted ? "Recording is muted. Open the volume control to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
+        )}
+      </div>
+      <div className="mt-2 border-t border-[#dedbd1] pt-4">
+        <div className="flex items-center justify-between text-[11px] text-[#686961]"><span>Transcript</span><span>Click a line to seek</span></div>
+        {/* Measure the two visible turns and scroll by their actual content height. */}
+        <div className="relative mt-2 overflow-hidden transition-[height] duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ height: transcriptLayout?.height ?? 120 }} aria-label="Call transcript">
+          <div ref={trackRef} className="relative transition-transform duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ transform: `translate3d(0, ${-(transcriptLayout?.offset ?? 0)}px, 0)` }}>
+            {turns.map((turn, i) => {
+              const visible = i === active || i === active + 1;
+              return (
+                <button type="button" key={i} tabIndex={visible ? 0 : -1} aria-hidden={!visible} aria-current={i === active ? "true" : undefined} onClick={() => { seek(turn.startSec); void play(); }}
+                  className={`grid w-full grid-cols-[36px_minmax(0,1fr)] content-start gap-2 border-l-2 px-2 py-2 text-left transition-[opacity,color,border-color] duration-[520ms] ease-out motion-reduce:transition-none ${focus} ${i === active ? "border-[#1B1C18] text-[#1B1C18] opacity-100" : i === active + 1 ? "border-transparent text-[#686961] opacity-80 hover:opacity-100" : "pointer-events-none border-transparent text-[#686961] opacity-0"}`}>
+                  <span className="pt-0.5 text-[11px] tabular-nums">{formatTimer(turn.startSec)}</span>
+                  <span className="min-w-0"><span className="block text-[10px] font-medium uppercase tracking-[0.08em]">{turn.speaker === "agent" ? agent : "Rahul"}</span><span className="mt-1 block break-words text-[13px] leading-[1.5]">{turn.line}</span></span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex min-h-[70px] flex-wrap items-center justify-between gap-2 border-t border-[#dedbd1] pt-4">
+        <div className="min-w-0"><p className="text-[11px] text-[#686961]">{ended ? "Conversation outcome" : "Sample outcome"}</p><p className="mt-1 text-[13px] font-medium">{sample.footerRef}</p><p className="mt-1 text-[11px] text-[#686961]">Effective rate: ₹4.20/min</p></div>
+        <Link href="/live-demo" className={`text-xs font-medium underline-offset-4 hover:underline ${focus}`}>Test your own script →</Link>
+      </div>
+    </div>
+  );
 }
 
 export const Hero = () => {
@@ -343,18 +628,7 @@ export const Hero = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [workEmail, setWorkEmail] = useState("");
   const [selectedLang, setSelectedLang] = useState<LanguageKey>("hi");
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(
-    CALL_SAMPLES.hi.defaultDurationSec
-  );
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const rafRef = useRef<number | null>(null);
   const supabase = useMemo(() => createClient(), []);
-
-  const currentSample = CALL_SAMPLES[selectedLang];
-
   useEffect(() => {
     let mounted = true;
 
@@ -386,102 +660,7 @@ export const Hero = () => {
     };
   }, [supabase]);
 
-  useEffect(() => {
-    if (!isPlaying) {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      return;
-    }
-
-    const tick = () => {
-      const audio = audioRef.current;
-      if (audio) {
-        setElapsedSec(audio.currentTime);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
-  }, [isPlaying]);
-
-  const handleLanguageChange = (nextLang: LanguageKey) => {
-    if (nextLang === selectedLang) return;
-
-    const audio = audioRef.current;
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-    }
-
-    setIsPlaying(false);
-    setElapsedSec(0);
-    setDurationSec(CALL_SAMPLES[nextLang].defaultDurationSec);
-    setSelectedLang(nextLang);
-  };
-
-  const togglePlay = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (isPlaying) {
-      audio.pause();
-      setIsPlaying(false);
-      setElapsedSec(audio.currentTime);
-    } else {
-      try {
-        await audio.play();
-        setIsPlaying(true);
-      } catch (err) {
-        console.error("Audio playback failed:", err);
-        setIsPlaying(false);
-      }
-    }
-  };
-
-  const handleWaveformSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const safeDur =
-      durationSec > 0 ? durationSec : currentSample.defaultDurationSec;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    const nextSec = ratio * safeDur;
-    setElapsedSec(nextSec);
-    if (
-      audioRef.current &&
-      Number.isFinite(audioRef.current.duration) &&
-      audioRef.current.duration > 0
-    ) {
-      audioRef.current.currentTime = nextSec;
-    }
-  };
-
-  const signUpHref = workEmail.trim()
-    ? `/sign-up?email=${encodeURIComponent(workEmail.trim())}`
-    : "/sign-up";
-
-  const formatTimer = (sec: number) => {
-    const whole = Math.max(0, Math.floor(sec));
-    const mins = Math.floor(whole / 60);
-    const rem = whole % 60;
-    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-  };
-
-  const safeDuration =
-    durationSec > 0 ? durationSec : currentSample.defaultDurationSec;
-  const progressRatio = Math.min(1, Math.max(0, elapsedSec / safeDuration));
-  const activeTurnIndex = getTurnIndexAtTime(
-    currentSample.transcript,
-    elapsedSec
-  );
-  const activeTurn = currentSample.transcript[activeTurnIndex];
-
+  const signUpHref = workEmail.trim() ? `/sign-up?email=${encodeURIComponent(workEmail.trim())}` : "/sign-up";
   return (
     <section
       id="demo"
@@ -575,185 +754,8 @@ export const Hero = () => {
           </div>
         </div>
 
-        {/* Right Column: Call Recording Player */}
-        <div className="lg:col-span-6">
-          <div className="overflow-hidden rounded-2xl border border-[#E3DFD3] bg-white shadow-[0_14px_40px_rgba(27,28,24,0.07)]">
-            <audio
-              ref={audioRef}
-              preload="metadata"
-              src={currentSample.audioSrc}
-              onLoadedMetadata={(e) => {
-                const dur = e.currentTarget.duration;
-                if (Number.isFinite(dur) && dur > 0) setDurationSec(dur);
-              }}
-              onEnded={() => {
-                setIsPlaying(false);
-                setElapsedSec(0);
-              }}
-            />
-
-            {/* Header bar with Segmented Language Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9E8E1] bg-[#FAFAF8] px-5 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#22A06B]" />
-                <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.8px] text-[#1B1C18]">
-                  Call Recording
-                </span>
-              </div>
-
-              <div
-                role="tablist"
-                aria-label="Call recording language"
-                className="inline-flex items-center rounded-lg border border-[#E3DFD3] bg-[#F5F3EC] p-0.5"
-              >
-                {LANGUAGE_ORDER.map((langKey) => {
-                  const sample = CALL_SAMPLES[langKey];
-                  const isActive = selectedLang === langKey;
-                  return (
-                    <button
-                      key={langKey}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => handleLanguageChange(langKey)}
-                      className={`rounded-md px-2.5 py-1 font-['Space_Grotesk'] text-[11px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] ${
-                        isActive
-                          ? "bg-[#1B1C18] text-white shadow-2xs"
-                          : "text-[#525552] hover:text-[#1B1C18]"
-                      }`}
-                    >
-                      {sample.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Agent details & Audio Waveform Player */}
-            <div className="border-b border-[#E9E8E1] bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-['Space_Grotesk'] text-[13px] font-bold text-[#1B1C18]">
-                    {currentSample.agentTitle}
-                  </p>
-                  <p className="mt-0.5 font-['Space_Grotesk'] text-[12px] text-[#525552]">
-                    {currentSample.callerSubtitle}
-                  </p>
-                </div>
-
-                <span className="rounded-md bg-[#F5F3EC] px-2 py-1 font-['Space_Grotesk'] text-[11px] font-semibold text-[#1B1C18] tabular-nums">
-                  {currentSample.latencyLabel}
-                </span>
-              </div>
-
-              {/* Audio control bar */}
-              <div className="mt-4 flex items-center gap-3.5 rounded-xl border border-[#EAE6DC] bg-[#FBF9F2] px-4 py-3">
-                <button
-                  type="button"
-                  onClick={togglePlay}
-                  aria-label={
-                    isPlaying ? "Pause call recording" : "Play call recording"
-                  }
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] text-white shadow-xs transition-colors duration-150 hover:bg-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2"
-                >
-                  {isPlaying ? (
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <rect x="6" y="4" width="4" height="16" rx="1" />
-                      <rect x="14" y="4" width="4" height="16" rx="1" />
-                    </svg>
-                  ) : (
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      className="ml-0.5"
-                    >
-                      <polygon points="6 4 20 12 6 20 6 4" />
-                    </svg>
-                  )}
-                </button>
-
-                <div
-                  onClick={handleWaveformSeek}
-                  className="flex h-8 flex-1 cursor-pointer items-center justify-between gap-1"
-                  title="Click to seek"
-                  aria-hidden="true"
-                >
-                  {WAVEFORM_HEIGHTS.map((height, idx) => {
-                    const barRatio = idx / WAVEFORM_HEIGHTS.length;
-                    const isPlayed = elapsedSec > 0 && barRatio <= progressRatio;
-                    return (
-                      <span
-                        key={idx}
-                        style={{ height: `${height}%` }}
-                        className={`w-1 rounded-full ${
-                          isPlayed ? "bg-[#FD7032]" : "bg-[#1B1C18]/25"
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-
-                <span className="shrink-0 font-['Space_Grotesk'] text-[11px] font-semibold text-[#525552] tabular-nums">
-                  {formatTimer(elapsedSec)} / {formatTimer(safeDuration)}
-                </span>
-              </div>
-            </div>
-
-            {/* Active Turn Transcript */}
-            <div className="bg-white p-5">
-              <div className="rounded-xl border border-[#EAE6DC] bg-[#FCFBF8] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                    <span
-                      className={`font-semibold ${
-                        activeTurn.speaker === "agent"
-                          ? "text-[#FD7032]"
-                          : "text-[#525552]"
-                      }`}
-                    >
-                      {activeTurn.speaker}
-                    </span>
-                    <span className="text-[#9A9E9A]">›</span>
-                    <span className="rounded bg-[#F5F3EC] px-1.5 py-0.5 font-['Space_Grotesk'] text-[10px] font-semibold text-[#525552]">
-                      {activeTurn.language}
-                    </span>
-                  </div>
-
-                  <span className="font-mono text-[10.5px] text-[#525552] tabular-nums">
-                    {getVisibleTurnMeta(activeTurn.meta)}
-                  </span>
-                </div>
-
-                <p className="mt-2 font-['Space_Grotesk'] text-[13.5px] font-medium leading-[21px] text-[#1B1C18]">
-                  {activeTurn.line}
-                </p>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E9E8E1] bg-[#FAFAF8] px-5 py-3">
-              <div className="flex items-center gap-3 font-['Space_Grotesk'] text-[11px] font-medium text-[#525552] tabular-nums">
-                <span>Effective rate: ₹4.20/min</span>
-                <span aria-hidden="true">•</span>
-                <span>{currentSample.footerRef}</span>
-              </div>
-              <Link
-                href="/live-demo"
-                className="font-['Space_Grotesk'] text-[12px] font-semibold text-[#1B1C18] transition-colors duration-150 hover:text-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032]"
-              >
-                Test with your own script →
-              </Link>
-            </div>
-          </div>
+        <div className="min-w-0 lg:col-span-6">
+          <CallPlayer key={selectedLang} selectedLang={selectedLang} onLanguageChange={setSelectedLang} />
         </div>
       </div>
     </section>

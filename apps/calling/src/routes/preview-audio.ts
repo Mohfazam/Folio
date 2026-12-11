@@ -13,6 +13,48 @@ interface PreviewSample {
 
 const PREVIEW_SAMPLES: readonly PreviewSample[] = [
   {
+    id: "demo-admissions-en",
+    label: "Demo - Admissions English",
+    language: "en-IN",
+    speaker: "priya",
+    text: "Hello! This is Aarohi, your admissions receptionist demo. I can help you explore courses, eligibility, application steps, and fee questions.",
+  },
+  {
+    id: "demo-admissions-hi",
+    label: "Demo - Admissions Hindi",
+    language: "hi-IN",
+    speaker: "priya",
+    text: "Namaste! Main Aarohi hoon, aapki admissions receptionist demo. Main courses, eligibility, application aur fees ke sawaalon mein madad kar sakti hoon.",
+  },
+  {
+    id: "demo-student-support-en",
+    label: "Demo - Student Support English",
+    language: "en-IN",
+    speaker: "priya",
+    text: "Hello! This is Aarohi, your student support receptionist demo. I can help you explore timetable, campus service, and student assistance enquiries.",
+  },
+  {
+    id: "demo-student-support-hi",
+    label: "Demo - Student Support Hindi",
+    language: "hi-IN",
+    speaker: "priya",
+    text: "Namaste! Main Aarohi hoon, aapki student support receptionist demo. Main timetable, campus services aur student assistance se jude sawaalon mein madad kar sakti hoon.",
+  },
+  {
+    id: "demo-general-en",
+    label: "Demo - General Reception English",
+    language: "en-IN",
+    speaker: "priya",
+    text: "Hello! This is Aarohi, your general institute receptionist demo. Please tell me what you need help with, and I will understand your enquiry and guide the conversation.",
+  },
+  {
+    id: "demo-general-hi",
+    label: "Demo - General Reception Hindi",
+    language: "hi-IN",
+    speaker: "priya",
+    text: "Namaste! Main Aarohi hoon, aapki institute receptionist demo. Aap batayein aap kis madad ke liye call kar rahe hain, aur main aapki enquiry samajhkar conversation ko guide karungi.",
+  },
+  {
     id: "hero-intro-hi",
     label: "Hero Voice - Hinglish Intro",
     language: "hi-IN",

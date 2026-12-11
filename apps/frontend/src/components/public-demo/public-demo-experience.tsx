@@ -59,8 +59,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
   const [liveCallPhase, setLiveCallPhase] = useState<"pending" | "in_progress" | "completed">("pending");
   const [callOutcome, setCallOutcome] = useState<string | null>(null);
   const [callDurationSeconds, setCallDurationSeconds] = useState<number | null>(null);
-  const [playingPreview, setPlayingPreview] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [captchaToken, setCaptchaToken] = useState("");
   const captchaRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
@@ -93,10 +91,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
 
     return () => {
       window.clearInterval(interval);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
       const w = window as TurnstileWindow;
       if (widgetId.current && w.turnstile) {
         w.turnstile.remove(widgetId.current);
@@ -104,27 +98,6 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
       widgetId.current = null;
     };
   }, [siteKey]);
-
-  const togglePreview = (sampleText: string, lang = "hi-IN") => {
-    if (playingPreview === sampleText) {
-      audioRef.current?.pause();
-      setPlayingPreview(null);
-      return;
-    }
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-
-    const callingBaseUrl = process.env.NEXT_PUBLIC_CALLING_SERVICE_URL || "";
-    const previewUrl = `${callingBaseUrl}/api/preview/audio?text=${encodeURIComponent(sampleText)}&language=${lang}&speaker=priya`;
-    const audio = new Audio(previewUrl);
-    audioRef.current = audio;
-    setPlayingPreview(sampleText);
-    audio.play().catch(() => setPlayingPreview(null));
-    audio.onended = () => setPlayingPreview(null);
-    audio.onerror = () => setPlayingPreview(null);
-  };
 
   useEffect(() => {
     if (status !== "queued") return;
@@ -265,12 +238,7 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
     <section className="mx-auto flex w-full max-w-[1240px] flex-col justify-start gap-7 px-4 py-5 sm:px-8 sm:py-7 lg:grid lg:grid-cols-[1fr_minmax(0,520px)] lg:items-center lg:gap-12 lg:py-3 xl:gap-16 xl:px-10">
       {/* LEFT COLUMN */}
       <div className="mx-auto w-full max-w-[560px] lg:mx-0 lg:max-w-none">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#E7D8C8] bg-white/80 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[1.5px] text-[#8B6048]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#FD7032]" />
-          Meet your AI receptionist
-        </div>
-
-        <h1 className="mt-3.5 font-[var(--font-newsreader)] text-[38px] font-medium leading-[1.02] tracking-[-1.5px] text-[#1B1C18] sm:text-[48px] sm:tracking-[-1.8px] xl:text-[56px] xl:tracking-[-2.1px]">
+        <h1 className="font-[var(--font-newsreader)] text-[38px] font-medium leading-[1.02] tracking-[-1.5px] text-[#1B1C18] sm:text-[48px] sm:tracking-[-1.8px] xl:text-[56px] xl:tracking-[-2.1px]">
           {isLoggedIn ? (
             <>
               Test a live call. <span className="italic text-[#FD7032]">Hear the flow.</span>
@@ -306,69 +274,22 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
         <div className="mt-6 flex max-w-[490px] items-start gap-3 rounded-xl border border-[#E8E1D5] bg-white/70 p-3.5 text-[12px] leading-[19px] text-[#68645C] sm:p-4 sm:text-[12.5px]">
           <span className="mt-0.5 shrink-0 text-[#FD7032]">✳</span>
           <p>
-            <strong className="font-semibold text-[#292821]">Built for institute front desks.</strong>{" "}
-            The showcase agent demonstrates admissions and student-support conversations. It is a curated demo, not a live institution&apos;s official support line.
+            {scenario === "admissions" ? (
+              <>
+                <strong className="font-semibold text-[#292821]">Admissions front desk.</strong>{" "}The selected demo focuses on programme, eligibility, fee and application questions.
+              </>
+            ) : scenario === "student-support" ? (
+              <>
+                <strong className="font-semibold text-[#292821]">Student support front desk.</strong>{" "}The selected demo focuses on timetables, campus services and common student questions.
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold text-[#292821]">General institute reception.</strong>{" "}The selected demo welcomes the caller, understands their need and directs the conversation.
+              </>
+            )}
           </p>
         </div>
 
-        {/* HIGH-FIDELITY 24KHZ WEB PREVIEW CARD */}
-        <div className="mt-5 max-w-[490px] rounded-xl border border-[#E7D8C8] bg-gradient-to-br from-white/95 to-[#FFF7ED] p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FD7032]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#FD7032]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#FD7032] animate-pulse" />
-              24 kHz Web Preview · Studio Fidelity
-            </span>
-            <span className="text-[11px] text-[#888] font-mono">Bulbul v3</span>
-          </div>
-
-          <p className="mt-2 text-[12px] leading-[18px] text-[#66635B]">
-            Listen in high-fidelity 24kHz wideband audio directly in your browser (phone calls stream in standard 8kHz carrier μ-law).
-          </p>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {[
-              {
-                label: "Hinglish Intro",
-                text: "Namaste! Main Foolioo se Aarohi bol rahi hoon. Kaise hain aap?",
-                lang: "hi-IN",
-              },
-              {
-                label: "English Intro",
-                text: "Hello! This is Aarohi calling from Foolioo. Can you hear me okay?",
-                lang: "en-IN",
-              },
-              {
-                label: "Crisp Reply",
-                text: "Haan bilkul, main details WhatsApp par bhej deti hoon.",
-                lang: "hi-IN",
-              },
-            ].map((sample) => {
-              const isCurrent = playingPreview === sample.text;
-              return (
-                <button
-                  key={sample.label}
-                  type="button"
-                  onClick={() => togglePreview(sample.text, sample.lang)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11.5px] font-medium transition ${
-                    isCurrent
-                      ? "bg-[#FD7032] text-white shadow-sm"
-                      : "border border-[#E4DED2] bg-white text-[#292821] hover:border-[#FD7032]/50 hover:bg-[#FFF7ED]"
-                  }`}
-                >
-                  <span>{isCurrent ? "⏸" : "▶"}</span>
-                  <span>{sample.label}</span>
-                  {isCurrent && (
-                    <span className="inline-flex items-center gap-0.5 ml-1">
-                      <span className="w-0.5 h-2.5 bg-white rounded-full animate-pulse" />
-                      <span className="w-0.5 h-3.5 bg-white rounded-full animate-pulse" style={{ animationDelay: "150ms" }} />
-                      <span className="w-0.5 h-2 bg-white rounded-full animate-pulse" style={{ animationDelay: "300ms" }} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
       {/* RIGHT COLUMN (FORM CARD) */}
@@ -615,7 +536,7 @@ export default function PublicDemoExperience({ isLoggedIn = false }: PublicDemoE
               </button>
 
               <p className="text-center text-[9.5px] leading-3.5 text-[#969084]">
-                One demo call per phone number every hour. Calls are available from 9 AM to 8 PM IST and last up to two minutes. Standard carrier telephony streams at 8 kHz; use the Web Preview on the left for studio-quality 24 kHz audio.
+                One demo call per phone number every hour. Calls are available 24/7 and last up to two minutes. Standard carrier telephony streams at 8 kHz.
               </p>
             </form>
           </>

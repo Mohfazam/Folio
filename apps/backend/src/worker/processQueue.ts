@@ -20,6 +20,71 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
 let lastQueueRecoveryAt = 0;
 let queueWakeTimer: NodeJS.Timeout | null = null;
 
+type PublicDemoScenario = "admissions" | "student-support" | "general-enquiry";
+
+export function getPublicDemoScenarioSettings(
+  scenario: string,
+  language: string,
+): { greeting: string; primaryObjective: string; guidance: string } {
+  const normalizedScenario: PublicDemoScenario =
+    scenario === "admissions" || scenario === "student-support" || scenario === "general-enquiry"
+      ? scenario
+      : "general-enquiry";
+
+  const greetings: Record<PublicDemoScenario, Record<string, string>> = {
+    admissions: {
+      "en-IN": "Hello! This is Aarohi, your Foolioo AI admissions receptionist demo. I can show you how an institute assistant handles course, eligibility, fee and application enquiries. What would you like to ask about admissions?",
+      "hi-IN": "Namaste! Main Aarohi hoon, Foolioo ki AI admissions receptionist demo. Main course, eligibility, fees aur application se jude sawaalon ko handle karne ka demo dikha sakti hoon. Aap admissions ke baare mein kya jaanna chahenge?",
+      "te-IN": "Namaste! I am Aarohi, a Foolioo AI admissions receptionist demo. Courses, eligibility, fees, and applications gurinchi nenu ela help cheyyagalano chupistanu. Admissions gurinchi meeru emi adagalanukuntunnaru?",
+      "ta-IN": "Vanakkam! Naan Aarohi, Foolioo AI admissions receptionist demo. Courses, eligibility, fees, applications patri epdi udavi seivadhai kaattukiren. Admissions patri enna kelvi kekka virumbugireergal?",
+      "kn-IN": "Namaste! Naanu Aarohi, Foolioo AI admissions receptionist demo. Courses, eligibility, fees, matthu applications bagge nanu hege sahaya madabahudu antha torisuttene. Admissions bagge eeega enu kelabekagide?",
+      "ml-IN": "Namaskaram! Njan Aarohi, Foolioo AI admissions receptionist demo. Courses, eligibility, fees, applications ennivaya curichulla queries ella handle cheyyunnathaanu njan kanjikkan pokunnath. Admissions curich njangalod enth anu chodhikkan ulla?",
+    },
+    "student-support": {
+      "en-IN": "Hello! This is Aarohi, your Foolioo AI student-support receptionist demo. I can show you how an institute assistant handles timetable, campus service and student support questions. What do you need help with?",
+      "hi-IN": "Namaste! Main Aarohi hoon, Foolioo ki AI student-support receptionist demo. Main timetable, campus services aur student support se jude sawaalon ko handle karne ka demo dikha sakti hoon. Aap kis madad ke baare mein puchna chahenge?",
+      "te-IN": "Namaste! I am Aarohi, a Foolioo AI student-support receptionist demo. Timetable, campus services, and student questions ela handle cheyyagalano chupistanu. Meeru em help kosam adagalanukuntunnaru?",
+      "ta-IN": "Vanakkam! Naan Aarohi, Foolioo AI student-support receptionist demo. Timetable, campus services mattum student kelvigalai epdi handle seivadhu endru kaattukiren. Ungalukku enna udavi thevai?",
+      "kn-IN": "Namaste! Naanu Aarohi, Foolioo AI student-support receptionist demo. Timetable, campus services mattu student questions bagge nanu hege sahaya madabahudu antha torisuttene. Eeega ee vishayadalli enu kelabekagide?",
+      "ml-IN": "Namaskaram! Njan Aarohi, Foolioo AI student-support receptionist demo. Timetable, campus services, student questions ennivaya curichulla sahayam kanjikkan pokunnath. Enthaanu sahayam theerum?",
+    },
+    "general-enquiry": {
+      "en-IN": "Hello! This is Aarohi, your Foolioo AI institute receptionist demo. I can show you how I welcome a caller, understand their question and route it to the right department. What can I help you with today?",
+      "hi-IN": "Namaste! Main Aarohi hoon, Foolioo ki AI institute receptionist demo. Main caller ko welcome karna, unka sawaal samajhna aur sahi department tak pahunchana ka demo dikha sakti hoon. Aaj aap kis baare mein puchna chahenge?",
+      "te-IN": "Namaste! I am Aarohi, a Foolioo AI institute receptionist demo. I can show how a caller is welcomed, their question understood, and routed to the right department. Meeru emi help korukuntunnaru?",
+      "ta-IN": "Vanakkam! Naan Aarohi, Foolioo AI institute receptionist demo. Caller-ai varaverthu, avarudaiya kelvi purindhu, sariyana department-kku valiyuruvadhai kaattukiren. Neengal enna kelvi kekka virumbugireergal?",
+      "kn-IN": "Namaste! Naanu Aarohi, Foolioo AI institute receptionist demo. Caller ge marghadarshan, avara prashne aritha, sariyada department-ge route madodu antha torisuttene. Eeega enu kelabekagide?",
+      "ml-IN": "Namaskaram! Njan Aarohi, Foolioo AI institute receptionist demo. Caller-e swagatham cheythu avarude chodyam manasilakki sariyana department-il ethikkunnath kanjikkanam. Enthanu chodhikkan ulla?",
+    },
+  };
+
+  const settings: Record<PublicDemoScenario, { primaryObjective: string; guidance: string }> = {
+    admissions: {
+      primaryObjective: "Demonstrate a natural admissions front-desk conversation.",
+      guidance:
+        "Admissions scenario: act as an admissions front desk. Immediately ask which programme, course level or study area the caller is interested in. Ask follow-up questions about eligibility, application stage or fee concerns only as they arise. Give verified-style examples only if a fact is available in the supplied knowledge base; otherwise state that this is a fictional showcase and a real institute can connect its own course, fee and admission information. Never claim to represent a real XYZ college or invent that the caller is speaking to one.",
+    },
+    "student-support": {
+      primaryObjective: "Demonstrate a natural student-services support conversation.",
+      guidance:
+        "Student support scenario: act as a student-services receptionist. Immediately ask whether the caller needs timetable, campus service, student record or general academic support. Clarify their exact need with one concise question at a time. State that schedule or account details can only be handled when a real institute connects verified student systems; never invent dates, rooms, balances or records.",
+    },
+    "general-enquiry": {
+      primaryObjective: "Demonstrate a natural general institute reception conversation.",
+      guidance:
+        "General enquiry scenario: act as the institute's main reception desk. Immediately invite the caller to explain why they are calling, listen first, identify whether their need is admissions, student support or another department, and guide them with one concise question at a time. Do not claim access to real staff or institutional records.",
+    },
+  };
+
+  const scenarioGreetings = greetings[normalizedScenario];
+  const greeting = scenarioGreetings[language] || scenarioGreetings["en-IN"] || "";
+
+  return {
+    greeting,
+    ...settings[normalizedScenario],
+  };
+}
+
 function clearQueueWake(): void {
   if (queueWakeTimer) {
     clearTimeout(queueWakeTimer);
@@ -464,7 +529,16 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
         const requestedLanguage = typeof contactCustomFields.publicDemoLanguage === "string"
           ? contactCustomFields.publicDemoLanguage
           : agentRuntimeSettings.language;
-        agentRuntimeSettings = { ...agentRuntimeSettings, language: requestedLanguage };
+        const publicDemoScenario = typeof contactCustomFields.publicDemoScenario === "string"
+          ? contactCustomFields.publicDemoScenario
+          : "general-enquiry";
+        const scenarioSettings = getPublicDemoScenarioSettings(publicDemoScenario, requestedLanguage);
+        agentRuntimeSettings = {
+          ...agentRuntimeSettings,
+          language: requestedLanguage,
+          greeting: scenarioSettings.greeting,
+          primaryObjective: scenarioSettings.primaryObjective,
+        };
       }
       if (isTestCall && !agentRuntimeSettings) {
         console.error(`[worker] Test call ${queueEntry.id} has no saved agent runtime settings; rejecting it.`);
@@ -662,18 +736,17 @@ export async function processNextEligibleCall(): Promise<ProcessQueueResult> {
       const publicDemoScenario = typeof contactCustomFields.publicDemoScenario === "string"
         ? contactCustomFields.publicDemoScenario
         : "general-enquiry";
-      const scenarioGuidance: Record<string, string> = {
-        admissions: "Admissions scenario: act as an admissions front desk. Ask which programme or area of study the caller is interested in, explain how a real institute can answer eligibility, application and fee questions, and never invent actual admissions facts.",
-        "student-support": "Student support scenario: act as a student-services receptionist. Clarify whether the caller needs help with timetables, campus services or a student query. Explain that a real institute can connect verified student information; do not invent schedules, policies or records.",
-        "general-enquiry": "General enquiry scenario: act as the institute's main reception desk. Welcome the caller, understand why they are calling and guide them toward the right department without claiming access to real institute staff or records.",
-      };
+      const requestedLanguage = typeof contactCustomFields.publicDemoLanguage === "string"
+        ? contactCustomFields.publicDemoLanguage
+        : "en-IN";
+      const scenarioSettings = getPublicDemoScenarioSettings(publicDemoScenario, requestedLanguage);
       const publicDemoInstructions = isPublicDemo
         ? [
             "This is a public Foolioo product demonstration requested by the person receiving this call.",
             "Identify yourself clearly as an AI receptionist in a Foolioo live demo. Do not impersonate a real institute or claim to represent a real school or college.",
             "Demonstrate a realistic, warm, capable educational-institute receptionist conversation. Do not invent course names, fees, eligibility rules, deadlines, locations, or institutional facts. If asked for specifics that are not in the supplied context, say this is a showcase environment and explain that a real institution can connect its own verified information.",
             "Keep the conversation focused, concise, helpful and natural. Invite the recipient to ask a question, handle interruptions politely, and end courteously when they are done.",
-            scenarioGuidance[publicDemoScenario] ?? scenarioGuidance["general-enquiry"],
+            scenarioSettings.guidance,
           ].join("\n")
         : undefined;
 
