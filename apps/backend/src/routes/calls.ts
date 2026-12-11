@@ -670,6 +670,7 @@ export async function callCompleteRoute(req: Request, res: Response) {
 export async function getCallsRoute(req: Request, res: Response) {
   try {
     const {
+      contactId,
       campaignId,
       outcome,
       sentiment,
@@ -680,6 +681,7 @@ export async function getCallsRoute(req: Request, res: Response) {
       limit,
       offset,
     } = req.query as {
+      contactId?: string;
       campaignId?: string;
       outcome?: string;
       sentiment?: string;
@@ -695,6 +697,11 @@ export async function getCallsRoute(req: Request, res: Response) {
     const skip = Math.max(parseInt(offset || "0", 10) || 0, 0);
 
     const conditions = [eq(calls.clientId, req.clientId!)];
+
+    if (contactId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(contactId)) return res.status(400).json({ ok: false, error: "Invalid contact ID" });
+      conditions.push(eq(calls.contactId, contactId));
+    }
 
     if (campaignId) {
       conditions.push(eq(calls.campaignId, campaignId));

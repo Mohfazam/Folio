@@ -51,6 +51,7 @@ async function listMessages(req: Request, res: Response, channel: "sms" | "whats
         id: messages.id,
         callId: messages.callId,
         contactId: messages.contactId,
+        contactName: contacts.fullName,
         channel: messages.channel,
         direction: messages.direction,
         type: messages.type,
@@ -69,6 +70,7 @@ async function listMessages(req: Request, res: Response, channel: "sms" | "whats
         createdAt: messages.createdAt,
       })
       .from(messages)
+      .leftJoin(contacts, and(eq(messages.contactId, contacts.id), eq(contacts.clientId, clientId)))
       .where(and(...conditions))
       .orderBy(desc(messages.createdAt))
       .limit(limit)
