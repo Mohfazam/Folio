@@ -130,7 +130,7 @@ messengerRouter.post("/webhook/inbound", requirePlivoWebhookAuth, async (req: Re
           channel: "sms",
           direction: "inbound",
           status: "received",
-          type: "manual",
+          type: "manual_direct",
           fromNumber,
           toNumber,
           body: text,
