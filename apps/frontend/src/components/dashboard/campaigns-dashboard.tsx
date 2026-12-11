@@ -208,6 +208,16 @@ function formatNumber(value: number | undefined) {
   return new Intl.NumberFormat("en-IN").format(value ?? 0);
 }
 
+function normalizeIndianPhoneNumber(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("91") && digits.length === 12) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0") && digits.length === 11) {
+    digits = digits.slice(1);
+  }
+  return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : "";
+}
+
 function formatDate(value: string | null | undefined) {
   if (!value) return "—";
   const date = new Date(value);
@@ -2234,7 +2244,7 @@ export function CampaignsDashboard({
   const refreshEligibleContacts = async (
     campaignId: string,
     selectNewContacts = false,
-  ): Promise<LaunchContact[]> => {
+  ): Promise<{ contacts: LaunchContact[]; newlyEligible: LaunchContact[] }> => {
     const previousIds = new Set(eligibleContacts.map((contact) => contact.id));
     const result = await getLaunchEligibleContactsAction(campaignId);
     if (!result.ok) {
@@ -2262,7 +2272,7 @@ export function CampaignsDashboard({
         Array.from(new Set([...current, ...newlyEligible.map((contact) => contact.id)])),
       );
     }
-    return newlyEligible;
+    return { contacts: parsed, newlyEligible };
   };
 
   const openLaunch = async (campaign: Campaign) => {
@@ -2295,10 +2305,6 @@ export function CampaignsDashboard({
       setContactError("Choose a campaign before adding contacts.");
       return;
     }
-    if (!contactPermissionConfirmed) {
-      setContactError("Confirm that you have permission to contact this person.");
-      return;
-    }
     const campaignId = launchingCampaign.id;
 
     const form = new FormData(event.currentTarget);
@@ -2309,6 +2315,13 @@ export function CampaignsDashboard({
       setContactError("Enter a phone number.");
       return;
     }
+    if (
+      !window.confirm(
+        "I confirm that this person has given permission to be contacted and has not opted out.",
+      )
+    ) {
+      return;
+    }
 
     setContactBusy(true);
     setContactError(null);
@@ -2316,14 +2329,45 @@ export function CampaignsDashboard({
     try {
       const result = await createContactAction({ fullName, phoneNumber, email });
       if (!result.ok) {
+        if (/duplicate phone number/i.test(result.error)) {
+          try {
+            const { contacts } = await refreshEligibleContacts(campaignId);
+            const normalizedPhone = normalizeIndianPhoneNumber(phoneNumber);
+            const existingContact = normalizedPhone
+              ? contacts.find(
+                  (contact) => normalizeIndianPhoneNumber(contact.phoneNumber) === normalizedPhone,
+                )
+              : undefined;
+            if (existingContact) {
+              setSelectedContactIds((current) =>
+                current.includes(existingContact.id) ? current : [...current, existingContact.id],
+              );
+              setContactEntryMode(null);
+              setContactError(null);
+              setContactNotice(
+                "This contact already exists and has been selected for this campaign.",
+              );
+              return;
+            }
+            setContactError(
+              "This phone number already exists in your workspace but is not eligible for this campaign.",
+            );
+          } catch (error) {
+            setContactError(
+              error instanceof Error
+                ? `The phone number already exists, but eligibility could not be checked: ${error.message}`
+                : result.error,
+            );
+          }
+          return;
+        }
         setContactError(result.error || "The contact could not be added.");
         return;
       }
 
       setContactEntryMode(null);
-      setContactPermissionConfirmed(false);
       try {
-        const newlyEligible = await refreshEligibleContacts(campaignId, true);
+        const { newlyEligible } = await refreshEligibleContacts(campaignId, true);
         if (newlyEligible.length > 0) {
           setContactNotice(`${newlyEligible.length} contact added and selected for this campaign.`);
         } else {
@@ -2359,7 +2403,6 @@ export function CampaignsDashboard({
       setContactError("Use a CSV or XLSX file. XLS files are not supported.");
       return;
     }
-
     setContactBusy(true);
     setContactError(null);
     setContactNotice(null);
@@ -2378,7 +2421,7 @@ export function CampaignsDashboard({
       setContactFile(null);
       setContactPermissionConfirmed(false);
       try {
-        const newlyEligible = await refreshEligibleContacts(campaignId, true);
+        const { newlyEligible } = await refreshEligibleContacts(campaignId, true);
         setContactNotice(
           `Import complete: ${inserted} added, ${duplicates} duplicates, ${failed} rejected. ${newlyEligible.length} new eligible contacts selected.`,
         );
@@ -2983,18 +3026,6 @@ export function CampaignsDashboard({
                     />
                   </label>
                 </div>
-                <label className="mt-3 flex items-start gap-2 rounded-[6px] border border-[#E9E8E1] bg-white p-3 font-['Space_Grotesk'] text-[13px] leading-5 text-[#565B5B]">
-                  <input
-                    type="checkbox"
-                    checked={contactPermissionConfirmed}
-                    onChange={(event) => setContactPermissionConfirmed(event.target.checked)}
-                    className="mt-1 accent-[#7852D6]"
-                  />
-                  <span>
-                    I confirm that this person has given permission to be contacted and has not opted
-                    out.
-                  </span>
-                </label>
                 {contactError ? (
                   <p
                     role="alert"
@@ -3010,7 +3041,6 @@ export function CampaignsDashboard({
                     onClick={() => {
                       setContactEntryMode(null);
                       setContactError(null);
-                      setContactPermissionConfirmed(false);
                     }}
                     className="rounded-[6px] border border-[#DCDDD6] bg-white px-3 py-2 text-[13px] font-semibold text-[#444748] disabled:opacity-50"
                   >
@@ -3018,7 +3048,7 @@ export function CampaignsDashboard({
                   </button>
                   <button
                     type="submit"
-                    disabled={contactBusy || !contactPermissionConfirmed}
+                    disabled={contactBusy}
                     className="rounded-[6px] bg-[#1B1C18] px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {contactBusy ? "Adding…" : "Add and select contact"}
