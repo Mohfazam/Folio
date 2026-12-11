@@ -1,5 +1,5 @@
-import { pgTable, uuid, text, integer, timestamp, time, pgEnum, jsonb, boolean, real, index } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { pgTable, uuid, text, integer, timestamp, time, pgEnum, jsonb, boolean, real, index, primaryKey, check } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 
 // ── Enums ─────────────────────────────────────────────────────────────
 
@@ -697,3 +697,20 @@ export const backendUptimeChecks = pgTable("backend_uptime_checks", {
   statusCode: integer("status_code"),
   error: text("error"),
 });
+
+export const whatsappCampaignJobs = pgTable("whatsapp_campaign_jobs", {
+  id: uuid("id").primaryKey(),
+  clientId: uuid("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  templateName: text("template_name").notNull(),
+  languageCode: text("language_code").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const whatsappCampaignRecipients = pgTable("whatsapp_campaign_recipients", {
+  campaignId: uuid("campaign_id").notNull().references(() => whatsappCampaignJobs.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id").notNull(),
+  payload: jsonb("payload").notNull(),
+  status: text("status").notNull(),
+  reason: text("reason"),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+}, t => [primaryKey({ columns: [t.campaignId, t.contactId] }), index("whatsapp_campaign_recipient_status_idx").on(t.status, t.campaignId), check("whatsapp_campaign_recipients_status_check", sql`${t.status} IN ('queued','dispatching','sent','failed','suppressed','unknown')`)]);

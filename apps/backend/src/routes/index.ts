@@ -89,7 +89,7 @@ import {
   sendCampaignMessagesRoute,
   sendDirectMessageRoute,
 } from "./messages.js";
-import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute, sendWhatsAppCampaignRoute, sendWhatsAppReplyRoute, requireWhatsAppWorkspace } from "./whatsappDashboard.js";
+import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute, sendWhatsAppCampaignRoute, sendWhatsAppReplyRoute, getWhatsAppCampaignRoute, processWhatsAppCampaignRoute, requireWhatsAppWorkspace } from "./whatsappDashboard.js";
 
 export function registerRoutes(app: Express) {
   // Liveness & Readiness endpoints (unauthenticated, probe-friendly)
@@ -131,6 +131,7 @@ export function registerRoutes(app: Express) {
   api.patch("/calls/recording", requireWebhookSecret, updateCallRecordingRoute);
   api.post("/queue/process", requireWorkerSecret, processQueueRoute);
   api.post("/worker/recordings/ingest", requireWorkerSecret, ingestWorkerRecordingsRoute);
+  api.post("/worker/whatsapp/process", requireWorkerSecret, processWhatsAppCampaignRoute);
   api.post("/worker/queue/cleanup", requireWorkerSecret, cleanupWorkerQueueRoute);
   api.use("/internal/messenger", messengerInternalRouter);
   api.use("/internal/telemetry", telemetryInternalRouter);
@@ -207,6 +208,7 @@ export function registerRoutes(app: Express) {
   api.get("/messages/whatsapp/templates", requireClientAdmin, getApprovedTemplatesRoute);
   api.post("/messages/whatsapp/send", requireClientAdmin, sendWhatsAppTemplateRoute);
   api.post("/messages/whatsapp/reply", requireClientAdmin, sendWhatsAppReplyRoute);
+  api.get("/messages/whatsapp/campaign/:id", requireClientAdmin, getWhatsAppCampaignRoute);
   api.post("/messages/whatsapp/campaign", requireClientAdmin, sendWhatsAppCampaignRoute);
   api.post("/messages/send", requireSmsEnabled, requireClientAdmin, sendDirectMessageRoute);
   api.post("/messages/campaign", requireSmsEnabled, requireClientAdmin, sendCampaignMessagesRoute);
