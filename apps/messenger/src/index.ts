@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import { env } from "./config/env.js";
-import { messengerRouter } from "./routes/messengerRoutes.js";
 import { whatsappRouter } from "./routes/whatsappRoutes.js";
 import { getMessengerMetricsSnapshot, messengerMetricsMiddleware } from "./monitoring/runtimeMetrics.js";
 
@@ -30,14 +29,13 @@ app.get("/metrics", (req, res) => {
   return res.json({ ok: true, ...getMessengerMetricsSnapshot() });
 });
 
-// Messenger API & Webhook routes
+// Messenger API & Webhook routes (WhatsApp-only)
 app.use("/api/messenger/whatsapp", whatsappRouter);
-app.use("/api/messenger", messengerRouter);
 
 const server = app.listen(env.port, "0.0.0.0", () => {
-  console.log(`[messenger] 🚀 Messenger service listening on port ${env.port}`);
+  console.log(`[messenger] 🚀 WhatsApp Messenger service listening on port ${env.port}`);
   console.log(
-    `[messenger] 📱 WhatsApp=${env.whatsappEnabled ? "enabled" : "disabled"} | SMS=${env.smsEnabled ? "enabled" : "paused"}`
+    `[messenger] 📱 WhatsApp=${env.whatsappEnabled ? "enabled" : "disabled"}`
   );
 });
 
