@@ -359,10 +359,11 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
 },
 };
 
-const LANGUAGE_ORDER: LanguageKey[] = ["hi", "en", "te"];
+const LANGUAGE_ORDER: LanguageKey[] = ["en", "hi", "te"];
 
 const PEAK_COUNT = 96;
 const peakCache = new Map<string, number[]>();
+const waveformLoads = new Map<string, Promise<number[]>>();
 // Set false to compare the solid card without changing any other styling.
 const GLASS_CARD = true;
 const SPEEDS = [1, 1.25, 1.5];
@@ -384,43 +385,55 @@ function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number) {
   return index;
 }
 
+function loadWaveform(src: string): Promise<number[]> {
+  const cached = peakCache.get(src);
+  if (cached) return Promise.resolve(cached);
+
+  const pending = waveformLoads.get(src);
+  if (pending) return pending;
+
+  const load = (async () => {
+    let context: AudioContext | undefined;
+    try {
+      const response = await fetch(src);
+      if (!response.ok) throw new Error("Audio unavailable");
+      const bytes = await response.arrayBuffer();
+      context = new AudioContext();
+      const buffer = await context.decodeAudioData(bytes);
+      const peaks = Array.from({ length: PEAK_COUNT }, (_, i) => {
+        const start = Math.floor(i * buffer.length / PEAK_COUNT);
+        const end = Math.floor((i + 1) * buffer.length / PEAK_COUNT);
+        let peak = 0;
+        for (let c = 0; c < buffer.numberOfChannels; c++) {
+          const channel = buffer.getChannelData(c);
+          for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(channel[j]));
+        }
+        return peak;
+      });
+      const max = Math.max(...peaks, 0.001);
+      const normalized = peaks.map(p => Math.max(0.035, Math.pow(p / max, 0.75)));
+      peakCache.set(src, normalized);
+      return normalized;
+    } finally {
+      if (context && context.state !== "closed") void context.close().catch(() => {});
+    }
+  })();
+
+  waveformLoads.set(src, load);
+  void load.catch(() => waveformLoads.delete(src));
+  return load;
+}
+
 function useWaveform(src: string) {
   const [result, setResult] = useState<{ src: string; peaks: number[] | null; failed?: boolean } | null>(null);
   useEffect(() => {
     const cached = peakCache.get(src);
     if (cached) { setResult({ src, peaks: cached }); return; }
-    const controller = new AbortController();
     let disposed = false;
-    let context: AudioContext | undefined;
-    async function load() {
-      try {
-        const response = await fetch(src, { signal: controller.signal });
-        if (!response.ok) throw new Error("Audio unavailable");
-        const bytes = await response.arrayBuffer();
-        if (disposed) return;
-        context = new AudioContext();
-        const buffer = await context.decodeAudioData(bytes);
-        const peaks = Array.from({ length: PEAK_COUNT }, (_, i) => {
-          const start = Math.floor(i * buffer.length / PEAK_COUNT);
-          const end = Math.floor((i + 1) * buffer.length / PEAK_COUNT);
-          let peak = 0;
-          for (let c = 0; c < buffer.numberOfChannels; c++) {
-            const channel = buffer.getChannelData(c);
-            for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(channel[j]));
-          }
-          return peak;
-        });
-        const max = Math.max(...peaks, 0.001);
-        const normalized = peaks.map(p => Math.max(0.035, Math.pow(p / max, 0.75)));
-        if (!disposed) { peakCache.set(src, normalized); setResult({ src, peaks: normalized }); }
-      } catch {
-        if (!disposed) setResult({ src, peaks: null, failed: true });
-      } finally {
-        if (context && context.state !== "closed") void context.close().catch(() => {});
-      }
-    }
-    void load();
-    return () => { disposed = true; controller.abort(); };
+    void loadWaveform(src)
+      .then(peaks => { if (!disposed) setResult({ src, peaks }); })
+      .catch(() => { if (!disposed) setResult({ src, peaks: null, failed: true }); });
+    return () => { disposed = true; };
   }, [src]);
   return result?.src === src ? result : null;
 }
@@ -452,6 +465,11 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [volumeOpen]);
+  useEffect(() => {
+    for (const sample of Object.values(CALL_SAMPLES)) {
+      void loadWaveform(sample.audioSrc).catch(() => {});
+    }
+  }, []);
   function changeVolume(next: number) {
     const audio = audioRef.current;
     if (!audio) return;
@@ -597,27 +615,42 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
           <p>{muted ? "Recording is muted. Open the volume control to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
         )}
       </div>
-      <div className="mt-2 border-t border-[#dedbd1] pt-4">
-        <div className="flex items-center justify-between text-[11px] text-[#686961]"><span>Transcript</span><span>Click a line to seek</span></div>
-        {/* Measure the two visible turns and scroll by their actual content height. */}
-        <div className="relative mt-2 overflow-hidden transition-[height] duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ height: transcriptLayout?.height ?? 120 }} aria-label="Call transcript">
-          <div ref={trackRef} className="relative transition-transform duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ transform: `translate3d(0, ${-(transcriptLayout?.offset ?? 0)}px, 0)` }}>
-            {turns.map((turn, i) => {
-              const visible = i === active || i === active + 1;
-              return (
-                <button type="button" key={i} tabIndex={visible ? 0 : -1} aria-hidden={!visible} aria-current={i === active ? "true" : undefined} onClick={() => { seek(turn.startSec); void play(); }}
-                  className={`grid w-full grid-cols-[36px_minmax(0,1fr)] content-start gap-2 border-l-2 px-2 py-2 text-left transition-[opacity,color,border-color] duration-[520ms] ease-out motion-reduce:transition-none ${focus} ${i === active ? "border-[#1B1C18] text-[#1B1C18] opacity-100" : i === active + 1 ? "border-transparent text-[#686961] opacity-80 hover:opacity-100" : "pointer-events-none border-transparent text-[#686961] opacity-0"}`}>
-                  <span className="pt-0.5 text-[11px] tabular-nums">{formatTimer(turn.startSec)}</span>
-                  <span className="min-w-0"><span className="block text-[10px] font-medium uppercase tracking-[0.08em]">{turn.speaker === "agent" ? agent : "Rahul"}</span><span className="mt-1 block break-words text-[13px] leading-[1.5]">{turn.line}</span></span>
-                </button>
-              );
-            })}
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          hasPlayed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+        aria-hidden={!hasPlayed}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div
+            className={`origin-top transition-transform duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              hasPlayed ? "translate-y-0" : "-translate-y-3"
+            }`}
+          >
+            <div className="mt-2 border-t border-[#dedbd1] pt-4">
+              <div className="flex items-center justify-between text-[11px] text-[#686961]"><span>Transcript</span><span>Click a line to seek</span></div>
+              {/* Measure the two visible turns and scroll by their actual content height. */}
+              <div className="relative mt-2 overflow-hidden transition-[height] duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ height: transcriptLayout?.height ?? 120 }} aria-label="Call transcript">
+                <div ref={trackRef} className="relative transition-transform duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ transform: `translate3d(0, ${-(transcriptLayout?.offset ?? 0)}px, 0)` }}>
+                  {turns.map((turn, i) => {
+                    const visible = i === active || i === active + 1;
+                    return (
+                      <button type="button" key={i} tabIndex={hasPlayed && visible ? 0 : -1} aria-hidden={!visible} aria-current={i === active ? "true" : undefined} onClick={() => { seek(turn.startSec); void play(); }}
+                        className={`grid w-full grid-cols-[36px_minmax(0,1fr)] content-start gap-2 border-l-2 px-2 py-2 text-left transition-[opacity,color,border-color] duration-[520ms] ease-out motion-reduce:transition-none ${focus} ${i === active ? "border-[#1B1C18] text-[#1B1C18] opacity-100" : i === active + 1 ? "border-transparent text-[#686961] opacity-80 hover:opacity-100" : "pointer-events-none border-transparent text-[#686961] opacity-0"}`}>
+                        <span className="pt-0.5 text-[11px] tabular-nums">{formatTimer(turn.startSec)}</span>
+                        <span className="min-w-0"><span className="block text-[10px] font-medium uppercase tracking-[0.08em]">{turn.speaker === "agent" ? agent : "Rahul"}</span><span className="mt-1 block break-words text-[13px] leading-[1.5]">{turn.line}</span></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 flex min-h-[70px] flex-wrap items-center justify-between gap-2 border-t border-[#dedbd1] pt-4">
+              <div className="min-w-0"><p className="text-[11px] text-[#686961]">{ended ? "Conversation outcome" : "Sample outcome"}</p><p className="mt-1 text-[13px] font-medium">{sample.footerRef}</p><p className="mt-1 text-[11px] text-[#686961]">Effective rate: ₹4.20/min</p></div>
+              <Link href="/live-demo" tabIndex={hasPlayed ? 0 : -1} className={`text-xs font-medium underline-offset-4 hover:underline ${focus}`}>Test your own script →</Link>
+            </div>
           </div>
         </div>
-      </div>
-      <div className="mt-4 flex min-h-[70px] flex-wrap items-center justify-between gap-2 border-t border-[#dedbd1] pt-4">
-        <div className="min-w-0"><p className="text-[11px] text-[#686961]">{ended ? "Conversation outcome" : "Sample outcome"}</p><p className="mt-1 text-[13px] font-medium">{sample.footerRef}</p><p className="mt-1 text-[11px] text-[#686961]">Effective rate: ₹4.20/min</p></div>
-        <Link href="/live-demo" className={`text-xs font-medium underline-offset-4 hover:underline ${focus}`}>Test your own script →</Link>
       </div>
     </div>
   );
