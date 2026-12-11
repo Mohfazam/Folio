@@ -83,3 +83,16 @@ export async function sendWhatsAppCampaignRoute(req: Request, res: Response) {
     return res.json({ ...result.data, total: recipients.length, suppressed: result.data.suppressed + excluded.length, results: [...result.data.results, ...excluded] });
   } catch { return res.status(502).json({ ok: false, error: "Campaign outcome unknown. Check history before retrying." }); }
 }
+
+export async function sendWhatsAppReplyRoute(req: Request, res: Response) {
+  if (!requireWhatsAppWorkspace(req, res)) return;
+  const { contactId, body } = req.body ?? {};
+  if (typeof contactId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(contactId) || typeof body !== "string" || !body.trim() || body.length > 4096) return res.status(400).json({ ok: false, error: "Select a contact and enter a valid reply." });
+  try {
+    const [contact] = await db.select({ phoneNumber: contacts.phoneNumber, optOut: contacts.optOut }).from(contacts).where(and(eq(contacts.id, contactId), eq(contacts.clientId, req.clientId!))).limit(1);
+    if (!contact) return res.sendStatus(404);
+    if (contact.optOut) return res.status(422).json({ ok: false, reason: "Recipient opted out." });
+    const result = await messenger("send", { clientId: req.clientId, contactId, phoneNumber: contact.phoneNumber, body: body.trim(), type: "manual" });
+    return res.status(result.response.status).json(result.data);
+  } catch { return res.status(502).json({ ok: false, error: "Reply outcome could not be confirmed. Check history before retrying." }); }
+}

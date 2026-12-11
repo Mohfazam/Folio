@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDashboardAuthContext } from "./dashboard-request";
 import { whatsappPreviewEnabled } from "@/lib/config/messaging";
 
-export async function proxyWhatsApp(request: Request, action: "templates" | "send" | "campaign") {
+export async function proxyWhatsApp(request: Request, action: "templates" | "send" | "campaign" | "reply") {
   if (!whatsappPreviewEnabled) return NextResponse.json({ ok: false, error: "WhatsApp unavailable" }, { status: 404 });
   const auth = await getDashboardAuthContext();
   if (!auth) return NextResponse.json({ ok: false, error: "Sign in again" }, { status: 401 });

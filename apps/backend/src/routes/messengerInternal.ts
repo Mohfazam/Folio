@@ -2,7 +2,7 @@ import { Router, type Request, type Response, type Router as RouterType } from "
 import { requireWorkerSecret } from "../middleware/auth.js";
 import { db } from "../config/db.js";
 import { clients, contacts, messageDeliveryReceipts, messageOptOuts, messages } from "@repo/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, gt, lte } from "drizzle-orm";
 
 import { normalizeStoredMessageType } from "../utils/messageType.js";
 
@@ -370,4 +370,16 @@ messengerInternalRouter.post("/whatsapp/event", async (req: Request, res: Respon
     });
     return res.status(matched ? 200 : 409).json({ ok: matched });
   } catch { return res.status(503).json({ ok: false }); }
+});
+
+// Only authenticated messenger workers may query a persisted customer window.
+messengerInternalRouter.get("/whatsapp/window", async (req, res) => {
+  const { clientId, phone } = req.query;
+  if (!clientId || clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID) return res.sendStatus(403);
+  if (typeof phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(phone)) return res.sendStatus(400);
+  try {
+    const now = new Date();
+    const [last] = await db.select({ createdAt: messages.createdAt }).from(messages).where(and(eq(messages.clientId, clientId as string), eq(messages.channel, "whatsapp"), eq(messages.direction, "inbound"), eq(messages.status, "received"), eq(messages.fromNumber, phone), gt(messages.createdAt, new Date(now.getTime() - 86400000)), lte(messages.createdAt, now))).orderBy(desc(messages.createdAt)).limit(1);
+    return res.json({ open: Boolean(last) });
+  } catch { return res.sendStatus(503); }
 });

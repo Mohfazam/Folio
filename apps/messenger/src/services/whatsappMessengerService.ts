@@ -57,11 +57,9 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
   if (!env.whatsappEnabled || !process.env.WHATSAPP_PREVIEW_CLIENT_ID || payload.clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID) {
     return { ok: false, status: "suppressed", creditsCharged: 0, reason: "WhatsApp unavailable for this workspace." };
   }
-  // Inbound persistence is not implemented yet; do not assume a service window.
-  if (!payload.templateName) {
-    return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Free-form messaging is unavailable until customer service windows are tracked." };
-  }
   const canonicalPhone = `+${normalizeWhatsAppPhone(payload.phoneNumber)}`;
+  if (!/^\+[1-9]\d{7,14}$/.test(canonicalPhone)) return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Invalid recipient." };
+  if (!payload.templateName && (typeof payload.body !== "string" || !payload.body.trim() || payload.body.length > 4096)) return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Enter a valid message (1–4096 characters)." };
   const optedOut = await backendApi.checkOptOut(payload.clientId, canonicalPhone, "whatsapp") || (canonicalPhone !== payload.phoneNumber && await backendApi.checkOptOut(payload.clientId, payload.phoneNumber, "whatsapp"));
   if (optedOut) {
     return {
@@ -82,6 +80,9 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
     };
   }
 
+  if (!payload.templateName && !(await backendApi.isWhatsAppWindowOpen(payload.clientId, canonicalPhone))) {
+    return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Customer service window closed. Send an approved template instead." };
+  }
   const sendResult = payload.templateName
     ? await sendWhatsAppTemplate(
         payload.phoneNumber,

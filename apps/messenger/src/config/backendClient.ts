@@ -19,6 +19,15 @@ function backendHeaders(json = false): Record<string, string> {
  * All database and credit operations are forwarded to backend internal endpoints.
  */
 export const backendApi = {
+  async isWhatsAppWindowOpen(clientId: string, phone: string): Promise<boolean> {
+    const query = new URLSearchParams({ clientId, phone });
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/window?${query}`, { headers: backendHeaders(), signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error("Customer window verification unavailable");
+    const data = await res.json();
+    if (typeof data.open !== "boolean") throw new Error("Invalid customer window response");
+    return data.open;
+  },
+
   async recordWhatsAppEvent(event: Record<string, unknown>): Promise<void> {
     const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/event`, {
       method: "POST", headers: backendHeaders(true), body: JSON.stringify(event), signal: AbortSignal.timeout(6000),
