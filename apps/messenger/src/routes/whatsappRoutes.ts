@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { backendApi } from "../config/backendClient.js";
 import { env } from "../config/env.js";
 import {
   sendCampaignWhatsAppBatch,
@@ -54,22 +55,16 @@ whatsappRouter.post("/webhook", async (req: Request, res: Response) => {
       const changes = entry?.changes ?? [];
       for (const change of changes) {
         const value = change?.value;
-        if (!value) continue;
-
-        if (Array.isArray(value.statuses)) {
-          for (const statusObj of value.statuses) {
-            console.log(
-              `[whatsapp/webhook] Status update: id=${statusObj.id} status=${statusObj.status} recipient=${statusObj.recipient_id}`
-            );
-          }
+        const clientId = process.env.WHATSAPP_PREVIEW_CLIENT_ID;
+        if (!value || !clientId || !env.whatsappEnabled || !env.whatsappPhoneNumberId || value.metadata?.phone_number_id !== env.whatsappPhoneNumberId) continue;
+        for (const event of Array.isArray(value.statuses) ? value.statuses : []) {
+          if (!["sent", "delivered", "read", "failed"].includes(event.status)) continue;
+          await backendApi.recordWhatsAppEvent({ clientId, kind: "status", id: event.id, status: event.status, timestamp: event.timestamp });
         }
-
-        if (Array.isArray(value.messages)) {
-          for (const msg of value.messages) {
-            console.log(
-              `[whatsapp/webhook] Inbound message: from=${msg.from} type=${msg.type} id=${msg.id}`
-            );
-          }
+        for (const msg of Array.isArray(value.messages) ? value.messages : []) {
+          if (typeof msg.from !== "string" || !/^[1-9]\d{7,14}$/.test(msg.from)) continue;
+          const body = msg.type === "text" && typeof msg.text?.body === "string" ? msg.text.body : `[Unsupported WhatsApp message: ${String(msg.type)}]`;
+          await backendApi.recordWhatsAppEvent({ clientId, kind: "inbound", id: msg.id, phone: `+${msg.from}`, body, timestamp: msg.timestamp });
         }
       }
     }
@@ -77,7 +72,7 @@ whatsappRouter.post("/webhook", async (req: Request, res: Response) => {
     res.sendStatus(200);
   } catch (err) {
     console.error("[whatsapp/webhook] Processing error:", err);
-    res.sendStatus(200); // Always return 200 to Meta to prevent retry storms
+    res.sendStatus(503); // Retry events whose persistence could not be confirmed
   }
 });
 

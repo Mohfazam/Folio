@@ -2,6 +2,7 @@ import { env } from "../config/env.js";
 import { backendApi } from "../config/backendClient.js";
 import { mapMessageTypeToDb } from "../utils/messageType.js";
 import {
+  normalizeWhatsAppPhone,
   sendWhatsAppText,
   sendWhatsAppTemplate,
   type WhatsAppTemplateComponent,
@@ -60,7 +61,8 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
   if (!payload.templateName) {
     return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Free-form messaging is unavailable until customer service windows are tracked." };
   }
-  const optedOut = await backendApi.checkOptOut(payload.clientId, payload.phoneNumber, "whatsapp");
+  const canonicalPhone = `+${normalizeWhatsAppPhone(payload.phoneNumber)}`;
+  const optedOut = await backendApi.checkOptOut(payload.clientId, canonicalPhone, "whatsapp") || (canonicalPhone !== payload.phoneNumber && await backendApi.checkOptOut(payload.clientId, payload.phoneNumber, "whatsapp"));
   if (optedOut) {
     return {
       ok: false,
@@ -103,7 +105,7 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
     status: sendResult.status,
     type: mapMessageTypeToDb(payload.type ?? "manual"),
     fromNumber: env.whatsappPhoneNumberId || "whatsapp-cloud",
-    toNumber: payload.phoneNumber,
+    toNumber: canonicalPhone,
     body: loggedBody,
     numSegments: 1,
     creditsCharged,

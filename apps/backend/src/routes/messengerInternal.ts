@@ -335,3 +335,39 @@ messengerInternalRouter.post("/opt-out", async (req: Request, res: Response) => 
     return res.status(500).json({ ok: false, error: "Failed to record opt-out" });
   }
 });
+
+// WhatsApp events are scoped to the single configured Meta workspace.
+messengerInternalRouter.post("/whatsapp/event", async (req: Request, res: Response) => {
+  const clientId = process.env.WHATSAPP_PREVIEW_CLIENT_ID;
+  const { id, kind, phone, body, status, timestamp } = req.body ?? {};
+  if (!clientId || req.body?.clientId !== clientId) return res.sendStatus(403);
+  if (typeof id !== "string" || !id.startsWith("wamid.") || id.length > 512 || !["inbound", "status"].includes(kind)) return res.sendStatus(400);
+  const eventTime = new Date(Number(timestamp) * 1000);
+  if (!Number.isFinite(eventTime.getTime()) || eventTime.getTime() > Date.now() + 60000) return res.sendStatus(400);
+  try {
+    const matched = await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${clientId + ':' + id}))`);
+      const [existing] = await tx.select().from(messages).where(and(eq(messages.clientId, clientId), eq(messages.channel, "whatsapp"), eq(messages.providerMessageId, id))).limit(1);
+      if (kind === "inbound") {
+        if (existing) return true;
+        if (typeof phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(phone) || typeof body !== "string" || !body.trim()) return false;
+        const digits = phone.slice(1);
+        const [contact] = await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.clientId, clientId), sql`regexp_replace(${contacts.phoneNumber}, '[^0-9]', '', 'g') in (${digits}, ${digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits})`)).limit(1);
+        await tx.insert(messages).values({ clientId, contactId: contact?.id ?? null, channel: "whatsapp", direction: "inbound", type: "inbound_reply", status: "received", fromNumber: phone, toNumber: "whatsapp-cloud", body, providerMessageId: id, createdAt: eventTime, metadata: { creditsCharged: 0 } });
+        if (/^(stop|unsubscribe|opt out)$/i.test(body.trim())) {
+          const [opt] = await tx.select({ id: messageOptOuts.id }).from(messageOptOuts).where(and(eq(messageOptOuts.clientId, clientId), eq(messageOptOuts.channel, "whatsapp"), eq(messageOptOuts.phoneNumber, phone))).limit(1);
+          if (!opt) await tx.insert(messageOptOuts).values({ clientId, channel: "whatsapp", phoneNumber: phone, reason: "Inbound STOP request" });
+        }
+        return true;
+      }
+      if (!existing || existing.direction !== "outbound") return false;
+      if (!["sent", "delivered", "read", "failed"].includes(status)) return true;
+      const rank: Record<string, number> = { sent: 1, failed: 2, delivered: 3, read: 4 };
+      if (rank[status]! <= (rank[existing.providerStatus ?? existing.status] ?? 0)) return true;
+      await tx.update(messages).set({ status: status === "read" ? "delivered" : status, providerStatus: status, updatedAt: new Date(), ...(status === "read" || status === "delivered" ? { deliveredAt: existing.deliveredAt ?? eventTime } : {}), ...(status === "failed" ? { failedAt: eventTime } : {}) }).where(eq(messages.id, existing.id));
+      await tx.insert(messageDeliveryReceipts).values({ messageId: existing.id, provider: "meta", rawStatus: status, payload: { timestamp } });
+      return true;
+    });
+    return res.status(matched ? 200 : 409).json({ ok: matched });
+  } catch { return res.status(503).json({ ok: false }); }
+});

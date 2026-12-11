@@ -19,6 +19,13 @@ function backendHeaders(json = false): Record<string, string> {
  * All database and credit operations are forwarded to backend internal endpoints.
  */
 export const backendApi = {
+  async recordWhatsAppEvent(event: Record<string, unknown>): Promise<void> {
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/event`, {
+      method: "POST", headers: backendHeaders(true), body: JSON.stringify(event), signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`WhatsApp event persistence failed: ${res.status}`);
+  },
+
   async checkOptOut(clientId: string, phoneNumber: string, channel = "sms"): Promise<boolean> {
     const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/opt-out/check?clientId=${encodeURIComponent(clientId)}&phoneNumber=${encodeURIComponent(phoneNumber)}&channel=${encodeURIComponent(channel)}`;
     try {
