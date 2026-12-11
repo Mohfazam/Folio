@@ -1,0 +1,124 @@
+import { Router, type Request, type Response } from "express";
+import { env } from "../config/env.js";
+import {
+  sendCampaignWhatsAppBatch,
+  sendDirectWhatsApp,
+} from "../services/whatsappMessengerService.js";
+import { verifyWhatsAppWebhookSignature } from "../services/whatsappService.js";
+
+export const whatsappRouter = Router();
+
+function requireInternalSecret(req: Request, res: Response, next: () => void) {
+  const secret = req.headers["x-internal-secret"] as string | undefined;
+  if (!secret || secret !== env.internalSecret) {
+    res.status(401).json({ error: "Unauthorized internal request" });
+    return;
+  }
+  next();
+}
+
+/**
+ * GET /api/messenger/whatsapp/webhook
+ * Meta WhatsApp Cloud API webhook verification challenge.
+ */
+whatsappRouter.get("/webhook", (req: Request, res: Response) => {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+
+  if (mode === "subscribe" && token === env.whatsappVerifyToken) {
+    res.status(200).send(challenge);
+    return;
+  }
+  res.sendStatus(403);
+});
+
+/**
+ * POST /api/messenger/whatsapp/webhook
+ * Receives inbound WhatsApp messages and outbound delivery status updates from Meta.
+ */
+whatsappRouter.post("/webhook", async (req: Request, res: Response) => {
+  const signature = req.headers["x-hub-signature-256"] as string | undefined;
+  const rawBody = JSON.stringify(req.body);
+
+  if (!verifyWhatsAppWebhookSignature(rawBody, signature)) {
+    res.status(401).json({ error: "Invalid Meta webhook signature" });
+    return;
+  }
+
+  try {
+    const entries = req.body?.entry ?? [];
+    for (const entry of entries) {
+      const changes = entry?.changes ?? [];
+      for (const change of changes) {
+        const value = change?.value;
+        if (!value) continue;
+
+        if (Array.isArray(value.statuses)) {
+          for (const statusObj of value.statuses) {
+            console.log(
+              `[whatsapp/webhook] Status update: id=${statusObj.id} status=${statusObj.status} recipient=${statusObj.recipient_id}`
+            );
+          }
+        }
+
+        if (Array.isArray(value.messages)) {
+          for (const msg of value.messages) {
+            console.log(
+              `[whatsapp/webhook] Inbound message: from=${msg.from} type=${msg.type} id=${msg.id}`
+            );
+          }
+        }
+      }
+    }
+
+    res.sendStatus(200);
+  } catch (err) {
+    console.error("[whatsapp/webhook] Processing error:", err);
+    res.sendStatus(200); // Always return 200 to Meta to prevent retry storms
+  }
+});
+
+/**
+ * POST /api/messenger/whatsapp/send
+ * Internal endpoint for 1:1 direct WhatsApp messaging.
+ */
+whatsappRouter.post("/send", requireInternalSecret, async (req: Request, res: Response) => {
+  try {
+    const { clientId, phoneNumber, body, templateName } = req.body ?? {};
+    if (!clientId || !phoneNumber || (!body && !templateName)) {
+      res.status(400).json({
+        error: "clientId, phoneNumber, and either body or templateName are required.",
+      });
+      return;
+    }
+
+    const result = await sendDirectWhatsApp(req.body);
+    res.status(result.ok ? 200 : 422).json(result);
+  } catch (err) {
+    console.error("[whatsapp/route] Error in /send:", err);
+    res.status(500).json({ error: "Failed to send WhatsApp message" });
+  }
+});
+
+/**
+ * POST /api/messenger/whatsapp/campaign
+ * Internal endpoint for campaign / bulk WhatsApp template dispatch.
+ */
+whatsappRouter.post("/campaign", requireInternalSecret, async (req: Request, res: Response) => {
+  try {
+    const { clientId, templateName, recipients } = req.body ?? {};
+    if (!clientId || !templateName || !Array.isArray(recipients)) {
+      res.status(400).json({
+        error: "clientId, templateName, and recipients[] are required.",
+      });
+      return;
+    }
+
+    const result = await sendCampaignWhatsAppBatch(req.body);
+    res.json(result);
+  } catch (err) {
+    console.error("[whatsapp/route] Error in /campaign:", err);
+    res.status(500).json({ error: "Failed to process WhatsApp campaign batch" });
+  }
+});
