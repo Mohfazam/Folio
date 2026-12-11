@@ -25,6 +25,7 @@ type IconName =
   | "campaigns"
   | "contacts"
   | "calls"
+  | "messages"
   | "followups"
   | "knowledge"
   | "analytics"
@@ -96,6 +97,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Campaigns", href: "/dashboard/campaigns", icon: "campaigns", enabled: true, group: "operations" },
   { label: "Contacts", href: "/dashboard/contacts", icon: "contacts", enabled: true, group: "operations" },
   { label: "Calls", href: "/dashboard/calls", icon: "calls", enabled: true, group: "operations" },
+  { label: "Messages", href: "/dashboard/messages", icon: "messages", enabled: true, group: "operations" },
   { label: "Follow-ups", href: "/dashboard/follow-ups", icon: "followups", enabled: true, group: "operations" },
   { label: "AI Studio", href: "/dashboard/ai-studio", icon: "knowledge", enabled: true, group: "intelligence" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "analytics", enabled: true, group: "intelligence" },
@@ -124,6 +126,9 @@ function Icon({ name, className = "h-4 w-4" }: { name: IconName; className?: str
       break;
     case "calls":
       artwork = <><path d="M6.5 3.5h3l1.5 4-2 1.8a15 15 0 0 0 5.7 5.7l1.8-2 4 1.5v3c0 1.1-.9 2-2 2A15.5 15.5 0 0 1 4.5 5.5c0-1.1.9-2 2-2Z" /></>;
+      break;
+    case "messages":
+      artwork = <><path d="M4 4h16v13H9l-5 4z" /><path d="M8 9h8M8 13h5" /></>;
       break;
     case "followups":
       artwork = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18M8 14h3M8 17h6" /></>;

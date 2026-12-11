@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { CallMessagesPanel } from "./messages-dashboard";
 import { CallTranscript } from "./call-transcript";
 import { CallRecordingPlayer } from "./call-recording-player";
 import { formatPhoneNumber } from "@/lib/utils/format-phone";
@@ -308,6 +309,7 @@ export function CallDetailView({
 
               <CallTranscript key={call.id} callId={call.id} initialTranscript={call.initialTranscript} />
             </section>
+            <CallMessagesPanel callId={call.id} contactId={call.contactId} phoneNumber={call.phoneNumber} />
           </section>
         </div>
 
