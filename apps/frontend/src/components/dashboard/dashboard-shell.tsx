@@ -12,6 +12,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { smsEnabled } from "@/lib/features";
+import { whatsappPreviewEnabled } from "@/lib/config/messaging";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -98,7 +99,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Campaigns", href: "/dashboard/campaigns", icon: "campaigns", enabled: true, group: "operations" },
   { label: "Contacts", href: "/dashboard/contacts", icon: "contacts", enabled: true, group: "operations" },
   { label: "Calls", href: "/dashboard/calls", icon: "calls", enabled: true, group: "operations" },
-  ...(smsEnabled ? [{ label: "Messages", href: "/dashboard/messages", icon: "messages", enabled: true, group: "operations" } as NavItem] : []),
+  ...(smsEnabled || whatsappPreviewEnabled ? [{ label: "Messages", href: "/dashboard/messages", icon: "messages", enabled: true, group: "operations" } as NavItem] : []),
   { label: "Follow-ups", href: "/dashboard/follow-ups", icon: "followups", enabled: true, group: "operations" },
   { label: "AI Studio", href: "/dashboard/ai-studio", icon: "knowledge", enabled: true, group: "intelligence" },
   { label: "Analytics", href: "/dashboard/analytics", icon: "analytics", enabled: true, group: "intelligence" },

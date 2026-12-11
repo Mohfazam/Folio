@@ -85,6 +85,7 @@ import {
   getCallMessagesRoute,
   getMessageOptOutsRoute,
   getMessagesRoute,
+  getWhatsAppMessagesRoute,
   sendCampaignMessagesRoute,
   sendDirectMessageRoute,
 } from "./messages.js";
@@ -198,6 +199,13 @@ export function registerRoutes(app: Express) {
   api.get("/calls/:id", requireOwnedResource("calls"), getCallByIdRoute);
 
   api.get("/messages", requireSmsEnabled, getMessagesRoute);
+  api.get("/messages/whatsapp", (req, res, next) => {
+    if (process.env.FEATURE_WHATSAPP_PREVIEW_ENABLED !== "true") {
+      res.status(404).json({ ok: false, error: "Messaging is currently unavailable" });
+      return;
+    }
+    next();
+  }, getWhatsAppMessagesRoute);
   api.post("/messages/send", requireSmsEnabled, requireClientAdmin, sendDirectMessageRoute);
   api.post("/messages/campaign", requireSmsEnabled, requireClientAdmin, sendCampaignMessagesRoute);
   api.get("/messages/opt-outs", requireSmsEnabled, getMessageOptOutsRoute);

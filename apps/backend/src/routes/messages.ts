@@ -11,6 +11,14 @@ import { normalizeMessageType } from "../utils/messageType.js";
  * Lists SMS messages for the authenticated workspace with optional filters.
  */
 export async function getMessagesRoute(req: Request, res: Response) {
+  return listMessages(req, res, "sms");
+}
+
+export async function getWhatsAppMessagesRoute(req: Request, res: Response) {
+  return listMessages(req, res, "whatsapp");
+}
+
+async function listMessages(req: Request, res: Response, channel: "sms" | "whatsapp") {
   try {
     const clientId = req.clientId!;
     const callId = typeof req.query.callId === "string" ? req.query.callId.trim() : undefined;
@@ -21,7 +29,7 @@ export async function getMessagesRoute(req: Request, res: Response) {
     const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || "50"), 10) || 50));
     const offset = Math.max(0, parseInt(String(req.query.offset || "0"), 10) || 0);
 
-    const conditions = [eq(messages.clientId, clientId)];
+    const conditions = [eq(messages.clientId, clientId), eq(messages.channel, channel)];
     if (callId) conditions.push(eq(messages.callId, callId));
     if (contactId) conditions.push(eq(messages.contactId, contactId));
     if (direction === "outbound" || direction === "inbound") {
