@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { env } from "./config/env.js";
 import { messengerRouter } from "./routes/messengerRoutes.js";
+import { whatsappRouter } from "./routes/whatsappRoutes.js";
 import { getMessengerMetricsSnapshot, messengerMetricsMiddleware } from "./monitoring/runtimeMetrics.js";
 
 const app = express();
@@ -30,11 +31,14 @@ app.get("/metrics", (req, res) => {
 });
 
 // Messenger API & Webhook routes
+app.use("/api/messenger/whatsapp", whatsappRouter);
 app.use("/api/messenger", messengerRouter);
 
 const server = app.listen(env.port, "0.0.0.0", () => {
   console.log(`[messenger] 🚀 Messenger service listening on port ${env.port}`);
-  console.log(`[messenger] 🤖 Gemini AI composer & Plivo SMS sender ready`);
+  console.log(
+    `[messenger] 📱 WhatsApp=${env.whatsappEnabled ? "enabled" : "disabled"} | SMS=${env.smsEnabled ? "enabled" : "paused"}`
+  );
 });
 
 // Graceful shutdown
