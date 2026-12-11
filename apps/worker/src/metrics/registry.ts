@@ -5,6 +5,12 @@ export interface WorkerMetricsState {
   startedAt: string;
   totalCycles: number;
   lastCycleAt: string | null;
+  requests: {
+    total: number;
+    last5m: number;
+    error5xx: number;
+    avgLatencyMs: number;
+  };
   recordings: {
     scannedTotal: number;
     syncedTotal: number;
@@ -28,6 +34,10 @@ class WorkerMetricsRegistry {
   private readonly startedAt = new Date();
   private totalCycles = 0;
   private lastCycleAt: Date | null = null;
+  private totalHttpRequests = 0;
+  private totalHttp5xx = 0;
+  private totalHttpLatencyMs = 0;
+  private readonly recentHttpRequestTimestamps: number[] = [];
 
   private recordingsScannedTotal = 0;
   private recordingsSyncedTotal = 0;
@@ -43,6 +53,15 @@ class WorkerMetricsRegistry {
   public recordCycle(): void {
     this.totalCycles++;
     this.lastCycleAt = new Date();
+  }
+
+  public recordHttpRequest(statusCode: number, latencyMs: number): void {
+    const now = Date.now();
+    this.totalHttpRequests++;
+    this.totalHttpLatencyMs += latencyMs;
+    this.recentHttpRequestTimestamps.push(now);
+    if (statusCode >= 500) this.totalHttp5xx++;
+    this.pruneRecentRequests(now);
   }
 
   public recordRecordingSync(scanned: number, synced: number): void {
@@ -69,6 +88,7 @@ class WorkerMetricsRegistry {
   }
 
   public toJSON(): WorkerMetricsState {
+    this.pruneRecentRequests(Date.now());
     const mem = process.memoryUsage();
     return {
       service: "folio-worker",
@@ -77,6 +97,15 @@ class WorkerMetricsRegistry {
       startedAt: this.startedAt.toISOString(),
       totalCycles: this.totalCycles,
       lastCycleAt: this.lastCycleAt?.toISOString() ?? null,
+      requests: {
+        total: this.totalHttpRequests,
+        last5m: this.recentHttpRequestTimestamps.length,
+        error5xx: this.totalHttp5xx,
+        avgLatencyMs:
+          this.totalHttpRequests > 0
+            ? Math.round(this.totalHttpLatencyMs / this.totalHttpRequests)
+            : 0,
+      },
       recordings: {
         scannedTotal: this.recordingsScannedTotal,
         syncedTotal: this.recordingsSyncedTotal,
@@ -129,6 +158,15 @@ class WorkerMetricsRegistry {
       `worker_memory_heap_mb ${json.system.memoryUsageMb}`,
     ];
     return lines.join("\n") + "\n";
+  }
+
+  private pruneRecentRequests(now: number): void {
+    while (
+      this.recentHttpRequestTimestamps.length > 0 &&
+      this.recentHttpRequestTimestamps[0]! < now - 5 * 60 * 1000
+    ) {
+      this.recentHttpRequestTimestamps.shift();
+    }
   }
 }
 

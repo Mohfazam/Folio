@@ -5,6 +5,8 @@ import { registerRoutes } from "./routes/index.js";
 import { attachMediaStream } from "./routes/media-stream.js";
 import { activeCallRegistry } from "./session/ActiveCallRegistry.js";
 import { dispatchEndedRecord, finalizeCall } from "./delivery/finalizeCall.js";
+import { reportCallingError } from "./monitoring/errorReporter.js";
+import { metricsCollector } from "./monitoring/metricsCollector.js";
 
 export function startServer() {
   activeCallRegistry.setAutoEndedHandler((record) => {
@@ -24,6 +26,20 @@ export function startServer() {
   app.use(cors());
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
+  app.use((req, res, next) => {
+    const startedAt = performance.now();
+    res.on("finish", () => {
+      metricsCollector.recordHttpRequest(res.statusCode, performance.now() - startedAt);
+      if (res.statusCode < 500) return;
+      void reportCallingError({
+        category: "runtime",
+        fingerprint: `http-5xx:${req.method}:${req.route?.path || req.path}`,
+        message: `HTTP ${res.statusCode} on ${req.method} ${req.originalUrl}`,
+        details: { statusCode: res.statusCode, method: req.method, path: req.path },
+      });
+    });
+    next();
+  });
 
   registerRoutes(app);
 

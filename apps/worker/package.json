@@ -11,7 +11,10 @@
   },
   "type": "module",
   "dependencies": {
+    "@neondatabase/serverless": "^1.1.0",
+    "@repo/db": "workspace:*",
     "dotenv": "^17.4.2",
+    "drizzle-orm": "0.45.4",
     "express": "^4.22.3"
   },
   "devDependencies": {

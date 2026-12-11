@@ -27,6 +27,17 @@ describe("Worker Metrics Registry", () => {
     assert.ok(json.queue.lastCleanedAt !== null);
   });
 
+  it("tracks real HTTP request and 5xx metrics", () => {
+    const before = workerMetrics.toJSON().requests;
+    workerMetrics.recordHttpRequest(200, 12);
+    workerMetrics.recordHttpRequest(503, 28);
+    const after = workerMetrics.toJSON().requests;
+
+    assert.equal(after.total, before.total + 2);
+    assert.equal(after.last5m, before.last5m + 2);
+    assert.equal(after.error5xx, before.error5xx + 1);
+  });
+
   it("exports valid Prometheus format text", () => {
     const prom = workerMetrics.toPrometheusText();
     assert.ok(prom.includes("worker_uptime_seconds"));

@@ -689,3 +689,11 @@ export const serviceErrors = pgTable(
     index("idx_service_errors_last_seen").on(table.lastSeenAt),
   ]
 );
+
+export const backendUptimeChecks = pgTable("backend_uptime_checks", {
+  checkedAt: timestamp("checked_at").primaryKey().notNull(),
+  healthy: boolean("healthy").notNull(),
+  latencyMs: integer("latency_ms"),
+  statusCode: integer("status_code"),
+  error: text("error"),
+});

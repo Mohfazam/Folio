@@ -3,7 +3,6 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { serviceErrors } from "@repo/db";
 import { db } from "../config/db.js";
 
-const startedAt = Date.now();
 let totalRequests = 0;
 let error5xxCount = 0;
 let totalLatencyMs = 0;
@@ -59,7 +58,7 @@ export function getBackendRuntimeSnapshot() {
   return {
     service: "backend",
     status: "ok" as const,
-    uptimeSeconds: Math.floor((now - startedAt) / 1000),
+    uptimeSeconds: Math.floor(process.uptime()),
     requests: {
       total: totalRequests,
       last5m: recentRequestTimestamps.length,

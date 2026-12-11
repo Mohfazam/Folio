@@ -21,3 +21,5 @@ export type MessageOptOutInsert = typeof import("./schema.js").messageOptOuts.$i
 
 export type ServiceErrorSelect = typeof import("./schema.js").serviceErrors.$inferSelect;
 export type ServiceErrorInsert = typeof import("./schema.js").serviceErrors.$inferInsert;
+export type BackendUptimeCheckSelect = typeof import("./schema.js").backendUptimeChecks.$inferSelect;
+export type BackendUptimeCheckInsert = typeof import("./schema.js").backendUptimeChecks.$inferInsert;

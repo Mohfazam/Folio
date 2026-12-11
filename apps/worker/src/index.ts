@@ -3,12 +3,14 @@ import { createWorkerServer } from "./server.js";
 import { workerMetrics } from "./metrics/registry.js";
 import { collectAndForwardPlivoRecordings } from "./services/plivoCollector.js";
 import { triggerQueueCleanup } from "./services/queueCleaner.js";
+import { startBackendUptimeMonitor } from "./monitoring/backendUptimeMonitor.js";
 
 const app = createWorkerServer();
 
 let isRunningTask = false;
 let pollTimer: NodeJS.Timeout | null = null;
 let cleanupTimer: NodeJS.Timeout | null = null;
+let uptimeMonitorTimer: NodeJS.Timeout | null = null;
 const QUEUE_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 
 async function executeCycle() {
@@ -31,6 +33,8 @@ const server = app.listen(env.port, "0.0.0.0", () => {
   console.log(`[folio-worker] 📡 Connected to backend at: ${env.backendUrl}`);
   console.log(`[folio-worker] 📊 Metrics endpoint ready at: http://0.0.0.0:${env.port}/metrics`);
   console.log(`[folio-worker] ⏱️ Polling interval: ${env.pollIntervalMs}ms`);
+
+  uptimeMonitorTimer = startBackendUptimeMonitor();
 
   // Run first cycle immediately
   void executeCycle();
@@ -58,6 +62,10 @@ const shutdown = (signal: string) => {
   if (cleanupTimer) {
     clearInterval(cleanupTimer);
     cleanupTimer = null;
+  }
+  if (uptimeMonitorTimer) {
+    clearInterval(uptimeMonitorTimer);
+    uptimeMonitorTimer = null;
   }
   server.close(() => {
     console.log("[folio-worker] Worker HTTP server closed.");

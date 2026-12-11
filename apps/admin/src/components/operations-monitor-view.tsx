@@ -79,18 +79,34 @@ function ServiceCard({ item }: { item: ServiceRuntimeCard }) {
 
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#F2F1EB] pt-3 font-sans text-[12px]">
         <div>
-          <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">Uptime</dt>
+          <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">Instance uptime</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-[#1B1C18]">{formatUptime(item.uptimeSeconds)}</dd>
         </div>
         <div>
-          <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">CPU / RAM</dt>
+          <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">CPU / Heap</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-[#1B1C18]">
             {item.cpuPercent !== null ? `${item.cpuPercent}%` : "—"} ·{" "}
             {item.heapUsedMb !== null ? `${item.heapUsedMb} MB` : "—"}
           </dd>
         </div>
+        {item.availability30d ? (
+          <div>
+            <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">30-day availability</dt>
+            <dd className="mt-0.5 font-semibold tabular-nums text-[#1B1C18]">
+              {item.availability30d.uptimePercent === null
+                ? "Collecting history"
+                : `${item.availability30d.uptimePercent.toFixed(2)}%`}
+            </dd>
+            <dd className="text-[10.5px] text-[#747878]">
+              {item.availability30d.coveragePercent.toFixed(2)}% monitored
+            </dd>
+            <dd className="text-[10.5px] text-[#747878]">
+              Last probe {formatTime(item.availability30d.lastCheckedAt)}
+            </dd>
+          </div>
+        ) : null}
         <div>
-          <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">Requests (5m / Total)</dt>
+          <dt className="text-[10.5px] uppercase tracking-[0.06em] text-[#747878]">Requests (5m / Instance)</dt>
           <dd className="mt-0.5 font-semibold tabular-nums text-[#1B1C18]">
             {item.requestsLast5m !== null ? item.requestsLast5m.toLocaleString("en-IN") : "—"} /{" "}
             {item.requestsTotal !== null ? item.requestsTotal.toLocaleString("en-IN") : "—"}

@@ -40,6 +40,10 @@ export interface RecentCallSummary {
 
 export class MetricsCollector {
   private readonly startedAt = new Date();
+  private totalHttpRequests = 0;
+  private totalHttp5xx = 0;
+  private totalHttpLatencyMs = 0;
+  private readonly recentHttpRequestTimestamps: number[] = [];
 
   // Call volumes
   private totalInitiated = 0;
@@ -108,6 +112,20 @@ export class MetricsCollector {
   private lastCallCompletedAt?: Date;
 
   // ── Recording Methods ─────────────────────────────────────────────
+
+  recordHttpRequest(statusCode: number, latencyMs: number): void {
+    const now = Date.now();
+    this.totalHttpRequests++;
+    this.totalHttpLatencyMs += latencyMs;
+    this.recentHttpRequestTimestamps.push(now);
+    if (statusCode >= 500) this.totalHttp5xx++;
+    while (
+      this.recentHttpRequestTimestamps.length > 0 &&
+      this.recentHttpRequestTimestamps[0]! < now - 5 * 60 * 1000
+    ) {
+      this.recentHttpRequestTimestamps.shift();
+    }
+  }
 
   recordCallInitiated(_phoneNumber?: string) {
     this.totalInitiated++;
@@ -284,6 +302,13 @@ export class MetricsCollector {
 
   getSnapshot() {
     const uptimeSec = process.uptime();
+    const now = Date.now();
+    while (
+      this.recentHttpRequestTimestamps.length > 0 &&
+      this.recentHttpRequestTimestamps[0]! < now - 5 * 60 * 1000
+    ) {
+      this.recentHttpRequestTimestamps.shift();
+    }
     const mem = process.memoryUsage();
     const cpu = process.cpuUsage();
     const activeRecords = activeCallRegistry.getAllActive();
@@ -330,6 +355,15 @@ export class MetricsCollector {
         nodeVersion: process.version,
         platform: `${process.platform} (${process.arch})`,
         pid: process.pid,
+      },
+      requests: {
+        total: this.totalHttpRequests,
+        last5m: this.recentHttpRequestTimestamps.length,
+        error5xx: this.totalHttp5xx,
+        avgLatencyMs:
+          this.totalHttpRequests > 0
+            ? Math.round(this.totalHttpLatencyMs / this.totalHttpRequests)
+            : 0,
       },
       system: {
         memory: {

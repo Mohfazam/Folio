@@ -5,6 +5,13 @@ import { triggerQueueCleanup } from "./services/queueCleaner.js";
 
 export function createWorkerServer(): express.Express {
   const app = express();
+  app.use((req, res, next) => {
+    const startedAt = performance.now();
+    res.on("finish", () => {
+      workerMetrics.recordHttpRequest(res.statusCode, performance.now() - startedAt);
+    });
+    next();
+  });
   app.use(express.json());
 
   // Health check endpoint

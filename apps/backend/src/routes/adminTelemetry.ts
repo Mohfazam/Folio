@@ -1,9 +1,15 @@
 import type { Request, Response } from "express";
-import { desc, eq, gte, sql } from "drizzle-orm";
-import { callQueue, messages, serviceErrors, supportTickets } from "@repo/db";
+import { asc, desc, eq, gte, sql } from "drizzle-orm";
+import { backendUptimeChecks, callQueue, messages, serviceErrors, supportTickets } from "@repo/db";
 import { db } from "../config/db.js";
 import { env } from "../config/env.js";
 import { getBackendRuntimeSnapshot } from "../monitoring/runtimeMetrics.js";
+import {
+  BACKEND_UPTIME_MAX_SAMPLE_GAP_MS,
+  BACKEND_UPTIME_WINDOW_MS,
+  summarizeBackendAvailability,
+} from "../monitoring/uptime.js";
+import { parseServiceMetrics } from "../monitoring/serviceMetrics.js";
 
 type ServiceRuntimeCard = {
   service: "backend" | "calling" | "messenger" | "worker";
@@ -20,7 +26,37 @@ type ServiceRuntimeCard = {
   activeWorkLabel: string;
   latencyMs: number | null;
   error: string | null;
+  availability30d?: {
+    uptimePercent: number | null;
+    coveragePercent: number;
+    lastCheckedAt: string | null;
+  };
 };
+
+let availabilityCache: {
+  cachedAt: number;
+  summary: ReturnType<typeof summarizeBackendAvailability>;
+} | null = null;
+
+async function getBackendAvailability() {
+  const now = Date.now();
+  if (availabilityCache && now - availabilityCache.cachedAt < 30_000) {
+    return availabilityCache.summary;
+  }
+
+  const windowStart = new Date(now - BACKEND_UPTIME_WINDOW_MS - BACKEND_UPTIME_MAX_SAMPLE_GAP_MS);
+  const samples = await db
+    .select({
+      checkedAt: backendUptimeChecks.checkedAt,
+      healthy: backendUptimeChecks.healthy,
+    })
+    .from(backendUptimeChecks)
+    .where(gte(backendUptimeChecks.checkedAt, windowStart))
+    .orderBy(asc(backendUptimeChecks.checkedAt));
+  const summary = summarizeBackendAvailability(samples, new Date(now));
+  availabilityCache = { cachedAt: now, summary };
+  return summary;
+}
 
 async function probeServiceMetrics(
   service: "calling" | "messenger" | "worker",
@@ -60,7 +96,7 @@ async function probeServiceMetrics(
       return {
         service,
         label,
-        status: "degraded",
+        status: res.status >= 500 ? "down" : "degraded",
         uptimeSeconds: null,
         cpuPercent: null,
         heapUsedMb: null,
@@ -75,63 +111,14 @@ async function probeServiceMetrics(
       };
     }
 
-    const data = (await res.json().catch(() => ({}))) as Record<string, any>;
-    const mem = data.memory ?? {};
-    const resources = data.resources ?? {};
-    const requests = data.requests ?? {};
-
-    const heapUsedMb =
-      typeof resources.heapUsedMb === "number"
-        ? resources.heapUsedMb
-        : typeof mem.heapUsedMb === "number"
-          ? mem.heapUsedMb
-          : typeof mem.heapUsed === "number"
-            ? Math.round(mem.heapUsed / 1024 / 1024)
-            : null;
-    const rssMb =
-      typeof resources.rssMb === "number"
-        ? resources.rssMb
-        : typeof mem.rssMb === "number"
-          ? mem.rssMb
-          : typeof mem.rss === "number"
-            ? Math.round(mem.rss / 1024 / 1024)
-            : null;
-
-    const activeWork =
-      service === "calling"
-        ? typeof data.calls?.active === "number"
-          ? data.calls.active
-          : typeof data.activeCalls === "number"
-            ? data.activeCalls
-            : 0
-        : service === "worker"
-          ? typeof data.totalCycles === "number"
-            ? data.totalCycles
-            : 0
-          : typeof requests.last5m === "number"
-            ? requests.last5m
-            : 0;
+    const metrics = parseServiceMetrics(service, await res.json().catch(() => null));
 
     return {
       service,
       label,
-      status: "ok",
-      uptimeSeconds:
-        typeof data.uptimeSeconds === "number"
-          ? data.uptimeSeconds
-          : typeof data.uptime === "number"
-            ? Math.floor(data.uptime)
-            : null,
-      cpuPercent: typeof resources.cpuPercent === "number" ? resources.cpuPercent : null,
-      heapUsedMb,
-      rssMb,
-      requestsTotal: typeof requests.total === "number" ? requests.total : null,
-      requestsLast5m: typeof requests.last5m === "number" ? requests.last5m : null,
-      error5xx: typeof requests.error5xx === "number" ? requests.error5xx : null,
-      activeWork,
+      ...metrics,
       activeWorkLabel,
       latencyMs,
-      error: null,
     };
   } catch (err: unknown) {
     return {
@@ -167,7 +154,16 @@ export async function getAdminTelemetryRoute(req: Request, res: Response) {
 
     const backendSnap = getBackendRuntimeSnapshot();
 
-    const [callingCard, messengerCard, workerCard, queueStatsRows, smsStatsRows, ticketStatsRows, errorRows] =
+    const [
+      callingCard,
+      messengerCard,
+      workerCard,
+      queueStatsRows,
+      smsStatsRows,
+      ticketStatsRows,
+      errorRows,
+      backendAvailability,
+    ] =
       await Promise.all([
         probeServiceMetrics(
           "calling",
@@ -222,6 +218,7 @@ export async function getAdminTelemetryRoute(req: Request, res: Response) {
           )
           .orderBy(desc(serviceErrors.lastSeenAt))
           .limit(50),
+        getBackendAvailability(),
       ]);
 
     const backendCard: ServiceRuntimeCard = {
@@ -239,6 +236,7 @@ export async function getAdminTelemetryRoute(req: Request, res: Response) {
       activeWorkLabel: "Calls in progress",
       latencyMs: backendSnap.requests.avgLatencyMs,
       error: null,
+      availability30d: backendAvailability,
     };
 
     const services = [backendCard, callingCard, messengerCard, workerCard];

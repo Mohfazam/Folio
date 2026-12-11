@@ -77,7 +77,7 @@ export async function reportMessengerError(input: {
 }): Promise<void> {
   if (!env.backendUrl || !env.backendWorkerSecret) return;
   try {
-    await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/telemetry/error`, {
+    const response = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/telemetry/error`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -94,7 +94,13 @@ export async function reportMessengerError(input: {
       }),
       signal: AbortSignal.timeout(4000),
     });
-  } catch {
-    // Non-blocking telemetry
+    if (!response.ok) {
+      console.warn(`[messenger-telemetry] Backend rejected fault report with HTTP ${response.status}`);
+    }
+  } catch (error) {
+    console.warn(
+      "[messenger-telemetry] Failed to deliver fault report:",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }

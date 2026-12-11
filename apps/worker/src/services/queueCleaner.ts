@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import { workerMetrics } from "../metrics/registry.js";
+import { reportWorkerFault } from "../monitoring/telemetryStorage.js";
 
 interface CleanupResponse {
   ok: boolean;
@@ -31,6 +32,13 @@ export async function triggerQueueCleanup(): Promise<{
       const errMsg = `Backend queue cleanup returned ${res.status}: ${errText.slice(0, 100)}`;
       console.warn(`[queue-cleaner] ⚠️ ${errMsg}`);
       workerMetrics.recordQueueError(errMsg);
+      void reportWorkerFault({
+        service: "worker",
+        category: "queue",
+        fingerprint: "worker-queue-cleanup",
+        message: errMsg,
+        details: { statusCode: res.status },
+      });
       return { zombiesCleaned: 0, completedPurged: 0 };
     }
 
@@ -49,6 +57,12 @@ export async function triggerQueueCleanup(): Promise<{
     const msg = error instanceof Error ? error.message : String(error);
     console.error("[queue-cleaner] Cleanup error:", msg);
     workerMetrics.recordQueueError(msg);
+    void reportWorkerFault({
+      service: "worker",
+      category: "queue",
+      fingerprint: "worker-queue-cleanup",
+      message: msg,
+    });
     return { zombiesCleaned: 0, completedPurged: 0 };
   }
 }

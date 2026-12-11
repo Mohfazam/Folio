@@ -66,6 +66,12 @@ Deploy `apps/admin` as a separate Vercel project from `foolioo.app`:
    The sign-in flow returns to the current admin origin; if that callback URL is not allowed,
    Supabase can fall back to the project's Site URL instead.
 
+## Live Monitor Availability History
+
+The Operations page shows current backend process uptime separately from rolling 30-day availability. The availability history is sampled once per minute by the independent Worker and stored in Postgres, so it remains observable during backend process restarts. It only counts intervals covered by recent probe samples; gaps are shown as reduced monitoring coverage rather than assumed uptime.
+
+Before deploying the Worker, apply migrations with `pnpm --filter @repo/db db:migrate` and configure `BACKEND_URL` plus `DATABASE_URL` on the Worker service. Set `WORKER_SERVICE_URL` on the backend to the Worker’s public URL so its live metrics can be probed. The database role used by the Worker should be limited to the grants documented in `../worker/.env.example`. Availability coverage begins when the monitor starts and builds over time; no historical uptime is fabricated for the period before then.
+
 ## DNS Configuration (`admin.foolioo.app`)
 
 1. In your Vercel project → **Settings → Domains**, add `admin.foolioo.app`.

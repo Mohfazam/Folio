@@ -22,7 +22,7 @@ export async function reportCallingError(input: {
   if (!backendUrl || !secret) return;
 
   try {
-    await fetch(`${backendUrl.replace(/\/+$/, "")}/api/internal/telemetry/error`, {
+    const response = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/internal/telemetry/error`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -39,7 +39,13 @@ export async function reportCallingError(input: {
       }),
       signal: AbortSignal.timeout(4000),
     });
-  } catch {
-    // Never block live voice pipeline
+    if (!response.ok) {
+      console.warn(`[calling-telemetry] Backend rejected fault report with HTTP ${response.status}`);
+    }
+  } catch (error) {
+    console.warn(
+      "[calling-telemetry] Failed to deliver fault report:",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }

@@ -141,6 +141,11 @@ export type ServiceRuntimeCard = {
   activeWorkLabel: string;
   latencyMs: number | null;
   error: string | null;
+  availability30d?: {
+    uptimePercent: number | null;
+    coveragePercent: number;
+    lastCheckedAt: string | null;
+  };
 };
 
 export type PendingWorkSummary = {
