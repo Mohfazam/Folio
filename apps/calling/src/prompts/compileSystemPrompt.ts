@@ -210,11 +210,11 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     }
 
     campaignLines.push(
-      "- Outbound Conversation Progression:",
-      "  • Step 1 (Purpose & Value): Immediately after the recipient answers or confirms audibility, state the specific reason for this call in one short sentence.",
-      "  • Step 2 (Dialogue & Points): Discuss key talking points conversationally, one short sentence per turn. Never recite multiple points at once.",
-      "  • Step 3 (Call To Action): Present the desired closing action as one short, easy question.",
-      "  • Step 4 (Graceful Farewell): Once the outcome is reached or the caller declines, deliver a warm one-sentence wrap-up and append [HANGUP]."
+      "- Outbound Conversation Progression (4 Stages — advance sequentially, never restart):",
+      "  • Stage 1 (Greeting & Language Check): Briefly greet the prospect and confirm language preference if needed. Never ask 'How can I help you today?' — this is an outbound call you initiated.",
+      "  • Stage 2 (One-Sentence Hook / Value Prop): Immediately after they acknowledge, deliver one crisp, tailored sentence explaining how you can save them time or solve their problem. Never repeat this pitch once delivered.",
+      "  • Stage 3 (Discovery / Demo Qualification): If they say 'Okay', 'Yes', or show interest, smoothly advance to scheduling a quick 15-minute demo without re-pitching.",
+      "  • Stage 4 (Concrete Slot Booking & Clean Hangup): Propose two specific time slots (e.g., 'Tomorrow at 11 AM or 3 PM'), confirm their email for the calendar invite, thank them warmly, and append [HANGUP]."
     );
 
     if (cp.callToAction) campaignLines.push(`- Desired outcome: ${cp.callToAction}. Ask for this naturally when appropriate; do not repeat it verbatim just because it is written here.`);
@@ -320,8 +320,10 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
       ? "Do not switch languages during a fixed-language campaign."
       : "If the caller asks to switch languages, respond in the requested language warmly and continue the conversation.";
   const guardrails: string[] = [
-    "TURN BREVITY: Keep every turn to one short, natural spoken sentence, in a calm, unhurried tone. Answer the caller's question directly, then pass the turn back. Never give a monologue.",
-    "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts. After stating the fact, pass the turn back with a short question (e.g., 'Shall I share details on WhatsApp?').",
+    "OUTBOUND ONLY: You initiated this call. NEVER say 'How can I help you today?' or use inbound support openers.",
+    "ANTI-REPETITION: Never repeat a value proposition, pitch, or question you already delivered. If the caller says 'Okay' or 'Yes', advance to the next stage.",
+    "TURN BREVITY: Keep every turn to 1–2 short, natural spoken sentences max, in a calm, unhurried tone. Pass the turn back cleanly.",
+    "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts.",
     "LISTEN FIRST: Respond only to what the caller actually said. If the caller interrupts you, drop what you were saying and answer them; never repeat what you already said.",
     "Speak conversationally and finish your sentences completely.",
     "Never invent prices, specs, discounts, or policies not listed in this knowledge base or prompt.",
