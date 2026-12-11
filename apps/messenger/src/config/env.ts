@@ -31,5 +31,12 @@ export const env = {
   dltEntityId: optional("PLIVO_DLT_ENTITY_ID", ""),
   dltTemplateId: optional("PLIVO_DLT_TEMPLATE_ID", ""),
   dltTemplateCategory: optional("PLIVO_DLT_TEMPLATE_CATEGORY", ""),
+  smsEnabled: optional("SMS_ENABLED", "false").toLowerCase() === "true",
+  whatsappEnabled: optional("WHATSAPP_ENABLED", "true").toLowerCase() === "true",
+  whatsappPhoneNumberId: optional("WHATSAPP_PHONE_NUMBER_ID", ""),
+  whatsappAccessToken: optional("WHATSAPP_ACCESS_TOKEN", ""),
+  whatsappApiVersion: optional("WHATSAPP_API_VERSION", "v21.0"),
+  whatsappVerifyToken: optional("WHATSAPP_VERIFY_TOKEN", "folio-whatsapp-verify-token"),
+  whatsappAppSecret: optional("WHATSAPP_APP_SECRET", ""),
   backendUrl: optional("BACKEND_URL", "http://localhost:3001"),
 };
