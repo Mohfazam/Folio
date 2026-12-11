@@ -51,3 +51,35 @@ export async function sendWhatsAppTemplateRoute(req: Request, res: Response) {
     return res.status(result.response.status).json(result.data);
   } catch { return res.status(502).json({ ok: false, error: "Send outcome could not be confirmed. Check message history before retrying." }); }
 }
+
+// Keep synchronous batches bounded. Larger campaigns need a durable queue.
+export async function sendWhatsAppCampaignRoute(req: Request, res: Response) {
+  if (!requireWhatsAppWorkspace(req, res)) return;
+  const { templateName, languageCode, recipients, consentConfirmed } = req.body ?? {};
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (consentConfirmed !== true || typeof templateName !== "string" || typeof languageCode !== "string" || !Array.isArray(recipients) || !recipients.length || recipients.length > 10 || recipients.some(r => !r || typeof r.contactId !== "string" || !uuid.test(r.contactId) || !Array.isArray(r.values) || r.values.length > 30 || r.values.some((v: unknown) => typeof v !== "string" || !v.trim() || v.length > 1024))) return res.status(400).json({ ok: false, error: "Select 1–10 contacts, confirm consent and complete template variables." });
+  try {
+    const catalogue = await messenger("templates");
+    if (!catalogue.response.ok || !Array.isArray(catalogue.data.templates)) return res.status(503).json({ ok: false, error: "Unable to verify templates." });
+    const template = catalogue.data.templates.find((t: any) => t.name === templateName && t.language === languageCode);
+    if (!template || recipients.some(r => r.values.length !== template.parameterCount)) return res.status(400).json({ ok: false, error: "Invalid template or variables." });
+    const seen = new Set<string>();
+    const batch = [];
+    const excluded = [];
+    for (const r of recipients) {
+      const [contact] = await db.select({ phoneNumber: contacts.phoneNumber, optOut: contacts.optOut }).from(contacts).where(and(eq(contacts.id, r.contactId), eq(contacts.clientId, req.clientId!))).limit(1);
+      if (!contact) return res.status(404).json({ ok: false, error: "A selected contact was not found." });
+      let phone = contact.phoneNumber.trim().replace(/[ ()-]/g, "");
+      if (/^[6-9]\d{9}$/.test(phone)) phone = "+91" + phone;
+      else if (/^91[6-9]\d{9}$/.test(phone)) phone = "+" + phone;
+      if (!/^\+[1-9]\d{7,14}$/.test(phone)) return res.status(400).json({ ok: false, error: "A contact has an invalid phone number." });
+      if (seen.has(phone) || contact.optOut) { excluded.push({ contactId: r.contactId, status: "suppressed", reason: contact.optOut ? "Opted out" : "Duplicate number" }); continue; }
+      seen.add(phone);
+      batch.push({ contactId: r.contactId, phoneNumber: phone, variables: Object.fromEntries(r.values.map((v: string, i: number) => [String(i+1), v.trim()])), body: template.body.replace(/\{\{(\d+)\}\}/g, (_: string, n: string) => r.values[Number(n)-1].trim()) });
+    }
+    if (!batch.length) return res.json({ total: recipients.length, sent: 0, failed: 0, suppressed: excluded.length, unknown: 0, results: excluded });
+    const result = await messenger("campaign", { clientId: req.clientId, templateName, languageCode, type: "campaign", recipients: batch });
+    if (!result.response.ok || !Array.isArray(result.data.results)) return res.status(502).json({ ok: false, error: "Campaign outcome unknown. Check history before retrying." });
+    return res.json({ ...result.data, total: recipients.length, suppressed: result.data.suppressed + excluded.length, results: [...result.data.results, ...excluded] });
+  } catch { return res.status(502).json({ ok: false, error: "Campaign outcome unknown. Check history before retrying." }); }
+}

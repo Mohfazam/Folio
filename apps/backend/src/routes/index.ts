@@ -89,7 +89,7 @@ import {
   sendCampaignMessagesRoute,
   sendDirectMessageRoute,
 } from "./messages.js";
-import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute, requireWhatsAppWorkspace } from "./whatsappDashboard.js";
+import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute, sendWhatsAppCampaignRoute, requireWhatsAppWorkspace } from "./whatsappDashboard.js";
 
 export function registerRoutes(app: Express) {
   // Liveness & Readiness endpoints (unauthenticated, probe-friendly)
@@ -206,6 +206,7 @@ export function registerRoutes(app: Express) {
   }, getWhatsAppMessagesRoute);
   api.get("/messages/whatsapp/templates", requireClientAdmin, getApprovedTemplatesRoute);
   api.post("/messages/whatsapp/send", requireClientAdmin, sendWhatsAppTemplateRoute);
+  api.post("/messages/whatsapp/campaign", requireClientAdmin, sendWhatsAppCampaignRoute);
   api.post("/messages/send", requireSmsEnabled, requireClientAdmin, sendDirectMessageRoute);
   api.post("/messages/campaign", requireSmsEnabled, requireClientAdmin, sendCampaignMessagesRoute);
   api.get("/messages/opt-outs", requireSmsEnabled, getMessageOptOutsRoute);

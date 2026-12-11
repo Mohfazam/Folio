@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BulkMessageDialog } from "./bulk-message-dialog";
 import { NewMessageDialog } from "./new-message-dialog";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -18,6 +19,7 @@ function date(value: string) {
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toLocaleString();
 }
 export function MessagingShell() {
+  const [bulk, setBulk] = useState(false);
   const [composer, setComposer] = useState<{ contactId?: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -31,9 +33,10 @@ export function MessagingShell() {
   return <section className="flex min-h-[calc(100dvh-9rem)] flex-col gap-5 font-sans text-[var(--text-primary)]">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="font-newsreader text-[36px] leading-tight tracking-tight sm:text-[42px]">Messages</h1><p className={`mt-1 text-sm ${muted}`}>Manage customer conversations and outreach.</p></div>
-      <div className="flex items-center gap-2"><button className="rounded-md bg-[var(--text-primary)] px-4 py-2 text-sm font-semibold text-[var(--surface-canvas)]" onClick={()=>setComposer({})}>+ New message</button><span className="inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] px-3 py-2 text-sm"><span className="h-2 w-2 rounded-full bg-green-600"/>WhatsApp <span className={muted}>· Messaging</span></span></div>
+      <div className="flex flex-wrap items-center gap-2"><button className={control} onClick={()=>setBulk(true)}>Bulk message</button><button className="rounded-md bg-[var(--text-primary)] px-4 py-2 text-sm font-semibold text-[var(--surface-canvas)]" onClick={()=>setComposer({})}>+ New message</button><span className="inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] px-3 py-2 text-sm"><span className="h-2 w-2 rounded-full bg-green-600"/>WhatsApp <span className={muted}>· Messaging</span></span></div>
     </header>
     {notice && <p role="status" className="text-sm">{notice}</p>}
+    {bulk && <BulkMessageDialog onClose={()=>{setBulk(false);void query.refetch();}}/>}
     {composer && <NewMessageDialog initialContactId={composer.contactId} onClose={()=>setComposer(null)} onSent={id=>{setComposer(null);setNotice("WhatsApp accepted the message for sending.");setSearch("");setOffset(0);setSelected(id);void query.refetch();}}/>}
     <div className="border-b border-[var(--border-hairline)]"><span className="inline-block border-b-2 border-[var(--text-primary)] px-1 pb-3 text-sm font-semibold">Inbox</span></div>
     <div className={`grid min-h-[520px] flex-1 overflow-hidden rounded-xl border ${panel} ${details && active ? "lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)_minmax(180px,0.8fr)]" : "md:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]"}`}>

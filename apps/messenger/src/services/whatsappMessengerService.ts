@@ -24,6 +24,7 @@ export interface DirectWhatsAppRequest {
 export interface CampaignWhatsAppRecipient {
   contactId?: string | null;
   phoneNumber: string;
+  body?: string;
   variables?: Record<string, string | null | undefined>;
 }
 
@@ -131,10 +132,14 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
   sent: number;
   failed: number;
   suppressed: number;
+  unknown: number;
+  results: { contactId?: string | null; status: string; reason?: string }[];
 }> {
   let sent = 0;
   let failed = 0;
   let suppressed = 0;
+  let unknown = 0;
+  const results: { contactId?: string | null; status: string; reason?: string }[] = [];
 
   for (const recipient of payload.recipients) {
     const bodyParams = Object.values(recipient.variables || {})
@@ -144,6 +149,7 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
     const components: WhatsAppTemplateComponent[] =
       bodyParams.length > 0 ? [{ type: "body", parameters: bodyParams }] : [];
 
+    try {
     const result = await sendDirectWhatsApp({
       clientId: payload.clientId,
       contactId: recipient.contactId ?? null,
@@ -152,7 +158,7 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
       templateName: payload.templateName,
       languageCode: payload.languageCode || "en",
       components,
-      body: payload.bodyPreview,
+      body: recipient.body ?? payload.bodyPreview,
       type: payload.type ?? "campaign",
       metadata: payload.campaignId ? { campaignId: payload.campaignId } : undefined,
     });
@@ -160,7 +166,12 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
     if (result.status === "sent") sent++;
     else if (result.status === "suppressed") suppressed++;
     else failed++;
+    results.push({ contactId: recipient.contactId, status: result.status, reason: result.reason });
+    } catch {
+      unknown++;
+      results.push({ contactId: recipient.contactId, status: "unknown", reason: "Check history before retrying." });
+    }
   }
 
-  return { total: payload.recipients.length, sent, failed, suppressed };
+  return { total: payload.recipients.length, sent, failed, suppressed, unknown, results };
 }
