@@ -1,5 +1,6 @@
 export type Message = {
   id: string; channel: string; direction: string; status: string; providerStatus?: string | null;
+  metadata?: { automatedCallFollowup?: boolean; campaignId?: string } | null;
   contactName?: string | null;
   contactId: string | null; callId: string | null;
   fromNumber: string | null; toNumber: string | null; body: string | null;
