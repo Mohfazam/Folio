@@ -2,6 +2,7 @@ import { env } from "../config/env.js";
 import { backendApi } from "../config/backendClient.js";
 import { mapMessageTypeToDb } from "../utils/messageType.js";
 import {
+  normalizeWhatsAppPhone,
   sendWhatsAppText,
   sendWhatsAppTemplate,
   type WhatsAppTemplateComponent,
@@ -24,6 +25,7 @@ export interface DirectWhatsAppRequest {
 export interface CampaignWhatsAppRecipient {
   contactId?: string | null;
   phoneNumber: string;
+  body?: string;
   variables?: Record<string, string | null | undefined>;
 }
 
@@ -51,7 +53,14 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
   creditsCharged: number;
   reason?: string;
 }> {
-  const optedOut = await backendApi.checkOptOut(payload.clientId, payload.phoneNumber, "whatsapp");
+  // A single global Meta sender must never serve arbitrary workspaces.
+  if (!env.whatsappEnabled || !process.env.WHATSAPP_PREVIEW_CLIENT_ID || payload.clientId !== process.env.WHATSAPP_PREVIEW_CLIENT_ID) {
+    return { ok: false, status: "suppressed", creditsCharged: 0, reason: "WhatsApp unavailable for this workspace." };
+  }
+  const canonicalPhone = `+${normalizeWhatsAppPhone(payload.phoneNumber)}`;
+  if (!/^\+[1-9]\d{7,14}$/.test(canonicalPhone)) return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Invalid recipient." };
+  if (!payload.templateName && (typeof payload.body !== "string" || !payload.body.trim() || payload.body.length > 4096)) return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Enter a valid message (1–4096 characters)." };
+  const optedOut = await backendApi.checkOptOut(payload.clientId, canonicalPhone, "whatsapp") || (canonicalPhone !== payload.phoneNumber && await backendApi.checkOptOut(payload.clientId, payload.phoneNumber, "whatsapp"));
   if (optedOut) {
     return {
       ok: false,
@@ -61,47 +70,28 @@ export async function sendDirectWhatsApp(payload: DirectWhatsAppRequest): Promis
     };
   }
 
-  const creditCheck = await backendApi.checkCredits(payload.clientId, 1);
-  if (!creditCheck.allowed) {
-    return {
-      ok: false,
-      status: "suppressed",
-      creditsCharged: 0,
-      reason: `Insufficient credits (required: 1, available: ${creditCheck.creditsRemaining}).`,
-    };
+  if (!payload.templateName && !(await backendApi.isWhatsAppWindowOpen(payload.clientId, canonicalPhone))) {
+    return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Customer service window closed. Send an approved template instead." };
   }
-
+  const messageId = await backendApi.reserveWhatsApp({
+    clientId: payload.clientId, contactId: payload.contactId, callId: payload.callId,
+    templateId: payload.templateId, fromNumber: env.whatsappPhoneNumberId || "whatsapp-cloud",
+    toNumber: canonicalPhone, body: payload.body?.trim() || `[Template: ${payload.templateName}]`,
+    type: mapMessageTypeToDb(payload.type ?? "manual"), metadata: payload.metadata,
+  });
+  if (!messageId) return { ok: false, status: "suppressed", creditsCharged: 0, reason: "Insufficient credits." };
   const sendResult = payload.templateName
     ? await sendWhatsAppTemplate(
         payload.phoneNumber,
         payload.templateName,
         payload.languageCode || "en",
-        payload.components || []
+        payload.components || [],
+        messageId
       )
-    : await sendWhatsAppText(payload.phoneNumber, (payload.body || "").trim());
+    : await sendWhatsAppText(payload.phoneNumber, (payload.body || "").trim(), false, messageId);
 
   const creditsCharged = sendResult.status === "failed" ? 0 : 1;
-  const loggedBody =
-    payload.body?.trim() || `[Template: ${payload.templateName || "unknown"}]`;
-
-  const messageId = await backendApi.logMessage({
-    clientId: payload.clientId,
-    contactId: payload.contactId ?? null,
-    callId: payload.callId ?? null,
-    templateId: payload.templateId ?? null,
-    channel: "whatsapp",
-    direction: "outbound",
-    status: sendResult.status,
-    type: mapMessageTypeToDb(payload.type ?? "manual"),
-    fromNumber: env.whatsappPhoneNumberId || "whatsapp-cloud",
-    toNumber: payload.phoneNumber,
-    body: loggedBody,
-    numSegments: 1,
-    creditsCharged,
-    providerMessageId: sendResult.providerMessageId || null,
-    errorMessage: sendResult.error || null,
-    metadata: payload.metadata ?? null,
-  });
+  await backendApi.settleWhatsApp({ clientId: payload.clientId, messageId, status: sendResult.status, providerMessageId: sendResult.providerMessageId, errorMessage: sendResult.error });
 
   return {
     ok: sendResult.status === "sent",
@@ -121,10 +111,14 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
   sent: number;
   failed: number;
   suppressed: number;
+  unknown: number;
+  results: { contactId?: string | null; status: string; reason?: string }[];
 }> {
   let sent = 0;
   let failed = 0;
   let suppressed = 0;
+  let unknown = 0;
+  const results: { contactId?: string | null; status: string; reason?: string }[] = [];
 
   for (const recipient of payload.recipients) {
     const bodyParams = Object.values(recipient.variables || {})
@@ -134,6 +128,7 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
     const components: WhatsAppTemplateComponent[] =
       bodyParams.length > 0 ? [{ type: "body", parameters: bodyParams }] : [];
 
+    try {
     const result = await sendDirectWhatsApp({
       clientId: payload.clientId,
       contactId: recipient.contactId ?? null,
@@ -142,7 +137,7 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
       templateName: payload.templateName,
       languageCode: payload.languageCode || "en",
       components,
-      body: payload.bodyPreview,
+      body: recipient.body ?? payload.bodyPreview,
       type: payload.type ?? "campaign",
       metadata: payload.campaignId ? { campaignId: payload.campaignId } : undefined,
     });
@@ -150,7 +145,12 @@ export async function sendCampaignWhatsAppBatch(payload: CampaignWhatsAppRequest
     if (result.status === "sent") sent++;
     else if (result.status === "suppressed") suppressed++;
     else failed++;
+    results.push({ contactId: recipient.contactId, status: result.status, reason: result.reason });
+    } catch {
+      unknown++;
+      results.push({ contactId: recipient.contactId, status: "unknown", reason: "Check history before retrying." });
+    }
   }
 
-  return { total: payload.recipients.length, sent, failed, suppressed };
+  return { total: payload.recipients.length, sent, failed, suppressed, unknown, results };
 }

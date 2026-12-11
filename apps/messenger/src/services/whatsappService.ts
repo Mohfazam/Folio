@@ -23,7 +23,7 @@ export interface WhatsAppTemplateComponent {
  */
 export function normalizeWhatsAppPhone(phone: string): string {
   const digits = phone.replace(/[^\d]/g, "");
-  if (digits.length === 10) {
+  if (!phone.trim().startsWith("+") && digits.length === 10) {
     return `91${digits}`;
   }
   return digits;
@@ -37,8 +37,8 @@ export function verifyWhatsAppWebhookSignature(
   signatureHeader?: string,
   appSecret: string = env.whatsappAppSecret
 ): boolean {
-  if (!appSecret) return true; // Skip verification if appSecret is not configured
-  if (!signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
+  if (!appSecret) return false;
+  if (!signatureHeader || !/^sha256=[a-f0-9]{64}$/i.test(signatureHeader)) return false;
 
   const expected = crypto
     .createHmac("sha256", appSecret)
@@ -75,22 +75,21 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
     });
 
     const data = (await res.json()) as any;
     if (!res.ok) {
+      if (res.status >= 500 || res.status === 408) throw new Error("Ambiguous provider response");
       const errMsg = data?.error?.message || `Meta Graph API error (${res.status})`;
       return { status: "failed", providerMessageId: "", error: errMsg };
     }
 
     const messageId = data?.messages?.[0]?.id || "";
+    if (typeof messageId !== "string" || !messageId) throw new Error("Meta response did not confirm a message ID.");
     return { status: "sent", providerMessageId: messageId };
-  } catch (err: any) {
-    return {
-      status: "failed",
-      providerMessageId: "",
-      error: err?.message || "Network error calling Meta WhatsApp Cloud API",
-    };
+  } catch {
+    throw new Error("WhatsApp send outcome unknown. Check history before retrying.");
   }
 }
 
@@ -100,10 +99,12 @@ async function postWhatsAppGraphApi(payload: Record<string, unknown>): Promise<W
 export async function sendWhatsAppText(
   toNumber: string,
   body: string,
-  previewUrl = false
+  previewUrl = false,
+  callbackId?: string
 ): Promise<WhatsAppSendResult> {
   return postWhatsAppGraphApi({
     messaging_product: "whatsapp",
+    ...(callbackId ? { biz_opaque_callback_data: callbackId } : {}),
     recipient_type: "individual",
     to: normalizeWhatsAppPhone(toNumber),
     type: "text",
@@ -121,10 +122,12 @@ export async function sendWhatsAppTemplate(
   toNumber: string,
   templateName: string,
   languageCode = "en",
-  components: WhatsAppTemplateComponent[] = []
+  components: WhatsAppTemplateComponent[] = [],
+  callbackId?: string
 ): Promise<WhatsAppSendResult> {
   return postWhatsAppGraphApi({
     messaging_product: "whatsapp",
+    ...(callbackId ? { biz_opaque_callback_data: callbackId } : {}),
     recipient_type: "individual",
     to: normalizeWhatsAppPhone(toNumber),
     type: "template",

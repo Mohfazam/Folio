@@ -32,6 +32,7 @@ describe("mapMessageTypeToDb", () => {
 
 describe("WhatsApp helpers", () => {
   it("normalizes 10-digit Indian numbers to 91-prefixed digits", () => {
+    assert.equal(normalizeWhatsAppPhone("+4412345678"), "4412345678");
     assert.equal(normalizeWhatsAppPhone("9876543210"), "919876543210");
     assert.equal(normalizeWhatsAppPhone("+91 98765-43210"), "919876543210");
   });
@@ -43,6 +44,10 @@ describe("WhatsApp helpers", () => {
       "sha256=" + crypto.createHmac("sha256", secret).update(body).digest("hex");
 
     assert.equal(verifyWhatsAppWebhookSignature(body, sig, secret), true);
+    assert.equal(verifyWhatsAppWebhookSignature(body, sig, ""), false);
+    assert.equal(verifyWhatsAppWebhookSignature(body + " ", sig, secret), false);
     assert.equal(verifyWhatsAppWebhookSignature(body, "sha256=bad", secret), false);
+    assert.equal(verifyWhatsAppWebhookSignature(body, sig + "zz", secret), false);
+    assert.equal(verifyWhatsAppWebhookSignature(body, sig + "a", secret), false);
   });
 });

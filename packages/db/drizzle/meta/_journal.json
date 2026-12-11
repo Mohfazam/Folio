@@ -141,6 +141,13 @@
       "when": 1796999135794,
       "tag": "0019_mysterious_mockingbird",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797030000000,
+      "tag": "0020_whatsapp_campaign_jobs",
+      "breakpoints": true
     }
   ]
 }

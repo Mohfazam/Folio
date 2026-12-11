@@ -1,4 +1,4 @@
-import { Router, type Express } from "express";
+import { Router, type Express, type RequestHandler } from "express";
 import {
   requireAuth,
   requireClientAdmin,
@@ -85,9 +85,11 @@ import {
   getCallMessagesRoute,
   getMessageOptOutsRoute,
   getMessagesRoute,
+  getWhatsAppMessagesRoute,
   sendCampaignMessagesRoute,
   sendDirectMessageRoute,
 } from "./messages.js";
+import { getApprovedTemplatesRoute, sendWhatsAppTemplateRoute, sendWhatsAppCampaignRoute, sendWhatsAppReplyRoute, getWhatsAppCampaignRoute, processWhatsAppCampaignRoute, requireWhatsAppWorkspace } from "./whatsappDashboard.js";
 
 export function registerRoutes(app: Express) {
   // Liveness & Readiness endpoints (unauthenticated, probe-friendly)
@@ -129,6 +131,7 @@ export function registerRoutes(app: Express) {
   api.patch("/calls/recording", requireWebhookSecret, updateCallRecordingRoute);
   api.post("/queue/process", requireWorkerSecret, processQueueRoute);
   api.post("/worker/recordings/ingest", requireWorkerSecret, ingestWorkerRecordingsRoute);
+  api.post("/worker/whatsapp/process", requireWorkerSecret, processWhatsAppCampaignRoute);
   api.post("/worker/queue/cleanup", requireWorkerSecret, cleanupWorkerQueueRoute);
   api.use("/internal/messenger", messengerInternalRouter);
   api.use("/internal/telemetry", telemetryInternalRouter);
@@ -185,17 +188,33 @@ export function registerRoutes(app: Express) {
   api.post("/calls/sync-recordings", requireClientAdmin, syncAllPlivoRecordingsRoute);
   api.get("/calls/live", getLiveCallsRoute);
   api.get("/calls/:id/transcript", requireOwnedResource("calls"), getCallTranscriptRoute);
-  api.get("/calls/:id/messages", requireOwnedResource("calls"), getCallMessagesRoute);
+  const requireSmsEnabled: RequestHandler = (_req, res, next) => {
+    if (process.env.FEATURE_SMS_ENABLED !== "true") {
+      res.status(404).json({ ok: false, error: "Messaging is currently unavailable" });
+      return;
+    }
+    next();
+  };
+  api.get("/calls/:id/messages", requireSmsEnabled, requireOwnedResource("calls"), getCallMessagesRoute);
   api.get("/calls/:id/recording/stream", requireOwnedResource("calls"), streamCallRecordingRoute);
   api.get("/calls/:id/recording", requireOwnedResource("calls"), getCallRecordingRoute);
   api.get("/calls/:id", requireOwnedResource("calls"), getCallByIdRoute);
 
-  api.get("/messages", getMessagesRoute);
-  api.post("/messages/send", requireClientAdmin, sendDirectMessageRoute);
-  api.post("/messages/campaign", requireClientAdmin, sendCampaignMessagesRoute);
-  api.get("/messages/opt-outs", getMessageOptOutsRoute);
-  api.post("/messages/opt-outs", requireClientAdmin, addMessageOptOutRoute);
-  api.delete("/messages/opt-outs/:id", requireClientAdmin, deleteMessageOptOutRoute);
+  api.get("/messages", requireSmsEnabled, getMessagesRoute);
+  api.get("/messages/whatsapp", (req, res, next) => {
+    if (!requireWhatsAppWorkspace(req, res)) return;
+    next();
+  }, getWhatsAppMessagesRoute);
+  api.get("/messages/whatsapp/templates", requireClientAdmin, getApprovedTemplatesRoute);
+  api.post("/messages/whatsapp/send", requireClientAdmin, sendWhatsAppTemplateRoute);
+  api.post("/messages/whatsapp/reply", requireClientAdmin, sendWhatsAppReplyRoute);
+  api.get("/messages/whatsapp/campaign/:id", requireClientAdmin, getWhatsAppCampaignRoute);
+  api.post("/messages/whatsapp/campaign", requireClientAdmin, sendWhatsAppCampaignRoute);
+  api.post("/messages/send", requireSmsEnabled, requireClientAdmin, sendDirectMessageRoute);
+  api.post("/messages/campaign", requireSmsEnabled, requireClientAdmin, sendCampaignMessagesRoute);
+  api.get("/messages/opt-outs", requireSmsEnabled, getMessageOptOutsRoute);
+  api.post("/messages/opt-outs", requireSmsEnabled, requireClientAdmin, addMessageOptOutRoute);
+  api.delete("/messages/opt-outs/:id", requireSmsEnabled, requireClientAdmin, deleteMessageOptOutRoute);
 
   api.get("/follow-ups", getFollowUpsRoute);
   api.post("/follow-ups", requireClientAdmin, createFollowUpRoute);

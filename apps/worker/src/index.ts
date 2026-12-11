@@ -8,6 +8,20 @@ import { startBackendUptimeMonitor } from "./monitoring/backendUptimeMonitor.js"
 const app = createWorkerServer();
 
 let isRunningTask = false;
+let campaignRunning = false;
+let campaignTimer: NodeJS.Timeout | null = null;
+async function pollCampaign() {
+  if (campaignRunning || !env.workerSecret) return;
+  campaignRunning = true;
+  try {
+    if (env.workerSecret) {
+      try {
+        const response = await fetch(`${env.backendUrl}/api/worker/whatsapp/process`, { method: "POST", headers: { "x-worker-secret": env.workerSecret }, signal: AbortSignal.timeout(45000) });
+        if (!response.ok) console.warn("[worker] WhatsApp campaign poll failed", response.status);
+      } catch (error) { console.warn("[worker] WhatsApp campaign poll failed", error); }
+    }
+  } finally { campaignRunning = false; }
+}
 let pollTimer: NodeJS.Timeout | null = null;
 let cleanupTimer: NodeJS.Timeout | null = null;
 let uptimeMonitorTimer: NodeJS.Timeout | null = null;
@@ -45,6 +59,10 @@ const server = app.listen(env.port, "0.0.0.0", () => {
   }, env.pollIntervalMs);
   pollTimer.unref();
 
+  void pollCampaign();
+  campaignTimer = setInterval(() => void pollCampaign(), env.pollIntervalMs);
+  campaignTimer.unref();
+
   void triggerQueueCleanup();
   cleanupTimer = setInterval(() => {
     void triggerQueueCleanup();
@@ -55,6 +73,7 @@ const server = app.listen(env.port, "0.0.0.0", () => {
 // Graceful shutdown
 const shutdown = (signal: string) => {
   console.log(`[folio-worker] 🛑 Received ${signal}. Shutting down worker...`);
+  if (campaignTimer) clearInterval(campaignTimer);
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;

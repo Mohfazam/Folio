@@ -4,11 +4,21 @@ import { db } from "../config/db.js";
 import { callQueue, contacts, messageOptOuts, messages } from "@repo/db";
 import { triggerCampaignSms, triggerDirectSms } from "../services/postCallMessengerDispatcher.js";
 
+import { normalizeMessageType } from "../utils/messageType.js";
+
 /**
  * GET /api/messages
  * Lists SMS messages for the authenticated workspace with optional filters.
  */
 export async function getMessagesRoute(req: Request, res: Response) {
+  return listMessages(req, res, "sms");
+}
+
+export async function getWhatsAppMessagesRoute(req: Request, res: Response) {
+  return listMessages(req, res, "whatsapp");
+}
+
+async function listMessages(req: Request, res: Response, channel: "sms" | "whatsapp") {
   try {
     const clientId = req.clientId!;
     const callId = typeof req.query.callId === "string" ? req.query.callId.trim() : undefined;
@@ -19,7 +29,7 @@ export async function getMessagesRoute(req: Request, res: Response) {
     const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || "50"), 10) || 50));
     const offset = Math.max(0, parseInt(String(req.query.offset || "0"), 10) || 0);
 
-    const conditions = [eq(messages.clientId, clientId)];
+    const conditions = [eq(messages.clientId, clientId), eq(messages.channel, channel)];
     if (callId) conditions.push(eq(messages.callId, callId));
     if (contactId) conditions.push(eq(messages.contactId, contactId));
     if (direction === "outbound" || direction === "inbound") {
@@ -29,7 +39,11 @@ export async function getMessagesRoute(req: Request, res: Response) {
       conditions.push(eq(messages.status, status as any));
     }
     if (type) {
-      conditions.push(eq(messages.type, type as any));
+      const storedType = normalizeMessageType(type);
+      if (!storedType) {
+        return res.status(400).json({ ok: false, error: "Unsupported message type" });
+      }
+      conditions.push(eq(messages.type, storedType));
     }
 
     const rows = await db
@@ -37,6 +51,7 @@ export async function getMessagesRoute(req: Request, res: Response) {
         id: messages.id,
         callId: messages.callId,
         contactId: messages.contactId,
+        contactName: contacts.fullName,
         channel: messages.channel,
         direction: messages.direction,
         type: messages.type,
@@ -55,6 +70,7 @@ export async function getMessagesRoute(req: Request, res: Response) {
         createdAt: messages.createdAt,
       })
       .from(messages)
+      .leftJoin(contacts, and(eq(messages.contactId, contacts.id), eq(contacts.clientId, clientId)))
       .where(and(...conditions))
       .orderBy(desc(messages.createdAt))
       .limit(limit)
@@ -121,6 +137,10 @@ export async function sendDirectMessageRoute(req: Request, res: Response) {
       return res.status(400).json({ ok: false, error: "Message body is required" });
     }
 
+    if (!normalizeMessageType(type)) {
+      return res.status(400).json({ ok: false, error: "Unsupported message type" });
+    }
+
     let phoneNumber = typeof rawPhone === "string" ? rawPhone.trim() : "";
     if (!phoneNumber && contactId) {
       const [contact] = await db
@@ -176,6 +196,10 @@ export async function sendCampaignMessagesRoute(req: Request, res: Response) {
 
     if (!bodyTemplate || typeof bodyTemplate !== "string" || !bodyTemplate.trim()) {
       return res.status(400).json({ ok: false, error: "bodyTemplate is required" });
+    }
+
+    if (!normalizeMessageType(type)) {
+      return res.status(400).json({ ok: false, error: "Unsupported message type" });
     }
 
     let resolvedRecipients: Array<{
