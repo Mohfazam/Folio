@@ -38,7 +38,7 @@ export function sanitizeTextForSpeech(text: string, languageCode?: string): stri
     .replace(/\b(?:uh+|um+|hmm+|err+)\b,?\s*/gi, "")
     .replace(/([a-zA-Z0-9])[_-]+([a-zA-Z0-9])/g, "$1 $2")
     .replace(/([a-zA-Z0-9])\s*\/\s*([a-zA-Z0-9])/g, `$1${slashWord}$2`)
-    .replace(/\bfoolioo\b/gi, "Fool-ee-oh")
+    .replace(/\bfoolioo\b/gi, isHindiOrUrdu ? "फूलियो" : "Fooliyo")
     .trim();
 }
 

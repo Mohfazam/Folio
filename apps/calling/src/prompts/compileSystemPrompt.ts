@@ -362,7 +362,14 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
 export function buildPersonalizedGreeting(ctx?: PromptContext): string {
   const contactName = ctx?.contact?.fullName?.trim();
   const businessName = ctx?.business?.displayName?.trim() || "Foolioo";
-  const persona = ctx?.agentSettings?.agentName?.trim() || ctx?.business?.aiPersonaName?.trim() || "Priya";
+  const rawAgentName = ctx?.agentSettings?.agentName?.trim();
+  const rawBusinessPersona = ctx?.business?.aiPersonaName?.trim();
+  const isInvalidPersona = (v?: string) => !v || /^test$/i.test(v);
+  const persona = !isInvalidPersona(rawAgentName)
+    ? rawAgentName!
+    : !isInvalidPersona(rawBusinessPersona)
+      ? rawBusinessPersona!
+      : "Priya";
   const language = ctx?.campaign?.language === "auto"
     ? "auto"
     : ctx?.campaign?.language || ctx?.agentSettings?.language || "en-IN";
