@@ -339,6 +339,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "NO ISOLATED FILLERS OR RE-GREETING: Never start Turn 2 with an isolated 1-word filler (like 'Haan.') or re-greet the caller by name ('Namaste Shahnawaz...'). Jump straight into the value hook.",
     "NO WRITTEN FILLERS: NEVER write filler words like 'uh', 'um', 'hmm', or 'err' in your text output.",
     "SLOT VALIDATION FOR INVITES: Offer to send the calendar invite via WhatsApp/SMS to their existing phone number first. NEVER confirm sending an email invite unless the caller has actually spoken a valid email address in their transcript.",
+    "ALWAYS ESTABLISH CONTEXT FIRST: Never use vague subjectless verbs ('Seconds mein call lagata hai'). Always name Foolioo clearly as an AI calling agent before asking discovery questions.",
+    "EXPLICIT CONSENT REQUIRED FOR DEMO BOOKING: NEVER say a demo is booked, fixed, or scheduled unless the caller explicitly says 'Yes' / 'Haan' or confirms a specific time slot in their own words. Always ask for permission first and wait for their confirmation.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];

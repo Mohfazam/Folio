@@ -27,9 +27,8 @@ export async function dialRoute(req: Request, res: Response) {
     (params.greetingText as string) ||
     (params.greeting as string) ||
     configuredGreeting;
-  // Guard: strip accidental test-call opener strings on campaign calls so real persona/brand is used
+  // Guard: strip accidental test-call opener strings on ALL calls so real persona/brand is used
   const isTestGreetingLeak =
-    Boolean(campaignId) &&
     typeof rawGreetingText === "string" &&
     /\bthis is test from\b/i.test(rawGreetingText);
   const greetingText = isTestGreetingLeak ? undefined : rawGreetingText;

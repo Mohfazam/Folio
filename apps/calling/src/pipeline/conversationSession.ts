@@ -413,7 +413,7 @@ export function createConversationSession(
       conversationalEngine.markIntroCompleted();
       conversationalEngine.setLastAssistantReply(greetingText);
       const greetingDurationMs = Math.round((audio.length / 8000) * 1000);
-      silenceWatchdog?.pause(greetingDurationMs + 3800);
+      silenceWatchdog?.pause(greetingDurationMs + 4500);
       options?.sessionState?.recordGreetingPlayed(Math.round(performance.now() - sessionStartTime));
     } catch (err: any) {
       console.error(`${tag} Greeting error:`, err?.message ?? err);
@@ -577,7 +577,11 @@ export function createConversationSession(
 
     activeTurn = controller;
     console.log(`${tag} 🗣️ Caller: "${effectiveText}" (detected: ${activeLanguage})`);
-    lastUserEntry = pushHistory("user", effectiveText);
+    const llmTurnText = turnInterrupted
+      ? `[Caller interrupted your previous sentence — answer their question directly without repeating] ${effectiveText}`
+      : effectiveText;
+    turnInterrupted = false;
+    lastUserEntry = pushHistory("user", llmTurnText);
     options?.sessionState?.addUserTurn(trimmed, activeLanguage);
 
     const myUtterance: AgentUtterance = { text: "", audioBytes: 0, historyEntry: null };
