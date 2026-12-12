@@ -23,10 +23,16 @@ export async function dialRoute(req: Request, res: Response) {
     : (rawContext?.agentSettings?.greeting as string) ||
       (rawContext?.business?.greeting as string) ||
       undefined;
-  const greetingText =
+  const rawGreetingText =
     (params.greetingText as string) ||
     (params.greeting as string) ||
     configuredGreeting;
+  // Guard: strip accidental test-call opener strings on campaign calls so real persona/brand is used
+  const isTestGreetingLeak =
+    Boolean(campaignId) &&
+    typeof rawGreetingText === "string" &&
+    /\bthis is test from\b/i.test(rawGreetingText);
+  const greetingText = isTestGreetingLeak ? undefined : rawGreetingText;
   const callbackUrl = process.env.CALLBACK_URL?.trim();
   const recordCall =
     params.recordCall === true ||
@@ -48,10 +54,10 @@ export async function dialRoute(req: Request, res: Response) {
       });
     }
     if (agentSettings.speechRate !== undefined &&
-      (typeof agentSettings.speechRate !== "number" || !Number.isFinite(agentSettings.speechRate) || agentSettings.speechRate < 0.8 || agentSettings.speechRate > 1.2)) {
+      (typeof agentSettings.speechRate !== "number" || !Number.isFinite(agentSettings.speechRate) || agentSettings.speechRate < 0.8 || agentSettings.speechRate > 1.25)) {
       return res.status(400).json({
         ok: false,
-        error: "Agent speechRate must be a number between 0.8 and 1.2.",
+        error: "Agent speechRate must be a number between 0.8 and 1.25.",
         code: "INVALID_SPEECH_RATE",
       });
     }
