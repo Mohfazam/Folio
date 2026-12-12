@@ -107,7 +107,7 @@ export function createConversationSession(
   let sttReconnectTimer: NodeJS.Timeout | null = null;
   let pendingSttFailure: { message: string; session?: SttSession } | null = null;
   let sttConnectedOnce = false;
-  const CALL_CONNECT_BARGE_IN_GRACE_MS = 2200;
+  const CALL_CONNECT_BARGE_IN_GRACE_MS = 2600;
   const POST_TTS_ECHO_TAIL_MS = 250;
   let greetingStarted = false;
   let greetingDelivered = false;
@@ -120,20 +120,19 @@ export function createConversationSession(
   };
 
   function isCarrierAnnouncement(text: string): boolean {
-    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|record this call|recorded for quality|press \d+ to)\b/i.test(text);
+    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|now being recorded|record this call|recorded for quality|recording|press \d+ to)\b/i.test(text);
   }
   let consecutiveModelFailures = 0;
   let currentLanguage = normalizeLanguageCode(options?.language ?? options?.sessionState?.language);
   const speaker = options?.speaker ?? options?.sessionState?.voiceId ?? "priya";
 
-  // Speech pace. The configured rate is scaled by TTS_PACE_SCALE (default 0.95) because the
-  // default Bulbul pace sounded rushed on phone audio. Set TTS_PACE_SCALE=1 to disable.
+  // Speech pace. Defaults to 1.15 for a crisp, energetic sales cadence (~155 WPM).
   const configuredRate = typeof options?.speechRate === "number"
-    ? Math.max(0.8, Math.min(1.2, options.speechRate))
-    : options?.sessionState?.speechRate ?? 1;
+    ? Math.max(0.8, Math.min(1.25, options.speechRate))
+    : options?.sessionState?.speechRate ?? 1.15;
   const paceScaleEnv = Number(process.env.TTS_PACE_SCALE);
-  const paceScale = Number.isFinite(paceScaleEnv) && paceScaleEnv > 0 ? paceScaleEnv : 0.95;
-  const speechRate = Math.max(0.75, Math.min(1.2, configuredRate * paceScale));
+  const paceScale = Number.isFinite(paceScaleEnv) && paceScaleEnv > 0 ? paceScaleEnv : 1.0;
+  const speechRate = Math.max(0.75, Math.min(1.25, configuredRate * paceScale));
 
   // Per-call audio pre-processor (stateful AGC). Set AUDIO_FILTER=off to bypass for A/B testing.
   const audioFilter = createAudioFilter();
@@ -141,7 +140,10 @@ export function createConversationSession(
 
   let silenceWatchdog: SilenceWatchdog | null = null;
   const conversationalEngine = new ConversationalEngine({
-    persona: options?.sessionState?.context?.business?.aiPersonaName || "Aarohi",
+    persona:
+      options?.sessionState?.context?.agentSettings?.agentName?.trim() ||
+      options?.sessionState?.context?.business?.aiPersonaName?.trim() ||
+      "Priya",
     businessName: options?.sessionState?.context?.business?.displayName || "Foolioo",
     language: currentLanguage,
   });
@@ -553,6 +555,13 @@ export function createConversationSession(
     if (isLanguageSwitch) {
       console.log(`${tag} 🌐 Explicit language switch: ${previousLanguage} → ${activeLanguage}`);
       currentLanguage = activeLanguage;
+      // Reconnect STT dynamically so Sarvam STT listens in the newly selected language (e.g. hi-IN)
+      try {
+        stt?.close();
+      } catch {}
+      stt = null;
+      sttConnecting = false;
+      void connectStt();
     }
 
     activeTurn = controller;
