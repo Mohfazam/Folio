@@ -107,7 +107,7 @@ export function createConversationSession(
   let sttReconnectTimer: NodeJS.Timeout | null = null;
   let pendingSttFailure: { message: string; session?: SttSession } | null = null;
   let sttConnectedOnce = false;
-  const CALL_CONNECT_BARGE_IN_GRACE_MS = 2000;
+  const CALL_CONNECT_BARGE_IN_GRACE_MS = 2200;
   const POST_TTS_ECHO_TAIL_MS = 250;
   let greetingStarted = false;
   let greetingDelivered = false;
@@ -120,7 +120,7 @@ export function createConversationSession(
   };
 
   function isCarrierAnnouncement(text: string): boolean {
-    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|recorded for quality|press \d+ to)\b/i.test(text);
+    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|record this call|recorded for quality|press \d+ to)\b/i.test(text);
   }
   let consecutiveModelFailures = 0;
   let currentLanguage = normalizeLanguageCode(options?.language ?? options?.sessionState?.language);
@@ -914,6 +914,11 @@ export function createConversationSession(
 
           if (isCarrierAnnouncement(finalTrimmed)) {
             console.log(`${tag} 🔇 Ignored carrier announcement: "${finalTrimmed}"`);
+            return;
+          }
+
+          if (performance.now() - sessionStartTime < CALL_CONNECT_BARGE_IN_GRACE_MS) {
+            console.log(`${tag} 🔇 Ignored audio during 2.2s call-connect grace window: "${finalTrimmed}"`);
             return;
           }
 
