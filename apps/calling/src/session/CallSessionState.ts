@@ -104,8 +104,8 @@ export class CallSessionState {
     }
     const configuredRate = agentSettings?.speechRate;
     this.speechRate = typeof configuredRate === "number" && Number.isFinite(configuredRate)
-      ? Math.max(0.8, Math.min(1.2, configuredRate))
-      : 1;
+      ? Math.max(0.8, Math.min(1.25, configuredRate))
+      : 1.15;
 
     if (request.context) {
       const mergedContext = request.instructions
@@ -122,9 +122,23 @@ export class CallSessionState {
 
     const personalized = buildPersonalizedGreeting(request.context);
 
-    this.greetingText =
+    const rawCampaignHook = typeof request.context?.campaign?.callOpeningHook === "string" && request.context.campaign.callOpeningHook.trim()
+      ? request.context.campaign.callOpeningHook.trim()
+      : undefined;
+    const interpolatedCampaignHook = rawCampaignHook
+      ? rawCampaignHook.replace(/\{(?:name|contactName)\}/gi, this.contactName?.trim() || "there")
+      : undefined;
+
+    const candidateGreeting =
       (request.greetingText && request.greetingText.trim()) ||
-      (request.context?.campaign ? personalized : agentGreeting || personalized);
+      interpolatedCampaignHook ||
+      agentGreeting ||
+      personalized;
+
+    this.greetingText =
+      !this.isPublicDemo && /\bthis is test from\b/i.test(candidateGreeting)
+        ? personalized
+        : candidateGreeting;
 
     this.callbackUrl = request.callbackUrl;
     this.recordCall = request.recordCall;
