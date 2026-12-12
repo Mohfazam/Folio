@@ -24,16 +24,19 @@ export interface TextToSpeechOptions {
 }
 
 function normalizePace(value: number | undefined): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 1.15;
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1.18;
   return Math.max(0.5, Math.min(2, value));
 }
 
-export function sanitizeTextForSpeech(text: string): string {
+export function sanitizeTextForSpeech(text: string, languageCode?: string): string {
+  const isHindiOrUrdu = !!languageCode && /^(hi|ur)/i.test(languageCode);
+  const slashWord = isHindiOrUrdu ? " ya " : " or ";
   return text
     .replace(/\[(?:HANGUP|END_CALL|HANG_UP|interrupted)\]/gi, "")
     .replace(/\[.*?\]/g, "")
     .replace(/[*_#`~]/g, "")
     .replace(/\b(?:uh+|um+|hmm+|err+)\b,?\s*/gi, "")
+    .replace(/([a-zA-Z0-9])\s*\/\s*([a-zA-Z0-9])/g, `$1${slashWord}$2`)
     .replace(/\bfoolioo\b/gi, "Fool-ee-oh")
     .trim();
 }
@@ -45,13 +48,12 @@ export async function convertTextToSpeech(
   text: string,
   options?: TextToSpeechOptions
 ): Promise<Buffer> {
-  const cleanText = sanitizeTextForSpeech(text);
+  const speaker = options?.speaker ?? "priya";
+  const languageCode = options?.languageCode ?? "en-IN";
+  const cleanText = sanitizeTextForSpeech(text, languageCode);
   if (!cleanText) {
     return Buffer.alloc(0);
   }
-
-  const speaker = options?.speaker ?? "priya";
-  const languageCode = options?.languageCode ?? "en-IN";
   const pace = normalizePace(options?.pace);
 
   const cacheKey = getCacheKey("mulaw", 8000, speaker, languageCode, pace, cleanText);
@@ -90,13 +92,12 @@ export async function convertTextToSpeechWideband(
   text: string,
   options?: TextToSpeechOptions
 ): Promise<Buffer> {
-  const cleanText = sanitizeTextForSpeech(text);
+  const speaker = options?.speaker ?? "priya";
+  const languageCode = options?.languageCode ?? "en-IN";
+  const cleanText = sanitizeTextForSpeech(text, languageCode);
   if (!cleanText) {
     return Buffer.alloc(0);
   }
-
-  const speaker = options?.speaker ?? "priya";
-  const languageCode = options?.languageCode ?? "en-IN";
   const pace = normalizePace(options?.pace);
 
   const cacheKey = getCacheKey("wav", 24000, speaker, languageCode, pace, cleanText);
