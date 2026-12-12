@@ -36,6 +36,7 @@ export function sanitizeTextForSpeech(text: string, languageCode?: string): stri
     .replace(/\[.*?\]/g, "")
     .replace(/[*_#`~]/g, "")
     .replace(/\b(?:uh+|um+|hmm+|err+)\b,?\s*/gi, "")
+    .replace(/([a-zA-Z0-9])[_-]+([a-zA-Z0-9])/g, "$1 $2")
     .replace(/([a-zA-Z0-9])\s*\/\s*([a-zA-Z0-9])/g, `$1${slashWord}$2`)
     .replace(/\bfoolioo\b/gi, "Fool-ee-oh")
     .trim();
@@ -264,7 +265,7 @@ export async function openSarvamTtsStream(
     },
     sendText(text) {
       if (closed || cancelled || options?.signal?.aborted) return;
-      const clean = sanitizeTextForSpeech(text);
+      const clean = sanitizeTextForSpeech(text, languageCode);
       if (!clean) return;
       pendingFlushes++;
       try {
