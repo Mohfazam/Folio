@@ -905,10 +905,8 @@ export function createConversationSession(
           silenceWatchdog?.pause(2500);
           // Do not barge-in before the opening greeting has actually started playing
           if (!greetingDelivered) return;
-          // Ignore carrier announcements / early "Hello?" during initial 2.0s connect grace window
+          // Ignore carrier announcements / early "Hello?" during initial 2.6s connect grace window
           if (performance.now() - sessionStartTime < CALL_CONNECT_BARGE_IN_GRACE_MS) return;
-          // Gate barge-in while TTS audio is actively playing (+ 300ms echo tail) to prevent self-interruption
-          if (isAgentSpeaking()) return;
           const trimmed = text?.trim();
           if (!trimmed || isNoiseOrFiller(trimmed) || isCarrierAnnouncement(trimmed)) return;
           if (!turnInProgress && !isAgentSpeaking()) return;
