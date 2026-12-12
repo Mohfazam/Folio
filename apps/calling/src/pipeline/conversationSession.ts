@@ -379,7 +379,10 @@ export function createConversationSession(
       options?.greetingText?.trim() ||
       buildOpeningIntro({
         contactName: options?.sessionState?.contactName?.trim(),
-        persona: options?.sessionState?.context?.business?.aiPersonaName || "Aarohi",
+        persona:
+          options?.sessionState?.context?.agentSettings?.agentName?.trim() ||
+          options?.sessionState?.context?.business?.aiPersonaName?.trim() ||
+          "Priya",
         businessName: options?.sessionState?.context?.business?.displayName || "Foolioo",
         customGreeting: options?.greetingText,
         language: currentLanguage,
