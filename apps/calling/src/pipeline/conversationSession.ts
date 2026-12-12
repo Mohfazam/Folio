@@ -551,7 +551,15 @@ export function createConversationSession(
       !languageLocked && isLanguageSwitchIntent(effectiveText)
         ? detectLanguageFromText(effectiveText)
         : null;
-    const activeLanguage = explicitSwitch || currentLanguage;
+    const implicitDetected =
+      !languageLocked && !stageFlags.language_confirmed
+        ? detectLanguageFromText(effectiveText) ||
+          (language ? normalizeLanguageCode(language) : null)
+        : null;
+    const activeLanguage = explicitSwitch || implicitDetected || currentLanguage;
+    if (!languageLocked && (explicitSwitch || implicitDetected)) {
+      stageFlags.language_confirmed = true;
+    }
 
     // Update session-wide language only when caller explicitly requests a switch
     const isLanguageSwitch = activeLanguage !== previousLanguage;
