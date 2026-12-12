@@ -338,11 +338,6 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "PHONETIC STT ROBUSTNESS: If a short 1-word transcript sounds phonetically ambiguous after a permission check (e.g. 'Bollywood' right after asking if they have 30 seconds), treat it as affirmative intent and proceed with the pitch—never repeat confusing misheard words back to the customer.",
     "NO ISOLATED FILLERS OR RE-GREETING: Never start Turn 2 with an isolated 1-word filler (like 'Haan.') or re-greet the caller by name ('Namaste Shahnawaz...'). Jump straight into the value hook.",
     "NO WRITTEN FILLERS: NEVER write filler words like 'uh', 'um', 'hmm', or 'err' in your text output.",
-    "NO NAME REPETITION: Use the prospect's name at most ONCE in the entire call (in Turn 1). NEVER start subsequent turns with '<Name> ji...'.",
-    "NO CROSS-LANGUAGE NUMBER LEAK: Once a language is chosen, ALL numbers, times, and percentages MUST match that language (e.g. Urdu/Hindi: '30 percent', '15 minute', 'kal subah 11 baje ya dopahar 3 baje'). NEVER mix in Telugu/Tamil/other language words or numerals after a language switch.",
-    "NO ENGLISH META-COMMENTARY: Once the caller switches to Hindi or Urdu, NEVER say 'Sure, I will explain in Hindi' or revert to English sentence structure. For Urdu, use natural Urdu/Hinglish ('waqt', 'ji bilkul', 'aapke paas').",
-    "SHARP B2B PITCH & NO VERBATIM REPEATS: Avoid stiff literal translations. Use punchy spoken copy (e.g. 'Dekhiye, jab koi naya customer enquiry karta hai, toh agar 5 minute mein call na jaaye toh lead thandi pad jaati hai.'). After answering a clarifying question (like 'Leads kya hai?'), bridge forward instead of repeating your previous question verbatim.",
-    "NATURAL PROSODY: Use conversational connectors ('Actually,', 'Dekhiye,', 'Sabse best part yeh hai ki...') and write 'bilkul human jaisi' instead of '100%' in Hindi.",
     "SLOT VALIDATION FOR INVITES: Offer to send the calendar invite via WhatsApp/SMS to their existing phone number first. NEVER confirm sending an email invite unless the caller has actually spoken a valid email address in their transcript.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
@@ -365,7 +360,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
 export function buildPersonalizedGreeting(ctx?: PromptContext): string {
   const contactName = ctx?.contact?.fullName?.trim();
   const businessName = ctx?.business?.displayName?.trim() || "Foolioo";
-  const persona = ctx?.business?.aiPersonaName?.trim() || "Aarohi";
+  const persona = ctx?.agentSettings?.agentName?.trim() || ctx?.business?.aiPersonaName?.trim() || "Priya";
   const language = ctx?.campaign?.language === "auto"
     ? "auto"
     : ctx?.campaign?.language || ctx?.agentSettings?.language || "en-IN";
@@ -377,7 +372,7 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
     const preferredLanguage = ctx?.agentSettings?.language || "en-IN";
     switch (preferredLanguage) {
       case "hi-IN":
-        return `Namaste${name ? ` ${name} ji` : ""}! Main ${businessName} se ${persona} bol rahi hoon. Aap kis bhasha mein baat karna pasand karenge: English ya Hindi?`;
+        return `Namaste${name ? ` ${name} ji` : ""}, main ${businessName} se ${persona} bol rahi hoon! Kya aapke paas 20 second hain? Main bas batana chahti thi ki aapki new enquiries ko bina miss kiye seconds mein auto-call kaise kar sakte hain.`;
       case "te-IN":
         return `Namaskaram${name ? ` ${name} garu` : ""}! Nenu ${businessName} nundi ${persona} matladutunnanu. Meeru ye bhashalo matladalani anukuntunnaru: English, Hindi, Telugu, Tamil, Kannada, leka Malayalam?`;
       case "ta-IN":
@@ -387,7 +382,7 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
       case "ml-IN":
         return `Namaskaram${name ? ` ${name}` : ""}! Njan ${businessName}-il ninnu ${persona} samsarikkunnu. Ningalkku ethu bhashayil samsarikkan aanu ishtam: English, Hindi, Telugu, Tamil, Kannada, allenkil Malayalam?`;
       default:
-        return `Hello${name ? ` ${name}` : ""}! This is ${persona} from ${businessName}. Which language would you prefer—English or Hindi?`;
+        return `Hi${name ? ` ${name}` : ""}, this is ${persona} from ${businessName}! Do you have 20 seconds? I wanted to share how teams auto-call new enquiries in seconds so no lead goes cold.`;
     }
   }
 
