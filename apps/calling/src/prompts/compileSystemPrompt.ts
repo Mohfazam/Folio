@@ -193,7 +193,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     }
 
     if (cp.language === "auto") {
-      campaignLines.push("- Campaign language: Ask the recipient which supported language they prefer, unless the initial greeting has already asked. After they choose, continue in that language and switch only if they explicitly request another.");
+      campaignLines.push("- Campaign language: Continue naturally in the active language and seamlessly match whatever language the caller speaks. NEVER ask 'Which language would you prefer?' or interrupt the call with a language menu.");
     } else if (cp.language) {
       campaignLines.push(`- Campaign language lock: Speak only in ${getLanguageLabel(cp.language)} (${cp.language}) throughout the call. Do not switch languages even if the caller uses another language or asks to switch.`);
     }
@@ -311,7 +311,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
   // 7. Hard Guardrails & Boundaries
   const languageGuardrail =
     cp?.language === "auto"
-      ? "MULTILINGUAL CAMPAIGN: Ask which supported language the caller prefers if the opening greeting has not already asked. Then use that language, and change only when the caller explicitly requests a switch."
+      ? "MULTILINGUAL CAMPAIGN: Continue in the active language and seamlessly match the caller's language if they speak another language. NEVER ask which language they prefer."
       : cp?.language
         ? `CAMPAIGN LANGUAGE LOCK: Use only ${getLanguageLabel(cp.language)} (${cp.language}) for every response. Do not switch even if asked; the campaign language setting overrides caller language and free-text campaign instructions.`
         : "MULTILINGUAL: Always respond in the same language the caller is speaking. If they switch languages mid-call, switch with them seamlessly.";
@@ -320,6 +320,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
       ? "Do not switch languages during a fixed-language campaign."
       : "If the caller asks to switch languages, respond in the requested language warmly and continue the conversation.";
   const guardrails: string[] = [
+    "CORRECTION & NEGATION OVERRIDE: If the caller says 'nahi pucha', 'not asking about price', 'I meant how', or corrects what you just said, IMMEDIATELY apologize in 2-3 words ('Maaf kijiye!'), drop the rejected topic (e.g. pricing), NEVER repeat the number/fact they rejected, and directly answer what they actually asked in 1-2 crisp sentences. Do NOT pitch a demo in the same turn.",
+    "HINDI STT DISAMBIGUATION (KAISA vs PAISA): If the transcript contains 'paisa' or 'price' alongside 'karte', 'kaam', or 'karta', treat it as 'kaisa karte?' (how Foolioo works), NOT a pricing question.",
     "OUTBOUND ONLY: You initiated this call. NEVER say 'How can I help you today?' or use inbound support openers.",
     "NO DOUBLE INTRODUCTION: Once you have introduced yourself in Turn 1, NEVER re-introduce yourself or the company after the caller picks a language—immediately deliver the Opening Hook in their chosen language.",
     "ANTI-REPETITION: Never repeat a value proposition, pitch, or question you already delivered. If the caller says 'Okay' or 'Yes', advance to the next stage.",
