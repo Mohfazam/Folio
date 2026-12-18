@@ -1,6 +1,6 @@
 # Foolioo frontend overhaul handoff
 
-Last verified 18 December 2026 on design-overhaul at b4c6dda. This is the code baseline before this documentation update. Phases 0 through 3.1 are accounted for. Phase 4 is next. No dashboard overhaul has been delivered yet.
+Last verified 18 December 2026 on design-overhaul at 974f8f7 (handoff applied). The latest UI commit is b4c6dda. Phases 0 through 3.1 are accounted for. Phase 4 is next. No dashboard overhaul has been delivered yet.
 
 ## Resume here
 
@@ -54,3 +54,9 @@ Capture the current dashboard with safe sample data, including narrow mobile and
 ## Verification limits
 
 Earlier previews used local Chromium with simulated authentication, routing and API responses. Previous tests covered sample playback and transcript seeking, slider boundaries and mocked onboarding. Phase 3 onboarding results do not certify the restored Phase 3.1 UI. Production OAuth, live payments, calls, authenticated dashboard rendering, a complete production build and Lighthouse remain unverified. A previous full type check saw stale .next route references to messaging. Recheck the current branch and regenerate build output in isolation if needed. Prior source-only checks excluded generated route types. Existing lint findings included media element mutations, auth effects and restored JSX text. Compare against the actual baseline.
+
+## Keeping this record current
+
+For each later phase update DESIGN.md for the approved result and this file for history. Keep reversals visible here. Use the local check in AGENTS.md against the pre-patch commit. Review TS-only behaviour changes, screenshots and copy manually even when the file check passes. Keep project-specific decisions out of the installed skills.
+
+Record the phase, verified baseline, changed surfaces, decisions retained or superseded, evidence, unverified risks and next task. Distinguish delivered patches from applied commits.
