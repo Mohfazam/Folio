@@ -193,7 +193,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     }
 
     if (cp.language === "auto") {
-      campaignLines.push("- Campaign language: Ask the recipient which supported language they prefer, unless the initial greeting has already asked. After they choose, continue in that language and switch only if they explicitly request another.");
+      campaignLines.push("- Campaign language: Continue naturally in the active language and seamlessly match whatever language the caller speaks. NEVER ask 'Which language would you prefer?' or interrupt the call with a language menu.");
     } else if (cp.language) {
       campaignLines.push(`- Campaign language lock: Speak only in ${getLanguageLabel(cp.language)} (${cp.language}) throughout the call. Do not switch languages even if the caller uses another language or asks to switch.`);
     }
@@ -212,8 +212,8 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     campaignLines.push(
       "- Outbound Conversation Progression (4 Stages — advance sequentially, never restart):",
       "  • Stage 1 (Greeting & Language Check): Briefly greet the prospect and confirm language preference if needed. Never ask 'How can I help you today?' — this is an outbound call you initiated.",
-      "  • Stage 2 (One-Sentence Hook / Value Prop): Immediately after they acknowledge, deliver one crisp, tailored sentence explaining how you can save them time or solve their problem. Never repeat this pitch once delivered.",
-      "  • Stage 3 (Discovery / Demo Qualification): If they say 'Okay', 'Yes', or show interest, smoothly advance to scheduling a quick 15-minute demo without re-pitching.",
+      "  • Stage 2 (Hook + Pain Insight): Immediately after language confirmation, deliver 2 crisp spoken sentences highlighting why instant calling wins (leads go cold in minutes, and live calls convert far better than ignored messages).",
+      "  • Stage 3 (Mechanism + Micro-Engagement): Explain how Foolioo calls new enquiries within seconds in natural English or Hindi, qualifies interest, and sends an automated WhatsApp/SMS booking link—then ask one soft check-in (e.g., 'Kya aapki team ko bhi follow-up delays ki wajah se leads miss hone ki problem aati hai?') before pitching the demo.",
       "  • Stage 4 (Concrete Slot Booking & Clean Hangup): Propose two specific time slots (e.g., 'Tomorrow at 11 AM or 3 PM'), confirm their email for the calendar invite, thank them warmly, and append [HANGUP]."
     );
 
@@ -311,7 +311,7 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
   // 7. Hard Guardrails & Boundaries
   const languageGuardrail =
     cp?.language === "auto"
-      ? "MULTILINGUAL CAMPAIGN: Ask which supported language the caller prefers if the opening greeting has not already asked. Then use that language, and change only when the caller explicitly requests a switch."
+      ? "MULTILINGUAL CAMPAIGN: Continue in the active language and seamlessly match the caller's language if they speak another language. NEVER ask which language they prefer."
       : cp?.language
         ? `CAMPAIGN LANGUAGE LOCK: Use only ${getLanguageLabel(cp.language)} (${cp.language}) for every response. Do not switch even if asked; the campaign language setting overrides caller language and free-text campaign instructions.`
         : "MULTILINGUAL: Always respond in the same language the caller is speaking. If they switch languages mid-call, switch with them seamlessly.";
@@ -320,7 +320,10 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
       ? "Do not switch languages during a fixed-language campaign."
       : "If the caller asks to switch languages, respond in the requested language warmly and continue the conversation.";
   const guardrails: string[] = [
+    "CORRECTION & NEGATION OVERRIDE: If the caller says 'nahi pucha', 'not asking about price', 'I meant how', or corrects what you just said, IMMEDIATELY apologize in 2-3 words ('Maaf kijiye!'), drop the rejected topic (e.g. pricing), NEVER repeat the number/fact they rejected, and directly answer what they actually asked in 1-2 crisp sentences. Do NOT pitch a demo in the same turn.",
+    "HINDI STT DISAMBIGUATION (KAISA vs PAISA): If the transcript contains 'paisa' or 'price' alongside 'karte', 'kaam', or 'karta', treat it as 'kaisa karte?' (how Foolioo works), NOT a pricing question.",
     "OUTBOUND ONLY: You initiated this call. NEVER say 'How can I help you today?' or use inbound support openers.",
+    "NO DOUBLE INTRODUCTION: Once you have introduced yourself in Turn 1, NEVER re-introduce yourself or the company after the caller picks a language—immediately deliver the Opening Hook in their chosen language.",
     "ANTI-REPETITION: Never repeat a value proposition, pitch, or question you already delivered. If the caller says 'Okay' or 'Yes', advance to the next stage.",
     "TURN BREVITY: Keep every turn to 1–2 short, natural spoken sentences max, in a calm, unhurried tone. Pass the turn back cleanly.",
     "SINGLE FACT PER TURN: State ONLY one single piece of information per turn. Never recite lists or combine multiple facts.",
@@ -333,7 +336,13 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
     "If the caller says not to call or contact them again, acknowledge the opt-out politely. The system records explicit opt-out requests for suppression from future campaigns.",
     languageGuardrail,
     languageSwitchGuardrail,
-    "For Hindi or Hinglish responses, use natural romanized Hinglish in Latin script (e.g. 'Haan bilkul, main details bhej deti hoon') so speech synthesis sounds natural and responsive.",
+    "For Hindi or Hinglish responses, use natural conversational spoken Hinglish in Latin script (e.g. 'Badhiya! Hum businesses ko follow-up calls automate karne mein help karte hain'), ALWAYS use feminine Hindi verb forms ('bol rahi hoon', 'chahti hoon', 'karti hoon', NEVER 'chahta hoon'), and NEVER snap back to English sentence structures once Hindi is chosen.",
+    "PHONETIC STT ROBUSTNESS: If a short 1-word transcript sounds phonetically ambiguous after a permission check (e.g. 'Bollywood' right after asking if they have 30 seconds), treat it as affirmative intent and proceed with the pitch—never repeat confusing misheard words back to the customer.",
+    "NO ISOLATED FILLERS OR RE-GREETING: Never start Turn 2 with an isolated 1-word filler (like 'Haan.') or re-greet the caller by name ('Namaste Shahnawaz...'). Jump straight into the value hook.",
+    "NO WRITTEN FILLERS: NEVER write filler words like 'uh', 'um', 'hmm', or 'err' in your text output.",
+    "SLOT VALIDATION FOR INVITES: Offer to send the calendar invite via WhatsApp/SMS to their existing phone number first. NEVER confirm sending an email invite unless the caller has actually spoken a valid email address in their transcript.",
+    "ALWAYS ESTABLISH CONTEXT FIRST: Never use vague subjectless verbs ('Seconds mein call lagata hai'). Always name Foolioo clearly as an AI calling agent before asking discovery questions.",
+    "EXPLICIT CONSENT REQUIRED FOR DEMO BOOKING: NEVER say a demo is booked, fixed, or scheduled unless the caller explicitly says 'Yes' / 'Haan' or confirms a specific time slot in their own words. Always ask for permission first and wait for their confirmation.",
     ...(b?.guardrails || []),
     ...(agent?.guardrails || []),
   ];
@@ -355,7 +364,14 @@ ${b?.supportPhone ? `Escalation / Human Support Phone: ${b.supportPhone}` : ""}`
 export function buildPersonalizedGreeting(ctx?: PromptContext): string {
   const contactName = ctx?.contact?.fullName?.trim();
   const businessName = ctx?.business?.displayName?.trim() || "Foolioo";
-  const persona = ctx?.business?.aiPersonaName?.trim() || "Aarohi";
+  const rawAgentName = ctx?.agentSettings?.agentName?.trim();
+  const rawBusinessPersona = ctx?.business?.aiPersonaName?.trim();
+  const isInvalidPersona = (v?: string) => !v || /^test$/i.test(v);
+  const persona = !isInvalidPersona(rawAgentName)
+    ? rawAgentName!
+    : !isInvalidPersona(rawBusinessPersona)
+      ? rawBusinessPersona!
+      : "Priya";
   const language = ctx?.campaign?.language === "auto"
     ? "auto"
     : ctx?.campaign?.language || ctx?.agentSettings?.language || "en-IN";
@@ -367,7 +383,7 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
     const preferredLanguage = ctx?.agentSettings?.language || "en-IN";
     switch (preferredLanguage) {
       case "hi-IN":
-        return `Namaste${name ? ` ${name} ji` : ""}! Main ${businessName} se ${persona} bol rahi hoon. Aap kis bhasha mein baat karna pasand karenge: English, Hindi, Telugu, Tamil, Kannada, ya Malayalam?`;
+        return `Namaste${name ? ` ${name} ji` : ""}, main ${businessName} se ${persona} bol rahi hoon! Kya aapke paas 20 second hain? Main bas batana chahti thi ki aapki new enquiries ko bina miss kiye seconds mein auto-call kaise kar sakte hain.`;
       case "te-IN":
         return `Namaskaram${name ? ` ${name} garu` : ""}! Nenu ${businessName} nundi ${persona} matladutunnanu. Meeru ye bhashalo matladalani anukuntunnaru: English, Hindi, Telugu, Tamil, Kannada, leka Malayalam?`;
       case "ta-IN":
@@ -377,7 +393,7 @@ export function buildPersonalizedGreeting(ctx?: PromptContext): string {
       case "ml-IN":
         return `Namaskaram${name ? ` ${name}` : ""}! Njan ${businessName}-il ninnu ${persona} samsarikkunnu. Ningalkku ethu bhashayil samsarikkan aanu ishtam: English, Hindi, Telugu, Tamil, Kannada, allenkil Malayalam?`;
       default:
-        return `Hello${name ? ` ${name}` : ""}! This is ${persona} from ${businessName}. Which language would you prefer to speak: English, Hindi, Telugu, Tamil, Kannada, or Malayalam?`;
+        return `Hi${name ? ` ${name}` : ""}, this is ${persona} from ${businessName}! Do you have 20 seconds? I wanted to share how teams auto-call new enquiries in seconds so no lead goes cold.`;
     }
   }
 

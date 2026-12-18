@@ -23,7 +23,7 @@ export class ConversationalEngine {
 
   constructor(context?: ConversationalEngineContext) {
     this.context = {
-      persona: context?.persona || "Aarohi",
+      persona: (context?.persona && context.persona.toLowerCase() !== "test" ? context.persona : null) || "Priya",
       businessName: context?.businessName || "Foolioo",
       language: context?.language || "en-IN",
     };

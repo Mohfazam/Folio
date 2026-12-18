@@ -1,0 +1,18 @@
+"use client";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { fetchDashboardApi } from "@/lib/query/fetcher";
+import type { Conversation } from "./message-model";
+
+type Contact = { fullName?: string; email?: string; companyName?: string; lifecycleStage?: string; courseOrStream?: string; optOut?: boolean };
+type Call = { id: string; startedAt: string; outcome?: string; summary?: string; campaignName?: string; durationSeconds?: number; interestLevel?: string; recordingUrl?: string };
+export function ContactContext({ conversation, onFollowup }: { conversation: Conversation; onFollowup: (contactId: string, callId: string) => void }) {
+  const contactId = conversation.messages.find(m => m.contactId)?.contactId;
+  const contact = useQuery({ queryKey: ["whatsapp-contact", contactId], enabled: !!contactId, queryFn: () => fetchDashboardApi<{contact: Contact}>(`/contacts/${encodeURIComponent(contactId!)}`) });
+  const calls = useQuery({ queryKey: ["whatsapp-contact-calls", contactId], enabled: !!contactId, queryFn: () => fetchDashboardApi<{calls: Call[]; total: number}>(`/calls?contactId=${encodeURIComponent(contactId!)}&limit=10`) });
+  const c = contact.data?.contact;
+  return <div className="space-y-5 text-sm"><div><h2 className="font-semibold">Contact context</h2><p className="mt-2 break-words font-medium">{c?.fullName || conversation.phone}</p><p className="text-xs text-[var(--text-muted)]">{conversation.phone}</p></div>
+    {!contactId ? <p className="text-xs text-[var(--text-muted)]">No linked workspace contact.</p> : <><section className="space-y-2 border-t border-[var(--border-hairline)] pt-4"><h3 className="font-medium">Contact information</h3>{contact.isPending ? <p>Loading contact…</p> : contact.isError ? <button onClick={()=>void contact.refetch()} className="underline">Retry contact</button> : <dl className="space-y-2 break-words text-xs">{[["Email",c?.email],["Company",c?.companyName],["Lead stage",c?.lifecycleStage],["Course",c?.courseOrStream],["Outreach",c?.optOut ? "Opted out" : "Not marked opted out"]].filter(([,v])=>v).map(([k,v])=><div key={k}><dt className="text-[var(--text-muted)]">{k}</dt><dd>{v}</dd></div>)}</dl>}<Link className="text-xs underline" href="/dashboard/contacts">Open contacts</Link></section>
+    <section className="space-y-3 border-t border-[var(--border-hairline)] pt-4"><h3 className="font-medium">AI call history</h3>{calls.isPending ? <p>Loading calls…</p> : calls.isError ? <button className="underline" onClick={()=>void calls.refetch()}>Retry calls</button> : !calls.data?.calls.length ? <p className="text-xs text-[var(--text-muted)]">No previous calls.</p> : <><p className="text-xs text-[var(--text-muted)]">Latest {calls.data.calls.length} of {calls.data.total} calls</p>{calls.data.calls.map(call=><article key={call.id} className="space-y-2 rounded-lg border border-[var(--border-hairline)] p-3"><p className="text-xs text-[var(--text-muted)]">{new Date(call.startedAt).toLocaleString()}</p><p className="font-medium capitalize">{call.outcome?.replaceAll("_"," ") || "Call"}</p>{call.campaignName && <p className="text-xs">{call.campaignName}</p>}{call.interestLevel && <p className="text-xs">Interest: {call.interestLevel}</p>}{call.summary && <p className="whitespace-pre-wrap break-words text-xs">{call.summary}</p>}<Link className="block text-xs underline" href={`/dashboard/calls/${encodeURIComponent(call.id)}`}>Call details{call.recordingUrl ? " & recording" : ""}</Link><button disabled={contact.isPending || contact.isError || !!c?.optOut} className="text-xs underline disabled:opacity-50" onClick={()=>onFollowup(contactId,call.id)}>Send follow-up</button></article>)}</>}</section></>}
+  </div>;
+}

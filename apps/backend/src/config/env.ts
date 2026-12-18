@@ -74,7 +74,7 @@ export const env = {
   /** Messenger Service URL & Secret */
   messenger: {
     serviceUrl: optional("MESSENGER_SERVICE_URL", "http://localhost:3002"),
-    internalSecret: optional("MESSENGER_INTERNAL_SECRET", optional("BACKEND_WORKER_SECRET", "folio-messenger-internal-secret")),
+    internalSecret: optional("MESSENGER_INTERNAL_SECRET", ""),
   },
 };
 

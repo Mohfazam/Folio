@@ -6,7 +6,7 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
-      "env": ["BACKEND_API_URL", "TURNSTILE_SECRET_KEY"]
+      "env": ["BACKEND_API_URL", "TURNSTILE_SECRET_KEY", "NEXT_PUBLIC_FEATURE_SMS_ENABLED", "FEATURE_SMS_ENABLED"]
     },
     "lint": {
       "dependsOn": ["^lint"]
@@ -19,7 +19,8 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "env": ["NEXT_PUBLIC_FEATURE_SMS_ENABLED", "FEATURE_SMS_ENABLED"]
     }
   }
 }

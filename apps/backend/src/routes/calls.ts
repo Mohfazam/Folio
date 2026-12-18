@@ -576,6 +576,7 @@ export async function callCompleteRoute(req: Request, res: Response) {
     console.log(`                 Credits Charged: ${creditsCharged} credits (Cycle total: ${updatedTotalCreditsUsed}/${client?.monthlyCreditsAllowance ?? "N/A"})`);
     console.log(`                 Provider Costs: Total=$${costTotal} (Telephony=$${costTelephony}, STT=$${costStt}, LLM=$${costLlm}, TTS=$${costTts})`);
 
+    const [messagingCampaign] = queueEntry?.campaignId ? await tx.select({ metadata: campaigns.metadata }).from(campaigns).where(and(eq(campaigns.id, queueEntry.campaignId), eq(campaigns.clientId, payload.clientId))).limit(1) : [];
     return {
       duplicate: false as const,
       callId: callRecord.id,
@@ -599,6 +600,9 @@ export async function callCompleteRoute(req: Request, res: Response) {
         totalCost: costTotal,
       },
       postCallMessagingTrigger: {
+        whatsappEligible: !isTestCall && !isPublicDemoContact && !contactOptedOut && outcome === "connected" && routingPolicy.postCallMessaging.enabled,
+        campaignId: queueEntry?.campaignId ?? null,
+        campaignMetadata: messagingCampaign?.metadata,
         eligible: shouldTriggerPostCallMessage({
           connected: outcome === "connected",
           isTestCall,
@@ -634,9 +638,15 @@ export async function callCompleteRoute(req: Request, res: Response) {
     });
 
     // 5. Trigger contextual Post-Call AI SMS via Messenger Service (non-blocking)
-    if (completion.postCallMessagingTrigger?.eligible && completion.postCallMessagingTrigger.phoneNumber) {
+    if ((completion.postCallMessagingTrigger?.eligible || completion.postCallMessagingTrigger?.whatsappEligible) && completion.postCallMessagingTrigger.phoneNumber) {
       void triggerPostCallMessage({
         callId: completion.callId,
+        smsEligible: completion.postCallMessagingTrigger.eligible,
+        whatsappEligible: completion.postCallMessagingTrigger.whatsappEligible,
+        campaignId: completion.postCallMessagingTrigger.campaignId,
+        campaignMetadata: completion.postCallMessagingTrigger.campaignMetadata,
+        whatsappConsent: payload.transcript.some(t => t.speaker === "user" && /\b(?:please send|send me|you can send|i agree to receive)\b[^.!?]*\b(?:on|via|by) whatsapp\b/i.test(t.text)) && !payload.transcript.some(t => t.speaker === "user" && /\b(?:do not|don.t|stop|no)\b[^.!?]*\b(?:whatsapp|message|contact)\b/i.test(t.text)),
+        callbackTime: analysis?.requestedCallbackTime,
         clientId: payload.clientId,
         contactId: payload.contactId,
         contactName: completion.postCallMessagingTrigger.contactName,
@@ -670,6 +680,7 @@ export async function callCompleteRoute(req: Request, res: Response) {
 export async function getCallsRoute(req: Request, res: Response) {
   try {
     const {
+      contactId,
       campaignId,
       outcome,
       sentiment,
@@ -680,6 +691,7 @@ export async function getCallsRoute(req: Request, res: Response) {
       limit,
       offset,
     } = req.query as {
+      contactId?: string;
       campaignId?: string;
       outcome?: string;
       sentiment?: string;
@@ -695,6 +707,11 @@ export async function getCallsRoute(req: Request, res: Response) {
     const skip = Math.max(parseInt(offset || "0", 10) || 0, 0);
 
     const conditions = [eq(calls.clientId, req.clientId!)];
+
+    if (contactId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(contactId)) return res.status(400).json({ ok: false, error: "Invalid contact ID" });
+      conditions.push(eq(calls.contactId, contactId));
+    }
 
     if (campaignId) {
       conditions.push(eq(calls.campaignId, campaignId));

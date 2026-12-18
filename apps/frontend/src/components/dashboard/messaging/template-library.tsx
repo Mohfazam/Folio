@@ -1,0 +1,12 @@
+"use client";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { filterTemplates, templateKey, type Template } from "./template-model";
+export function TemplateLibrary() {
+  const [search,setSearch] = useState("");
+  const [language,setLanguage] = useState("");
+  const query = useQuery({queryKey:["whatsapp-approved-templates"],queryFn:async()=>{const r=await fetch("/api/messages/whatsapp/templates",{cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok||!Array.isArray(d.templates))throw new Error("Templates unavailable");return d.templates as Template[];}});
+  const templates=query.data??[];
+  const field="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm";
+  return <section className="space-y-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5"><header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Approved templates</h2><p className="text-sm text-[var(--text-muted)]">Supported templates from your Meta account. Create or edit templates in WhatsApp Manager.</p></div><button className={field} onClick={()=>void query.refetch()} disabled={query.isFetching}>Refresh</button></header><div className="flex flex-wrap gap-2"><input className={field} aria-label="Search templates" placeholder="Search templates" value={search} onChange={e=>setSearch(e.target.value)}/><select className={field} aria-label="Language" value={language} onChange={e=>setLanguage(e.target.value)}><option value="">All languages</option>{[...new Set(templates.map(t=>t.language))].map(l=><option key={l}>{l}</option>)}</select></div>{query.isPending?<p role="status">Loading templates…</p>:query.isError?<p role="alert">Unable to load templates. Use Refresh to retry.</p>:<div className="divide-y divide-[var(--border-hairline)]">{filterTemplates(templates,search,language).map(t=><article key={templateKey(t)} className="space-y-2 py-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="break-all text-sm font-medium">{t.name}</h3><span className="text-xs text-[var(--text-muted)]">Approved · {t.language} · {t.category??"Unspecified category"}</span></div><p className="whitespace-pre-wrap break-words text-sm">{t.body}</p></article>)}{!filterTemplates(templates,search,language).length&&<p className="py-4 text-sm text-[var(--text-muted)]">No matching approved templates.</p>}</div>}</section>;
+}
