@@ -178,6 +178,7 @@ function SignUpContent() {
                       id="password"
                       name="password"
                       type={showPassword ? "text" : "password"}
+                      className="pr-12"
                       label="Password"
                       placeholder="Create a strong password"
                       autoComplete="new-password"

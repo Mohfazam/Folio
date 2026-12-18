@@ -118,11 +118,12 @@ function VerifyEmailContent() {
         {safeRedirect ? <input type="hidden" name="redirectTo" value={safeRedirect} /> : null}
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="otp" className="font-['Space_Grotesk'] text-[13px] font-medium text-[#1B1C18]">
+          <label htmlFor="otp" className="fo-label">
             6-Digit Verification Code
           </label>
           <input
             id="otp"
+            aria-describedby="otp-help"
             name="otp"
             type="text"
             inputMode="numeric"
@@ -132,10 +133,10 @@ function VerifyEmailContent() {
             onChange={handleOtpChange}
             maxLength={6}
             autoFocus
-            className="h-14 w-full rounded-lg border border-[#E9E8E1] bg-white text-center font-mono text-[26px] font-bold tracking-[8px] text-[#1B1C18] placeholder-[#C2BFB5] shadow-xs outline-none transition focus:border-[#7852D6] focus:ring-2 focus:ring-[#E7DEFF]"
+            className="fo-control h-14 rounded-lg text-center font-mono text-[26px] font-bold tracking-[8px]"
             required
           />
-          <p className="mt-1 font-['Space_Grotesk'] text-[11px] text-[#85877F]">
+          <p id="otp-help" className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
             Expires in 10 minutes. Check your spam folder if not found.
           </p>
         </div>

@@ -119,6 +119,7 @@ function SignInContent() {
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
+                    className="pr-12"
                     label="Password"
                     placeholder="Enter your password"
                     autoComplete="current-password"

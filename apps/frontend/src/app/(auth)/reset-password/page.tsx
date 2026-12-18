@@ -65,7 +65,7 @@ function ResetPasswordContent() {
           required
         />
         <Input name="password" type="password" label="New Password" placeholder="At least 8 characters" required />
-        {state?.error && <p className="text-[12px] text-[#EF4444]">{state.error}</p>}
+        {state?.error && <p className="fo-error" role="alert">{state.error}</p>}
         {resendStatus && <p className="text-[12px] text-[#18794E]">{resendStatus}</p>}
         <Button type="submit" loading={isPending} disabled={otp.length !== 6}>Update password</Button>
       </form>

@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form action={formAction} className="mt-8 flex flex-col gap-4">
               <Input name="email" type="email" label="Work email" required />
-              {state?.error && <p className="text-[12px] text-[#EF4444]">{state.error}</p>}
+              {state?.error && <p className="fo-error" role="alert">{state.error}</p>}
               <Button type="submit" loading={isPending}>Send reset code</Button>
             </form>
           )}
