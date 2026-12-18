@@ -89,9 +89,9 @@ export const TrustBar = () => {
   return (
     <section
       id="customers"
-      className="w-full scroll-mt-20 bg-[#FBF9F2] py-14 md:py-16"
+      className="w-full scroll-mt-20 bg-[#FBF9F2] pt-12 pb-4 md:pt-16"
     >
-      <div className="mx-auto max-w-[1240px] px-6 md:px-10">
+      <div className="mx-auto max-w-[1280px] px-5 sm:px-8 md:px-10">
         <div className="text-center">
           <p className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[1.2px] text-[#525552]">
             Trusted by sales and operations teams at growing companies
@@ -112,10 +112,10 @@ export const TrustBar = () => {
         </div>
 
         {/* Dedicated Editorial Customer Quote */}
-        <div className="mx-auto mt-10 max-w-[880px] rounded-2xl border border-[#E3DFD3] bg-white px-6 py-5 shadow-[0_4px_20px_rgba(27,28,24,0.03)] sm:px-8">
+        <div className="mx-auto mt-10 max-w-[880px] border-l-2 border-[#FD7032] pl-5 sm:pl-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="max-w-[580px]">
-              <p className="font-['Newsreader'] text-[19px] font-normal italic leading-[1.35] text-[#1B1C18]">
+              <p className="font-['Newsreader'] text-[23px] font-normal italic leading-[1.35] text-[#1B1C18]">
                 &ldquo;We processed 1,840 prospective leads without hiring an outsourced call center.&rdquo;
               </p>
               <div className="mt-2.5 flex items-center gap-2.5">

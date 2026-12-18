@@ -42,22 +42,22 @@ export const Faq = () => {
   return (
     <section
       id="faq"
-      className="w-full scroll-mt-20 bg-[#FBF9F2] py-20 md:py-24"
+      className="w-full scroll-mt-20 bg-[#FBF9F2] py-14 md:py-20"
     >
-      <div className="mx-auto w-full max-w-[860px] px-6 md:px-10">
-        <div className="flex flex-col items-center text-center">
+      <div className="mx-auto grid w-full max-w-[1280px] gap-8 px-5 sm:px-8 md:px-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
+        <div className="flex flex-col items-start text-left">
           <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[1.5px] text-[#525552]">
             COMMON QUESTIONS
           </span>
           <h2 className="mt-4">
             <span className="block font-['Newsreader'] text-[34px] font-normal leading-[1.14] tracking-[-0.7px] text-[#1B1C18] sm:text-[42px]">
-              Everything you want to know{" "}
-              <span className="italic">before starting.</span>
+              Questions about{" "}
+              <span className="italic">getting started.</span>
             </span>
           </h2>
         </div>
 
-        <div className="mt-10 divide-y divide-[#E3DFD3] overflow-hidden rounded-2xl border border-[#E3DFD3] bg-white shadow-[0_4px_20px_rgba(27,28,24,0.03)]">
+        <div className="divide-y divide-[#E3DFD3] overflow-hidden rounded-2xl border border-[#E3DFD3] bg-white shadow-[0_4px_20px_rgba(27,28,24,0.03)]">
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openIndices.includes(idx);
             return (
@@ -67,7 +67,7 @@ export const Faq = () => {
                   onClick={() => toggleItem(idx)}
                   aria-expanded={isOpen}
                   aria-controls={`faq-answer-${idx}`}
-                  className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-[#FCFBF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FD7032]"
+                  className="flex w-full items-center justify-between gap-4 px-4 py-5 text-left sm:px-6 transition-colors hover:bg-[#FCFBF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FD7032]"
                 >
                   <span className="font-['Space_Grotesk'] text-[15px] font-semibold leading-[1.4] text-[#1B1C18]">
                     {item.question}
@@ -98,12 +98,14 @@ export const Faq = () => {
 
                 <div
                   id={`faq-answer-${idx}`}
+                  aria-hidden={!isOpen}
+                  inert={!isOpen}
                   className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
                     isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="px-6 pb-5 pt-0.5 font-['Space_Grotesk'] text-[14px] leading-[22px] text-[#525552]">
+                    <div className="px-4 pb-5 pt-0.5 sm:px-6 font-['Space_Grotesk'] text-[14px] leading-[22px] text-[#525552]">
                       {item.answer}
                     </div>
                   </div>

@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "charles-color-analysis": {
+      "commit": "2c62f273a00f56f7bc4b0e6445f05c5153908043",
+      "computedHash": "b31e3568307b8fe205eea3cd93aca8a5990dcf868e3da9da9b037e41f57dcc00",
+      "skillPath": "skills/design/charles-color-analysis/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    },
+    "charles-design-principles": {
+      "commit": "2c62f273a00f56f7bc4b0e6445f05c5153908043",
+      "computedHash": "8a99e8700402776972340af9307dc1e636ed8f2ef97517b378b9ee03873ab197",
+      "skillPath": "skills/design/charles-design-principles/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    },
+    "charles-polish": {
+      "commit": "2c62f273a00f56f7bc4b0e6445f05c5153908043",
+      "computedHash": "0473ded8a6782b59fdbd6df0f116705dd206486bd3027b900938afd80549bb5c",
+      "skillPath": "skills/design/charles-polish/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    },
+    "charles-unreasonable-craft": {
+      "commit": "2c62f273a00f56f7bc4b0e6445f05c5153908043",
+      "computedHash": "7a3bcd3755e98bb8aab1404d40556b1a901248cd75c69cbb17de27d0663e4861",
+      "skillPath": "skills/design/charles-unreasonable-craft/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    },
+    "charles-unslop": {
+      "commit": "2c62f273a00f56f7bc4b0e6445f05c5153908043",
+      "computedHash": "571b35ff26fd5a2cbc0afaf9949630b57cc0e5d3e711ffaa3e55d2bb88e86f48",
+      "skillPath": "skills/design/charles-unslop/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    },
+    "charles-ux-animation": {
+      "commit": "2c62f273a00f56f7bc4b0e6445f05c5153908043",
+      "computedHash": "f7a7569572cf0836c773147c220d61e0690cabc1c0f94cf42e1bdce980f2260e",
+      "skillPath": "skills/design/charles-ux-animation/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

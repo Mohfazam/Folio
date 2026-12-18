@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plotkeeper: Pricing</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .pricing { text-align: center; padding: 80px 24px; }
+  .pricing h1 { font-size: 48px; margin: 0 0 12px; }
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 48px; text-align: left; }
+  .price { font-size: 40px; font-weight: 800; margin: 12px 0; }
+  .plans ul { padding-left: 18px; color: var(--muted-foreground); }
+  .plans .btn { width: 100%; margin-top: 16px; }
+  @media (max-width: 760px) { .plans { grid-template-columns: 1fr; } .nav-links { display: none; } }
+</style>
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="index.html">🌱 Plotkeeper</a>
+    <nav class="nav-links"><a href="index.html#features">Features</a><a href="pricing.html">Pricing</a><a href="#">Log in</a></nav>
+    <a class="btn" href="#">Get started</a>
+  </header>
+
+  <section class="pricing container">
+    <h1>Simple, transparent pricing</h1>
+    <p>Choose the plan that's right for your garden.</p>
+    <div class="plans">
+      <div class="card"><h3>Seedling</h3><div class="price">$0</div><ul><li>1 garden</li><li>Up to 20 plots</li><li>Booking and waitlist</li></ul><a class="btn btn-outline" href="#">Start free</a></div>
+      <div class="card"><span class="badge">Most popular</span><h3>Grower</h3><div class="price">$12/mo</div><ul><li>Up to 3 gardens</li><li>Unlimited plots</li><li>Watering rotas</li></ul><a class="btn" href="#">Start free trial</a></div>
+      <div class="card"><h3>Orchard</h3><div class="price">$39/mo</div><ul><li>Unlimited gardens</li><li>Council reporting</li><li>Priority support</li></ul><a class="btn btn-outline" href="#">Contact us</a></div>
+    </div>
+  </section>
+</body>
+</html>

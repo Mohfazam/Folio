@@ -15,6 +15,24 @@
   --text-muted: #5F6360;
   --brand-accent: #FD7032;
   --brand-accent-soft: #FDAD86;
+
+  /* Semantic control tokens. Keep decorative hairlines separate from field edges. */
+  --border-control: #898B82;
+  --action-hover: #373932;
+  --action-pressed: #10110E;
+  --focus-ink: #514276;
+  --error-ink: #A12D25;
+  --type-helper: 0.75rem;
+  --type-control: 0.8125rem;
+  --type-body: 1rem;
+  --field-gap: 0.375rem;
+  --control-gap: 0.5rem;
+  --control-inset: 1rem;
+  --control-height: 2.75rem;
+  --control-radius: 0.375rem;
+  --control-shadow: 0 1px 2px rgb(27 28 24 / 0.05);
+  --feedback-duration: 140ms;
+  --feedback-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 html {
@@ -63,5 +81,96 @@ html {
   button:disabled,
   [role="button"][aria-disabled="true"] {
     cursor: not-allowed;
+  }
+}
+
+/* Opt in through the shared controls. Utilities can still override layout. */
+@layer components {
+  .fo-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--field-gap);
+    min-width: 0;
+  }
+
+  .fo-label, .fo-control, .fo-button {
+    font-family: var(--font-space-grotesk), sans-serif;
+    font-size: var(--type-control);
+    line-height: 1.5;
+    color: var(--text-primary);
+  }
+
+  .fo-label { font-weight: 500; }
+
+  .fo-control, .fo-button {
+    width: 100%;
+    min-height: var(--control-height);
+    padding-inline: var(--control-inset);
+    border-radius: var(--control-radius);
+    box-shadow: var(--control-shadow);
+    transition: background-color var(--feedback-duration) var(--feedback-ease),
+                border-color var(--feedback-duration) var(--feedback-ease);
+  }
+
+  .fo-control, .fo-button--secondary {
+    border: 1px solid var(--border-control);
+    background: var(--surface-elevated);
+  }
+
+  .fo-control::placeholder { color: var(--text-muted); opacity: 1; }
+  .fo-control:where(:enabled:hover) { border-color: var(--text-secondary); }
+  .fo-control:focus { border-color: var(--focus-ink); }
+  .fo-control[aria-invalid="true"] { border-color: var(--error-ink); }
+
+  .fo-control:focus-visible, .fo-button:focus-visible {
+    outline: 2px solid var(--focus-ink);
+    outline-offset: 2px;
+  }
+
+  .fo-error {
+    color: var(--error-ink);
+    font-size: var(--type-helper);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .fo-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--control-gap);
+    padding-block: 0.5rem;
+    font-weight: 600;
+  }
+
+  .fo-button--primary { color: white; background: var(--text-primary); }
+  .fo-button--primary:enabled:hover { background: var(--action-hover); }
+  .fo-button--primary:enabled:active { background: var(--action-pressed); }
+  .fo-button--secondary { background: var(--surface-subtle); }
+  .fo-button--secondary:enabled:hover { background: var(--border-hairline); }
+  .fo-button--secondary:enabled:active { background: var(--brand-accent-soft); }
+
+  .fo-control:disabled, .fo-button:disabled {
+    cursor: not-allowed;
+    color: var(--text-secondary);
+    background: var(--surface-subtle);
+    box-shadow: none;
+  }
+
+  .fo-button:disabled { border: 1px dashed var(--border-control); }
+  .fo-button[aria-busy="true"] {
+    cursor: progress;
+    border-style: solid;
+    background: var(--border-hairline);
+  }
+
+  /* Avoid automatic zoom when editing on small touch screens. */
+  @media (width < 40rem) {
+    .fo-control { font-size: var(--type-body); }
+  }
+
+  @media (forced-colors: active) {
+    .fo-button { border: 1px solid ButtonText; }
+    .fo-control:focus-visible, .fo-button:focus-visible { outline-color: Highlight; }
   }
 }

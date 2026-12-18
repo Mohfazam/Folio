@@ -235,6 +235,21 @@ const GlassTabs = <T extends string,>({
             className={`relative isolate grid w-full grid-cols-2 items-center rounded-full border border-white/80 bg-[#EAE8E1]/80 p-1 shadow-[inset_0_1px_2px_rgba(35,36,30,0.06)] backdrop-blur-xl ${className}`}
             role="tablist"
             aria-label={ariaLabel}
+            onKeyDown={(event) => {
+                if (event.altKey || event.ctrlKey || event.metaKey) return;
+                const count = options.length;
+                let next: number;
+                switch (event.key) {
+                    case "Home": next = 0; break;
+                    case "End": next = count - 1; break;
+                    case "ArrowLeft": next = (selectedIndex + count - 1) % count; break;
+                    case "ArrowRight": next = (selectedIndex + 1) % count; break;
+                    default: return;
+                }
+                event.preventDefault();
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+                onChange(options[next].value);
+            }}
         >
             <span
                 aria-hidden="true"
@@ -267,7 +282,7 @@ const GlassTabs = <T extends string,>({
                         className={`relative z-10 flex h-10 min-w-0 items-center justify-center whitespace-nowrap rounded-full px-2.5 font-['Space_Grotesk'] text-[10px] font-semibold tracking-[0.1px] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B70D6] focus-visible:ring-offset-2 sm:px-4 sm:text-[11px] ${
                             isActive
                                 ? "text-[#252720]"
-                                : "text-[#777B74] hover:text-[#34372F]"
+                                : "text-[#525552] hover:text-[#1B1C18]"
                         }`}
                     >
                         {option.label}
@@ -288,7 +303,7 @@ const WorkflowPanel = ({
     const selectedIndex = workflowSteps.findIndex((step) => step.id === selectedStep);
 
     return (
-        <section id="products" className="rounded-xl border border-[#E9E8E1] bg-white p-5 shadow-[0_2px_12px_rgba(28,29,24,0.03)] md:p-6">
+        <section className="rounded-xl border border-[#E9E8E1] bg-white p-5 shadow-[0_2px_12px_rgba(28,29,24,0.03)] md:p-6">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <p className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[1.1px] text-[#525552]">
@@ -895,8 +910,8 @@ export const TwoProducts = () => {
     const [activeTab, setActiveTab] = useState<"campaigns" | "agent">("campaigns");
 
     return (
-      <section id="products" className="w-full scroll-mt-20 bg-[#FBF9F2] pt-20 pb-16 md:pt-28 md:pb-24">
-        <div className="mx-auto w-full max-w-[1240px] px-6 md:px-10">
+      <section id="products" className="w-full scroll-mt-20 bg-[#FBF9F2] py-14 md:py-20">
+        <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 md:px-10">
           {/* Section header */}
           <div className="flex flex-col items-center text-center">
             <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[1.5px] text-[#525552]">
@@ -904,15 +919,14 @@ export const TwoProducts = () => {
             </span>
             <h2 className="mt-4 max-w-[620px]">
               <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[46px] md:text-[52px]">
-                Two products, one seamless
+                Choose who to call.
               </span>
               <span className="block font-['Newsreader'] text-[36px] font-normal italic leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[46px] md:text-[52px]">
-                experience.
+                Decide what to say.
               </span>
             </h2>
             <p className="mt-4 max-w-[540px] font-['Space_Grotesk'] text-[14px] font-normal leading-[22px] tracking-[0.1px] text-[#525552] md:text-[15px]">
-              Foolioo separates campaign setup from live calling, giving your team
-              complete control over outreach batches and every voice conversation.
+              Explore a sample campaign, then switch to the agent to see how it handles questions and hands a call to your team.
             </p>
           </div>
 
@@ -951,7 +965,7 @@ export const TwoProducts = () => {
                       <span className="h-3 w-3 rounded-full bg-[#10B981]/80" />
                     </div>
 
-                    <div className="flex h-7 items-center rounded-md border border-[#E9E8E1] bg-white px-3 font-['Space_Grotesk'] text-[11px] text-[#525552] shadow-2xs">
+                    <div className="hidden h-7 items-center rounded-md border border-[#E9E8E1] bg-white px-3 sm:flex font-['Space_Grotesk'] text-[11px] text-[#525552] shadow-2xs">
                       <span className="text-[#63666A]">https://</span>
                       <span className="font-medium text-[#1B1C18]">
                         foolioo.app/campaigns/

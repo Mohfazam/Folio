@@ -78,11 +78,11 @@ function SignUpContent() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[384px]">
+    <div className="mx-auto w-full">
       <div className="mb-6 sm:mb-8">
         <div className="mb-3 flex items-center gap-2.5">
           <span className="h-px w-7 bg-[#FD7032]" aria-hidden="true" />
-          <span className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A36A4D]">
+          <span className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[0.18em] text-[#525552]">
             Get started
           </span>
         </div>
@@ -90,12 +90,12 @@ function SignUpContent() {
         <h1 className="max-w-[390px] font-['Newsreader'] text-[clamp(2.25rem,5.2vw,3rem)] font-normal leading-[1.02] tracking-[-1.2px] text-[#1B1C18]">
           Your workspace starts here<span className="text-[#FD7032]">.</span>
         </h1>
-        <p className="mt-4 max-w-[350px] font-['Space_Grotesk'] text-[13px] leading-[22px] text-[#747878] sm:text-[14px]">
+        <p className="mt-4 max-w-[350px] font-['Space_Grotesk'] text-[13px] leading-[22px] text-[#525552] sm:text-[14px]">
           Bring your voice operations together. Create your Foolioo account and get your team moving.
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-[#EAE7DE] py-3.5">
-          <span className="inline-flex items-center gap-2 font-['Space_Grotesk'] text-[11px] font-medium text-[#55574F]">
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
+          <span className="inline-flex items-center gap-2 font-['Space_Grotesk'] text-[12px] font-medium text-[#55574F]">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFF0E8] text-[#E66A36]">
               <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" aria-hidden="true">
                 <path d="m3.5 8.2 2.8 2.7 6.2-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -104,24 +104,22 @@ function SignUpContent() {
             7-day free trial
           </span>
           <span className="hidden h-4 w-px bg-[#E2DED4] sm:block" aria-hidden="true" />
-          <span className="font-['Space_Grotesk'] text-[11px] font-medium text-[#85877F]">
+          <span className="font-['Space_Grotesk'] text-[12px] font-medium text-[#5F6360]">
             No credit card required
           </span>
         </div>
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="[&_button]:!min-h-[48px] [&_button]:!w-full [&_button]:!rounded-lg [&_button]:!border [&_button]:!border-[#DCDAD0] [&_button]:!bg-white [&_button]:!font-['Space_Grotesk'] [&_button]:!text-[13px] [&_button]:!font-semibold [&_button]:!text-[#1B1C18] [&_button]:!shadow-[0_1px_2px_rgba(24,24,20,0.05)] [&_button]:transition-colors [&_button:hover]:!bg-[#F8F7F2]">
-          <GoogleButton redirectTo={safeRedirect} />
-        </div>
+        <GoogleButton redirectTo={safeRedirect} />
 
         {EMAIL_AUTH_DISABLED ? (
           <div
             role="status"
-            className="rounded-lg border border-[#E6E3D8] bg-[#F8F6EF] px-3.5 py-3 font-['Space_Grotesk'] text-[11.5px] leading-[18px] text-[#666862]"
+            className="border-l-2 border-[#C6C3B6] pl-4 font-['Space_Grotesk'] text-[13px] leading-5 text-[#525552]"
           >
             <p className="font-semibold text-[#1B1C18]">Continue with Google to get started</p>
-            <p className="mt-0.5 text-[#747878]">
+            <p className="mt-0.5 text-[#525552]">
               Email registration is temporarily paused. Sign in with Google instead.
             </p>
           </div>
@@ -178,6 +176,7 @@ function SignUpContent() {
                       id="password"
                       name="password"
                       type={showPassword ? "text" : "password"}
+                      className="pr-12"
                       label="Password"
                       placeholder="Create a strong password"
                       autoComplete="new-password"
@@ -192,7 +191,7 @@ function SignUpContent() {
                       onClick={() => setShowPassword((current) => !current)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       aria-pressed={showPassword}
-                      className="absolute right-2 top-[36px] inline-flex h-8 w-8 items-center justify-center rounded-md text-[#85877F] transition-colors hover:bg-[#F2F0EA] hover:text-[#51496A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A995D7]"
+                      className="absolute right-2 top-[36px] inline-flex h-8 w-8 items-center justify-center rounded-md text-[#5F6360] transition-colors hover:bg-[#F2F0EA] hover:text-[#51496A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A995D7]"
                     >
                       <VisibilityIcon visible={showPassword} />
                     </button>
@@ -225,7 +224,7 @@ function SignUpContent() {
                         <li
                           key={item.key}
                           className={`flex items-center gap-1.5 transition-colors ${
-                            item.met ? "font-medium text-[#39855D]" : "text-[#85877F]"
+                            item.met ? "font-medium text-[#39855D]" : "text-[#5F6360]"
                           }`}
                         >
                           <span aria-hidden="true">{item.met ? "✓" : "○"}</span>
@@ -255,7 +254,7 @@ function SignUpContent() {
           </>
         )}
 
-        <p className="text-center font-['Space_Grotesk'] text-[10px] leading-[17px] text-[#85877F]">
+        <p className="text-center font-['Space_Grotesk'] text-[10px] leading-[17px] text-[#5F6360]">
           By continuing, you agree to our{" "}
           <Link href="/terms" className="font-medium text-[#51496A] underline underline-offset-2 hover:text-[#7852D6]">
             Terms of Service
@@ -267,8 +266,8 @@ function SignUpContent() {
         </p>
       </div>
 
-      <div className="mt-6 border-t border-[#E9E8E1] pt-4 sm:mt-7 sm:pt-5">
-        <p className="text-center font-['Space_Grotesk'] text-[12px] leading-5 text-[#747878] sm:text-[13px]">
+      <div className="mt-7 sm:mt-8">
+        <p className="text-center font-['Space_Grotesk'] text-[12px] leading-5 text-[#525552] sm:text-[13px]">
           Already have a Foolioo account?{" "}
           <Link
             href={safeRedirect ? `/sign-in?redirect=${encodeURIComponent(safeRedirect)}` : "/sign-in"}
@@ -278,13 +277,13 @@ function SignUpContent() {
           </Link>
         </p>
       </div>
-    </main>
+    </div>
   );
 }
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[300px] items-center justify-center font-['Space_Grotesk'] text-[13px] text-[#747878]">Loading…</div>}>
+    <Suspense fallback={<div role="status" className="flex min-h-[300px] items-center justify-center font-['Space_Grotesk'] text-[13px] text-[#525552]">Loading…</div>}>
       <SignUpContent />
     </Suspense>
   );

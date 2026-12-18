@@ -39,9 +39,9 @@ export const VoiceAgent = () => {
   };
 
   return (
-    <section className="w-full bg-[#FBF9F2] py-20 md:py-28">
-      <div className="mx-auto w-full max-w-[1240px] px-6 md:px-10">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
+    <section className="w-full bg-[#FBF9F2] py-14 md:py-20">
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 md:px-10">
+        <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-14">
           {/* Right Column on Desktop: Interactive Flow & Guardrail Card */}
           <div className="order-2 overflow-hidden rounded-2xl border border-[#E3DFD3] bg-white shadow-[0_12px_36px_rgba(27,28,24,0.06)] lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9E8E1] bg-[#FAFAF8] px-5 py-4">
@@ -89,43 +89,30 @@ export const VoiceAgent = () => {
             <div className="flex flex-col gap-3.5 p-5 sm:p-6">
               {STEPS.map((step) => {
                 const isSelected = activeStep === step.id;
-                const isGuardrail = step.id === 3;
                 return (
                   <div
                     key={step.id}
                     className={`rounded-xl border p-4 transition-all ${
                       isSelected
                         ? "border-[#FD7032] bg-[#FFF8F4] shadow-xs"
-                        : isGuardrail
-                          ? "border-[#F59E0B]/45 bg-[#FEF3C7]/45"
-                          : "border-[#E9E8E1] bg-[#FCFBF8]"
+                        : "border-[#E9E8E1] bg-[#FCFBF8]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`font-['Space_Grotesk'] text-[11.5px] font-bold ${
-                          isGuardrail ? "text-[#78350F]" : "text-[#1B1C18]"
-                        }`}
-                      >
-                        {isGuardrail ? `🛡️ ${step.heading}` : step.heading}
+                      <span className="font-['Space_Grotesk'] text-[11.5px] font-bold text-[#1B1C18]">
+                        {step.heading}
                       </span>
                       <span
                         className={`rounded px-2 py-0.5 font-['Space_Grotesk'] text-[10.5px] font-semibold tabular-nums ${
-                          isGuardrail
-                            ? "bg-[#FDE68A] text-[#78350F]"
-                            : step.id === 2
-                              ? "bg-[#E3FCEF] text-[#166534]"
-                              : "bg-[#E9E8E1] text-[#2D2F2B]"
+                          step.id === 2
+                            ? "bg-[#E3FCEF] text-[#166534]"
+                            : "bg-[#E9E8E1] text-[#2D2F2B]"
                         }`}
                       >
                         {step.badge}
                       </span>
                     </div>
-                    <p
-                      className={`mt-1.5 font-['Space_Grotesk'] text-[12.5px] leading-[19px] ${
-                        isGuardrail ? "text-[#92400E]" : "text-[#525552]"
-                      }`}
-                    >
+                    <p className="mt-1.5 font-['Space_Grotesk'] text-[12.5px] leading-[19px] text-[#525552]">
                       {step.body}
                     </p>
                     {isSelected && (
@@ -172,18 +159,11 @@ export const VoiceAgent = () => {
               RULE-GUIDED AGENTS
             </span>
 
-            <h2 className="mt-4">
-              <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[44px]">
-                The voice agent that
-              </span>
-              <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[44px]">
-                follows your rules.{" "}
-                <span className="italic">Every time.</span>
-              </span>
+            <h2 className="mt-4 text-balance font-['Newsreader'] text-[36px] leading-[1.08] tracking-tight sm:text-[46px]">
+              Your script,{" "}<em>your boundaries.</em>
             </h2>
-
-            <p className="mt-5 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-[24px] tracking-[0.1px] text-[#525552]">
-              No made-up answers or off-script promises. Set clear steps and boundaries so every call follows your exact rules from hello to booking.
+            <p className="mt-5 max-w-[52ch] text-[15px] leading-6 text-[#525552]">
+              Give the agent approved answers and decide when it should stop, ask a question or hand the call to a person.
             </p>
 
             <div className="mt-7 flex flex-col gap-3.5">
