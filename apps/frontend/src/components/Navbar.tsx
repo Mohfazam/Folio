@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/supabase/auth";
 import { User } from "@supabase/supabase-js";
 
 const Navbar = () => {
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -24,10 +25,27 @@ const Navbar = () => {
   ];
 
   const navItem =
-    "whitespace-nowrap rounded-sm font-['Space_Grotesk'] text-[13px] font-medium leading-[18px] tracking-[0.1px] text-[#4A4843] transition-colors duration-200 hover:text-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-4 focus-visible:ring-offset-[#FBF9F2]";
+    "whitespace-nowrap rounded-sm font-['Space_Grotesk'] text-[13px] font-medium leading-[18px] tracking-[0.1px] text-[#4A4843] transition-colors duration-200 hover:text-[#1B1C18] hover:underline hover:decoration-[#FD7032] hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-4 focus-visible:ring-offset-[#FBF9F2]";
 
   const primaryButton =
     "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[12px] font-semibold tracking-[0.1px] text-white shadow-[0_3px_10px_rgba(27,28,24,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#34352F] hover:shadow-[0_5px_16px_rgba(27,28,24,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]";
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuToggle.current?.focus();
+    };
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const close = () => setMenuOpen(false);
+    document.addEventListener("keydown", closeOnEscape);
+    wide.addEventListener("change", close);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      wide.removeEventListener("change", close);
+    };
+  }, [menuOpen]);
 
   const handleNavClick = () => {
     setMenuOpen(false);
@@ -86,7 +104,7 @@ const Navbar = () => {
       <nav
         aria-label="Primary navigation"
         className={`mx-auto flex w-full max-w-[1280px] items-center justify-between px-5 transition-[height] duration-200 sm:px-7 md:px-10 ${
-          scrolled ? "h-[66px]" : "h-[76px]"
+          scrolled ? "h-16" : "h-16 lg:h-[72px]"
         }`}
       >
         {/* Brand and Desktop Navigation */}
@@ -107,7 +125,7 @@ const Navbar = () => {
               className="h-[34px] w-[29px] object-contain transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-[1.04]"
             />
 
-            <span className="relative -mt-0.5 inline-flex items-baseline font-['Newsreader'] text-[31px] font-medium italic leading-none tracking-[-1.55px] text-[#24231F] transition-colors duration-200 group-hover:text-[#FD7032]">
+            <span className="relative -mt-0.5 inline-flex items-baseline font-['Newsreader'] text-[31px] font-medium italic leading-none tracking-[-1.55px] text-[#24231F] transition-colors duration-200 group-hover:text-[#1B1C18] hover:underline hover:decoration-[#FD7032] hover:underline-offset-4">
               foolioo
               <span className="ml-[1px] not-italic text-[#FD7032]">.</span>
             </span>
@@ -133,7 +151,7 @@ const Navbar = () => {
 
           {!isLoading && user && (
             <Link href="/live-demo" className={navItem}>
-              Do a Trial Call
+              Try a call
             </Link>
           )}
 
@@ -148,7 +166,7 @@ const Navbar = () => {
               </Link>
             ) : (
               <Link href="/live-demo" target="_self" className={primaryButton}>
-                Do a Trial Call
+                Try a call
                 <span aria-hidden="true" className="ml-2 text-[15px] leading-none">
                   →
                 </span>
@@ -159,6 +177,7 @@ const Navbar = () => {
         {/* Mobile Menu Toggle */}
         <button
           type="button"
+          ref={menuToggle}
           aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
@@ -204,7 +223,7 @@ const Navbar = () => {
       {menuOpen && (
         <div
           id="mobile-navigation"
-          className="absolute left-0 top-full w-full border-t border-[#EAE6DC] bg-[#FBF9F2]/[0.98] px-6 py-6 shadow-[0_16px_35px_rgba(34,30,20,0.09)] backdrop-blur-xl md:px-10 lg:hidden"
+          className="absolute left-0 top-full max-h-[calc(100dvh-64px)] w-full overflow-y-auto border-t border-[#EAE6DC] bg-[#FBF9F2]/[0.98] px-6 py-6 shadow-[0_16px_35px_rgba(34,30,20,0.09)] backdrop-blur-xl md:px-10 lg:hidden"
         >
           <div className="flex flex-col gap-5">
             {navLinks.map((item) => (
@@ -244,7 +263,7 @@ const Navbar = () => {
                 onClick={handleNavClick}
                 className={`${navItem} text-left text-[14px]`}
               >
-                Do a Trial Call
+                Try a call
               </Link>
             )}
 
@@ -264,7 +283,7 @@ const Navbar = () => {
                   onClick={handleNavClick}
                   className={`${primaryButton} w-full`}
                 >
-                  Do a Trial Call
+                  Try a call
                   <span aria-hidden="true" className="ml-2 text-[15px] leading-none">
                     →
                   </span>

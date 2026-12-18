@@ -130,9 +130,9 @@ export const OutboundCalls = ({ isLoggedIn = false }: { isLoggedIn?: boolean }) 
   const pct = Math.round((currentDialed / activePreset.total) * 100);
 
   return (
-    <section className="w-full scroll-mt-20 bg-[#FBF9F2] py-20 md:py-28">
-      <div className="mx-auto w-full max-w-[1240px] px-6 md:px-10">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
+    <section className="w-full scroll-mt-20 bg-[#FBF9F2] py-14 md:py-20">
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 md:px-10">
+        <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-14">
           {/* Left Column (7 cols): Interactive Outbound Dialer Card */}
           <div className="order-2 overflow-hidden rounded-2xl border border-[#E3DFD3] bg-white shadow-[0_12px_36px_rgba(27,28,24,0.06)] lg:order-1 lg:col-span-7">
             {/* Header + Campaign Switcher */}
@@ -221,17 +221,17 @@ export const OutboundCalls = ({ isLoggedIn = false }: { isLoggedIn?: boolean }) 
               {activePreset.rows.map((row) => (
                 <div
                   key={row.phone}
-                  className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-[#FAFAF8]"
+                  className="flex flex-col items-start justify-between gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-center sm:px-5 hover:bg-[#FAFAF8]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E3DFD3] bg-[#F5F3EC] font-['Space_Grotesk'] text-[11px] font-bold text-[#1B1C18]">
                       {row.initials}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate font-['Space_Grotesk'] text-[13px] font-bold text-[#1B1C18] tabular-nums">
+                      <p className="break-words font-['Space_Grotesk'] text-[13px] font-bold text-[#1B1C18] tabular-nums">
                         {row.name} • {row.phone}
                       </p>
-                      <p className="truncate font-['Space_Grotesk'] text-[11.5px] text-[#525552]">
+                      <p className="break-words font-['Space_Grotesk'] text-[11.5px] text-[#525552]">
                         {row.company} • {row.detail}
                       </p>
                     </div>
@@ -277,18 +277,11 @@ export const OutboundCalls = ({ isLoggedIn = false }: { isLoggedIn?: boolean }) 
               OUTBOUND CAMPAIGNS
             </span>
 
-            <h2 className="mt-4">
-              <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[44px]">
-                Foolioo runs your outbound
-              </span>
-              <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[44px]">
-                calls{" "}
-                <span className="italic">that sound natural.</span>
-              </span>
+            <h2 className="mt-4 text-balance font-['Newsreader'] text-[36px] leading-[1.08] tracking-tight sm:text-[46px]">
+              Reach leads{" "}<em>while they’re interested.</em>
             </h2>
-
-            <p className="mt-5 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-[24px] tracking-[0.1px] text-[#525552]">
-              Upload your contact list and set your call rules. Foolioo calls each lead automatically, answers questions, handles objections, and books meetings on your calendar.
+            <p className="mt-5 max-w-[52ch] text-[15px] leading-6 text-[#525552]">
+              Upload a list, set calling hours and choose when to retry. Foolioo calls each lead and records the outcome for your team.
             </p>
 
             <div className="mt-7 flex flex-col gap-3.5">
@@ -313,7 +306,7 @@ export const OutboundCalls = ({ isLoggedIn = false }: { isLoggedIn?: boolean }) 
                 href={isLoggedIn ? "/dashboard/campaigns" : "/live-demo"}
                 className="group inline-flex items-center gap-2 rounded-lg bg-[#1B1C18] px-5 py-3 font-['Space_Grotesk'] text-[13px] font-semibold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FD7032] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2"
               >
-                <span>{isLoggedIn ? "Open Campaigns" : "Do a Trial Call"}</span>
+                <span>{isLoggedIn ? "Open Campaigns" : "Try a call"}</span>
                 <span
                   aria-hidden="true"
                   className="transition-transform duration-200 group-hover:translate-x-1"

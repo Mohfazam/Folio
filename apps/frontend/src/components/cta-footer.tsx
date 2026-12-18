@@ -89,31 +89,13 @@ export const CtaFooter = () => {
 
   return (
     <section className="w-full bg-[#FBF9F2]">
-      {/* CTA Card Container */}
-      <div className="mx-auto w-full max-w-[1240px] px-6 py-20 md:px-10 md:py-28">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E9E8E1] bg-white p-8 text-center shadow-[0px_8px_30px_rgba(0,0,0,0.04)] md:p-16 lg:p-20">
-          {/* Corner decorative crosshair marks (+) */}
-          <span aria-hidden="true" className="absolute left-3.5 top-3.5 font-['Space_Grotesk'] text-[14px] text-[#A1A1AA]">+</span>
-          <span aria-hidden="true" className="absolute right-3.5 top-3.5 font-['Space_Grotesk'] text-[14px] text-[#A1A1AA]">+</span>
-          <span aria-hidden="true" className="absolute bottom-3.5 left-3.5 font-['Space_Grotesk'] text-[14px] text-[#A1A1AA]">+</span>
-          <span aria-hidden="true" className="absolute bottom-3.5 right-3.5 font-['Space_Grotesk'] text-[14px] text-[#A1A1AA]">+</span>
-
-          <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[1.5px] text-[#525552]">
-            GET STARTED TODAY
-          </span>
-
-          <h2 className="mx-auto mt-4 max-w-[720px]">
-            <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[46px] md:text-[54px]">
-              Outbound calls that move work
-            </span>
-            <span className="block text-[36px] leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[46px] md:text-[54px]">
-              <span className="font-['Newsreader'] font-normal italic">forward.</span>{" "}
-              <span className="font-['Space_Grotesk'] font-medium">Start in minutes.</span>
-            </span>
+      <div className="mx-auto w-full max-w-[1280px] px-5 pb-16 sm:px-8 md:px-10 md:pb-20">
+        <div className="rounded-2xl border border-[#E9D6BF] bg-linear-to-br from-[#FFF9EE] via-[#FFECD9] to-[#FFD3B9] px-5 py-12 text-center md:py-16">
+          <h2 className="mx-auto max-w-[720px] text-balance font-['Newsreader'] text-[36px] leading-[1.1] tracking-tight sm:text-[52px]">
+            Hear Foolioo <em>on your phone.</em>
           </h2>
-
-          <p className="mx-auto mt-5 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-[24px] text-[#525552]">
-            Start your first outbound calling campaign in minutes with clear scripts, quality checks, and instant CRM updates.
+          <p className="mx-auto mt-4 max-w-[54ch] text-[15px] leading-6 text-[#45473F]">
+            Try a call before you build your first campaign.
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -141,7 +123,7 @@ export const CtaFooter = () => {
               href="/live-demo"
               className="flex h-11 w-full items-center justify-center rounded-md border border-[#E9E8E1] bg-[#F5F3EC] px-6 font-['Space_Grotesk'] text-[13px] font-semibold text-[#1B1C18] transition-colors duration-200 hover:bg-[#E9E8E1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 sm:w-auto"
             >
-              Do a Trial Call
+              Try a call
             </Link>
           </div>
 
