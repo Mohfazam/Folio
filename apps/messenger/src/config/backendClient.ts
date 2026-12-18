@@ -19,6 +19,33 @@ function backendHeaders(json = false): Record<string, string> {
  * All database and credit operations are forwarded to backend internal endpoints.
  */
 export const backendApi = {
+  async reserveWhatsApp(record: Record<string, unknown>): Promise<string | null> {
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/reserve`, { method: "POST", headers: backendHeaders(true), body: JSON.stringify(record), signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error("WhatsApp reservation outcome unknown");
+    const data = await res.json();
+    if (data.messageId !== null && typeof data.messageId !== "string") throw new Error("Invalid reservation response");
+    return data.messageId;
+  },
+  async settleWhatsApp(record: Record<string, unknown>): Promise<void> {
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/settle`, { method: "POST", headers: backendHeaders(true), body: JSON.stringify(record), signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error("WhatsApp settlement unconfirmed; do not resend");
+  },
+  async isWhatsAppWindowOpen(clientId: string, phone: string): Promise<boolean> {
+    const query = new URLSearchParams({ clientId, phone });
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/window?${query}`, { headers: backendHeaders(), signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error("Customer window verification unavailable");
+    const data = await res.json();
+    if (typeof data.open !== "boolean") throw new Error("Invalid customer window response");
+    return data.open;
+  },
+
+  async recordWhatsAppEvent(event: Record<string, unknown>): Promise<void> {
+    const res = await fetch(`${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/whatsapp/event`, {
+      method: "POST", headers: backendHeaders(true), body: JSON.stringify(event), signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`WhatsApp event persistence failed: ${res.status}`);
+  },
+
   async checkOptOut(clientId: string, phoneNumber: string, channel = "sms"): Promise<boolean> {
     const url = `${env.backendUrl.replace(/\/+$/, "")}/api/internal/messenger/opt-out/check?clientId=${encodeURIComponent(clientId)}&phoneNumber=${encodeURIComponent(phoneNumber)}&channel=${encodeURIComponent(channel)}`;
     try {
@@ -53,8 +80,9 @@ export const backendApi = {
         throw new Error(`Backend credit check returned ${res.status}: ${errorBody.slice(0, 200)}`);
       }
       const data: BackendApiResponse = await res.json();
+      if (typeof data.allowed !== "boolean" || typeof data.creditsRemaining !== "number" || !Number.isFinite(data.creditsRemaining)) throw new Error("Invalid credit check response");
       return {
-        allowed: Boolean(data.allowed),
+        allowed: data.allowed,
         creditsRemaining: typeof data.creditsRemaining === "number" ? data.creditsRemaining : 0,
       };
     } catch (err: unknown) {

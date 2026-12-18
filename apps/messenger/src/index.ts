@@ -1,13 +1,15 @@
 import express from "express";
 import cors from "cors";
 import { env } from "./config/env.js";
-import { messengerRouter } from "./routes/messengerRoutes.js";
+import { whatsappRouter } from "./routes/whatsappRoutes.js";
 import { getMessengerMetricsSnapshot, messengerMetricsMiddleware } from "./monitoring/runtimeMetrics.js";
 
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ verify: (req, _res, buf) => {
+  (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+} }));
 app.use(express.urlencoded({ extended: true }));
 app.use(messengerMetricsMiddleware);
 
@@ -29,12 +31,14 @@ app.get("/metrics", (req, res) => {
   return res.json({ ok: true, ...getMessengerMetricsSnapshot() });
 });
 
-// Messenger API & Webhook routes
-app.use("/api/messenger", messengerRouter);
+// Messenger API & Webhook routes (WhatsApp-only)
+app.use("/api/messenger/whatsapp", whatsappRouter);
 
 const server = app.listen(env.port, "0.0.0.0", () => {
-  console.log(`[messenger] 🚀 Messenger service listening on port ${env.port}`);
-  console.log(`[messenger] 🤖 Gemini AI composer & Plivo SMS sender ready`);
+  console.log(`[messenger] 🚀 WhatsApp Messenger service listening on port ${env.port}`);
+  console.log(
+    `[messenger] 📱 WhatsApp=${env.whatsappEnabled ? "enabled" : "disabled"}`
+  );
 });
 
 // Graceful shutdown

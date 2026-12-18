@@ -53,7 +53,7 @@ describe("campaign prompt delivery guidance", () => {
       },
     });
 
-    assert.match(prompt, /Ask the recipient which supported language they prefer/);
+    assert.match(prompt, /Continue naturally in the active language and seamlessly match whatever language the caller speaks/);
     assert.match(prompt, /Appointment availability/);
     assert.doesNotMatch(prompt, /At the beginning of the call, ask the customer which language/);
   });

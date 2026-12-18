@@ -3,6 +3,12 @@ import { reportServiceError } from "../monitoring/runtimeMetrics.js";
 
 export interface PostCallMessengerPayload {
   callId: string;
+  smsEligible?: boolean;
+  whatsappEligible?: boolean;
+  whatsappConsent?: boolean;
+  campaignId?: string | null;
+  campaignMetadata?: unknown;
+  callbackTime?: string | null;
   clientId: string;
   contactId: string;
   contactName?: string | null;
@@ -64,6 +70,10 @@ function messengerHeaders(): Record<string, string> {
  * and send a contextual AI follow-up SMS.
  */
 export async function triggerPostCallMessage(payload: PostCallMessengerPayload): Promise<void> {
+  if (payload.whatsappEligible && payload.whatsappConsent && payload.campaignId && process.env.FEATURE_WHATSAPP_PREVIEW_ENABLED === "true" && payload.clientId === process.env.WHATSAPP_PREVIEW_CLIENT_ID) {
+    await dispatchWhatsAppFollowup(payload).catch(err => { console.error("[post-call WhatsApp] Dispatch unconfirmed", payload.callId, err); });
+  }
+  if (payload.smsEligible === false || process.env.FEATURE_SMS_ENABLED !== "true") return;
   const targetUrl = messengerUrl("/api/messenger/post-call");
   try {
     const res = await fetch(targetUrl, {
@@ -135,4 +145,23 @@ export async function triggerCampaignSms(payload: CampaignSmsDispatchPayload): P
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return { ok: res.ok, statusCode: res.status, data };
+}
+
+// Campaign metadata explicitly selects an approved template and ordered fields.
+async function dispatchWhatsAppFollowup(payload: PostCallMessengerPayload): Promise<void> {
+  const metadata = payload.campaignMetadata as { whatsappFollowup?: { enabled?: boolean; templateName?: string; languageCode?: string; fields?: string[] } } | null;
+  const rule = metadata?.whatsappFollowup;
+  if (!rule || rule.enabled !== true || typeof rule.templateName !== "string" || typeof rule.languageCode !== "string" || !Array.isArray(rule.fields) || rule.fields.length > 30) return;
+  if (!payload.infoRequested && !payload.callbackTime) return;
+  const fields: Record<string, string | null | undefined> = { contactName: payload.contactName, requestedInfo: payload.requestedInfo, callbackTime: payload.callbackTime, businessName: payload.businessName, defaultLink: payload.fallbackLink };
+  const values = rule.fields.map(key => Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : undefined);
+  if (values.some(v => typeof v !== "string" || !v.trim() || v.length > 1024)) return;
+  const response = await fetch(messengerUrl("/api/messenger/whatsapp/templates"), { headers: messengerHeaders(), signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error("Approved templates unavailable");
+  const data = await response.json() as { templates?: Array<{ name: string; language: string; body: string; parameterCount: number }> };
+  const template = data.templates?.find(t => t.name === rule.templateName && t.language === rule.languageCode && t.parameterCount === values.length);
+  if (!template) return;
+  const body = template.body.replace(/\{\{(\d+)\}\}/g, (_, index) => values[Number(index)-1] ?? "");
+  const result = await fetch(messengerUrl("/api/messenger/whatsapp/send"), { method: "POST", headers: messengerHeaders(), signal: AbortSignal.timeout(30000), body: JSON.stringify({ clientId: payload.clientId, contactId: payload.contactId, callId: payload.callId, phoneNumber: payload.phoneNumber, templateName: template.name, languageCode: template.language, body, type: "post_call_followup", metadata: { campaignId: payload.campaignId, automatedCallFollowup: true, consentSource: "explicit_call_request" }, components: values.length ? [{ type: "body", parameters: values.map(text => ({ type: "text", text })) }] : [] }) });
+  if (!result.ok) throw new Error(`WhatsApp follow-up not accepted: ${result.status}`);
 }

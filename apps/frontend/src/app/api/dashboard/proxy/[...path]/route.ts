@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDashboardAuthContext } from "@/lib/auth/dashboard-request";
+import { whatsappPreviewEnabled } from "@/lib/config/messaging";
 import { sanitizeUserError } from "@/lib/utils/sanitize-error";
 
 const ALLOWED_GET_PREFIXES = [
@@ -33,7 +34,8 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await context.params;
-  if (!isAllowedPath(path)) {
+  const isWhatsApp = path.length === 2 && path[0] === "messages" && path[1] === "whatsapp";
+  if (!(isWhatsApp ? whatsappPreviewEnabled : isAllowedPath(path))) {
     return NextResponse.json(
       { ok: false, error: "Requested endpoint is not allowed." },
       { status: 403 },
@@ -55,7 +57,9 @@ export async function GET(
   ).replace(/\/+$/, "");
 
   const targetPath = `/api/${path.join("/")}`;
-  const query = request.nextUrl.search;
+  const params = new URLSearchParams(request.nextUrl.search);
+  if (isWhatsApp) params.set("channel", "whatsapp");
+  const query = params.size ? `?${params.toString()}` : "";
   const url = `${baseUrl}${targetPath}${query}`;
 
   let lastStatus = 500;

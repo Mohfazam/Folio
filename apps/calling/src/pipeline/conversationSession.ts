@@ -107,6 +107,8 @@ export function createConversationSession(
   let sttReconnectTimer: NodeJS.Timeout | null = null;
   let pendingSttFailure: { message: string; session?: SttSession } | null = null;
   let sttConnectedOnce = false;
+  const CALL_CONNECT_BARGE_IN_GRACE_MS = 2600;
+  const POST_TTS_ECHO_TAIL_MS = 250;
   let greetingStarted = false;
   let greetingDelivered = false;
   const stageFlags = {
@@ -118,20 +120,19 @@ export function createConversationSession(
   };
 
   function isCarrierAnnouncement(text: string): boolean {
-    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|recorded for quality|press \d+ to)\b/i.test(text);
+    return /\b(this call (?:is|may be) (?:now )?being recorded|call is being recorded|now being recorded|record this call|recorded for quality|recording|press \d+ to)\b/i.test(text);
   }
   let consecutiveModelFailures = 0;
   let currentLanguage = normalizeLanguageCode(options?.language ?? options?.sessionState?.language);
   const speaker = options?.speaker ?? options?.sessionState?.voiceId ?? "priya";
 
-  // Speech pace. The configured rate is scaled by TTS_PACE_SCALE (default 0.95) because the
-  // default Bulbul pace sounded rushed on phone audio. Set TTS_PACE_SCALE=1 to disable.
+  // Speech pace. Defaults to 1.15 for a crisp, energetic sales cadence (~155 WPM).
   const configuredRate = typeof options?.speechRate === "number"
-    ? Math.max(0.8, Math.min(1.2, options.speechRate))
-    : options?.sessionState?.speechRate ?? 1;
+    ? Math.max(0.8, Math.min(1.25, options.speechRate))
+    : options?.sessionState?.speechRate ?? 1.15;
   const paceScaleEnv = Number(process.env.TTS_PACE_SCALE);
-  const paceScale = Number.isFinite(paceScaleEnv) && paceScaleEnv > 0 ? paceScaleEnv : 0.95;
-  const speechRate = Math.max(0.75, Math.min(1.2, configuredRate * paceScale));
+  const paceScale = Number.isFinite(paceScaleEnv) && paceScaleEnv > 0 ? paceScaleEnv : 1.0;
+  const speechRate = Math.max(0.75, Math.min(1.25, configuredRate * paceScale));
 
   // Per-call audio pre-processor (stateful AGC). Set AUDIO_FILTER=off to bypass for A/B testing.
   const audioFilter = createAudioFilter();
@@ -139,7 +140,10 @@ export function createConversationSession(
 
   let silenceWatchdog: SilenceWatchdog | null = null;
   const conversationalEngine = new ConversationalEngine({
-    persona: options?.sessionState?.context?.business?.aiPersonaName || "Aarohi",
+    persona:
+      options?.sessionState?.context?.agentSettings?.agentName?.trim() ||
+      options?.sessionState?.context?.business?.aiPersonaName?.trim() ||
+      "Priya",
     businessName: options?.sessionState?.context?.business?.displayName || "Foolioo",
     language: currentLanguage,
   });
@@ -167,7 +171,7 @@ export function createConversationSession(
   }
 
   function isAgentSpeaking(): boolean {
-    return Date.now() < agentSpeakingUntil;
+    return Date.now() < agentSpeakingUntil + POST_TTS_ECHO_TAIL_MS;
   }
 
   function playAgentAudio(audio: Buffer): void {
@@ -375,7 +379,10 @@ export function createConversationSession(
       options?.greetingText?.trim() ||
       buildOpeningIntro({
         contactName: options?.sessionState?.contactName?.trim(),
-        persona: options?.sessionState?.context?.business?.aiPersonaName || "Aarohi",
+        persona:
+          options?.sessionState?.context?.agentSettings?.agentName?.trim() ||
+          options?.sessionState?.context?.business?.aiPersonaName?.trim() ||
+          "Priya",
         businessName: options?.sessionState?.context?.business?.displayName || "Foolioo",
         customGreeting: options?.greetingText,
         language: currentLanguage,
@@ -406,7 +413,7 @@ export function createConversationSession(
       conversationalEngine.markIntroCompleted();
       conversationalEngine.setLastAssistantReply(greetingText);
       const greetingDurationMs = Math.round((audio.length / 8000) * 1000);
-      silenceWatchdog?.pause(greetingDurationMs + 2000);
+      silenceWatchdog?.pause(greetingDurationMs + 4500);
       options?.sessionState?.recordGreetingPlayed(Math.round(performance.now() - sessionStartTime));
     } catch (err: any) {
       console.error(`${tag} Greeting error:`, err?.message ?? err);
@@ -544,18 +551,37 @@ export function createConversationSession(
       !languageLocked && isLanguageSwitchIntent(effectiveText)
         ? detectLanguageFromText(effectiveText)
         : null;
-    const activeLanguage = explicitSwitch || currentLanguage;
+    const implicitDetected =
+      !languageLocked && !stageFlags.language_confirmed
+        ? detectLanguageFromText(effectiveText) ||
+          (language ? normalizeLanguageCode(language) : null)
+        : null;
+    const activeLanguage = explicitSwitch || implicitDetected || currentLanguage;
+    if (!languageLocked && (explicitSwitch || implicitDetected)) {
+      stageFlags.language_confirmed = true;
+    }
 
     // Update session-wide language only when caller explicitly requests a switch
     const isLanguageSwitch = activeLanguage !== previousLanguage;
     if (isLanguageSwitch) {
       console.log(`${tag} 🌐 Explicit language switch: ${previousLanguage} → ${activeLanguage}`);
       currentLanguage = activeLanguage;
+      // Reconnect STT dynamically so Sarvam STT listens in the newly selected language (e.g. hi-IN)
+      try {
+        stt?.close();
+      } catch {}
+      stt = null;
+      sttConnecting = false;
+      void connectStt();
     }
 
     activeTurn = controller;
     console.log(`${tag} 🗣️ Caller: "${effectiveText}" (detected: ${activeLanguage})`);
-    lastUserEntry = pushHistory("user", effectiveText);
+    const llmTurnText = turnInterrupted
+      ? `[Caller interrupted your previous sentence — answer their question directly without repeating] ${effectiveText}`
+      : effectiveText;
+    turnInterrupted = false;
+    lastUserEntry = pushHistory("user", llmTurnText);
     options?.sessionState?.addUserTurn(trimmed, activeLanguage);
 
     const myUtterance: AgentUtterance = { text: "", audioBytes: 0, historyEntry: null };
@@ -883,8 +909,10 @@ export function createConversationSession(
           silenceWatchdog?.pause(2500);
           // Do not barge-in before the opening greeting has actually started playing
           if (!greetingDelivered) return;
+          // Ignore carrier announcements / early "Hello?" during initial 2.6s connect grace window
+          if (performance.now() - sessionStartTime < CALL_CONNECT_BARGE_IN_GRACE_MS) return;
           const trimmed = text?.trim();
-          if (!trimmed || isNoiseOrFiller(trimmed)) return;
+          if (!trimmed || isNoiseOrFiller(trimmed) || isCarrierAnnouncement(trimmed)) return;
           if (!turnInProgress && !isAgentSpeaking()) return;
 
           // Compare against what the agent is saying RIGHT NOW (current + recent speech), not just the
@@ -908,6 +936,11 @@ export function createConversationSession(
 
           if (isCarrierAnnouncement(finalTrimmed)) {
             console.log(`${tag} 🔇 Ignored carrier announcement: "${finalTrimmed}"`);
+            return;
+          }
+
+          if (performance.now() - sessionStartTime < CALL_CONNECT_BARGE_IN_GRACE_MS) {
+            console.log(`${tag} 🔇 Ignored audio during 2.2s call-connect grace window: "${finalTrimmed}"`);
             return;
           }
 

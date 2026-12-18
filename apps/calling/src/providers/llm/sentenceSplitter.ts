@@ -25,6 +25,11 @@ export class SentenceStreamSplitter {
     while (match && match.index !== undefined && match[1]) {
       const sentenceEnd = match.index + match[1].length;
       const sentence = this.buffer.slice(0, sentenceEnd).trim();
+      const wordCount = sentence.split(/\s+/).filter(Boolean).length;
+      // Avoid 1-word TTS pauses like "Haan." or "Sure." by buffering until >= 4 words
+      if (wordCount < 4) {
+        break;
+      }
       if (sentence) {
         this.dispatch(sentence);
       }
