@@ -112,7 +112,7 @@ export const TrustBar = () => {
         </div>
 
         {/* Dedicated Editorial Customer Quote */}
-        <div className="mx-auto mt-10 max-w-[880px] border-l-2 border-[#FD7032] pl-5 sm:pl-8">
+        <div className="mx-auto mt-10 max-w-[880px] rounded-2xl border border-[#E9D6BF] bg-linear-to-br from-[#FFF9EE] via-[#FFECD9] to-[#FFD3B9] px-6 py-6 sm:px-8 sm:py-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="max-w-[580px]">
               <p className="font-['Newsreader'] text-[23px] font-normal italic leading-[1.35] text-[#1B1C18]">

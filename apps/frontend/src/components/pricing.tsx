@@ -129,7 +129,7 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
         </div>
 
         {/* Interactive Call Volume Estimator */}
-        <div className="mx-auto mt-10 max-w-[780px] rounded-2xl border border-[#E3DFD3] bg-white p-5 shadow-[0_4px_20px_rgba(27,28,24,0.03)] sm:p-6">
+        <div className="mx-auto mt-10 max-w-[780px] rounded-2xl border border-[#E9D6BF] bg-linear-to-br from-[#FFF9EE] via-[#FFECD9] to-[#FFD3B9] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <label

@@ -910,7 +910,7 @@ export const TwoProducts = () => {
     const [activeTab, setActiveTab] = useState<"campaigns" | "agent">("campaigns");
 
     return (
-      <section id="products" className="w-full scroll-mt-20 bg-[#FBF9F2] border-y border-[#E3DFD3] bg-linear-to-b from-[#F3F0E7] to-[#FBF9F2] py-14 md:py-20">
+      <section id="products" className="w-full scroll-mt-20 bg-[#FBF9F2] border-y border-[#E3DFD3] py-14 md:py-20">
         <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 md:px-10">
           {/* Section header */}
           <div className="flex flex-col items-center text-center">

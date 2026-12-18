@@ -654,16 +654,18 @@ export const Hero = () => {
       className="mx-auto grid max-w-[1280px] gap-y-6 px-5 py-9 sm:px-8 sm:py-14 md:px-10 lg:grid-cols-2 lg:grid-rows-[auto_auto] lg:gap-x-12 lg:py-20 xl:py-20"
     >
       <div className="min-w-0 self-end">
-        <p className="mb-4 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#525552]">
-          <span aria-hidden="true" className="h-0.5 w-8 bg-[#FD7032]" />
-          AI voice agents
-        </p>
-        <h1 className="font-['Newsreader'] text-[clamp(2.25rem,11.2vw,4rem)] leading-[1.04] tracking-[-0.045em] lg:text-[clamp(3.4rem,5.5vw,4.75rem)]">
-          Call every lead.{" "}
-          <em className="block">Book meetings<span className="text-[#FD7032]">.</span></em>
+        <h1 className="text-[clamp(1.85rem,8.9vw,3.5rem)] leading-[1.06] tracking-[-0.035em] lg:text-[clamp(2.75rem,4.35vw,3.625rem)]">
+          <span className="block font-['Newsreader']">Enterprise communication</span>{" "}
+          <span className="block text-balance text-[0.83em] font-medium leading-[1.22]">automation across every</span>{" "}
+          <em className="block font-['Newsreader']">channel and workflow.</em>
         </h1>
-        <p className="mt-4 max-w-[48ch] text-[15px] leading-6 text-[#525552] sm:text-[17px] sm:leading-7">
-          Foolioo calls your leads in English, Hindi or Telugu, answers questions and books meetings. Set the rules for each call and follow up on WhatsApp.
+        <p className="mt-4 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-6 tracking-[0.1px] text-[#525552] md:text-[16px]">
+          Automate voice calls, WhatsApp, SMS, email, and tool workflows under
+          your exact rules, starting at{" "}
+          <span className="font-semibold text-[#1B1C18] tabular-nums">
+            ₹4.20/minute
+          </span>{" "}
+          (~77% less than an outsourced call center).
         </p>
       </div>
       <div className="min-w-0 self-center lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -718,9 +720,18 @@ export const Hero = () => {
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#525552]">
-          <a href="#pricing" className="font-semibold text-[#1B1C18] underline decoration-[#FD7032] underline-offset-4">From ₹4.20/minute</a>
-          {!isLoading && !user && <span>7-day free trial · No credit card required</span>}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 font-['Space_Grotesk'] text-[12px] font-normal text-[#525552]">
+          {!isLoading && !user && (
+            <>
+              <span>7-day free trial</span>
+              <span aria-hidden="true">•</span>
+              <span>No credit card required</span>
+              <span aria-hidden="true">•</span>
+            </>
+          )}
+          <span>99.95% Uptime</span>
+          <span aria-hidden="true">•</span>
+          <span>TRAI &amp; DPDP ready</span>
         </div>
       </div>
     </section>
