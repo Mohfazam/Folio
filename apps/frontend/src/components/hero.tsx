@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import recordings from "./hero-samples.json";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -35,7 +36,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "en",
     label: "English",
     badge: "English",
-    audioSrc: "/samples/hero-sample-call-eng.mp3",
+    audioSrc: recordings.en.src,
     defaultDurationSec: 49,
     agentTitle: "Sarah · Folio",
     callerSubtitle: "Rahul · Customer Support Automation",
@@ -174,7 +175,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "hi",
     label: "हिंदी",
     badge: "हिंदी",
-    audioSrc: "/samples/hero-sample-call-hin.mp3",
+    audioSrc: recordings.hi.src,
     defaultDurationSec: 47,
     agentTitle: "Priya · Data Science Course",
     callerSubtitle: "Rahul · Course Enquiry",
@@ -271,7 +272,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
   key: "te",
   label: "తెలుగు",
   badge: "తెలుగు",
-  audioSrc: "/samples/hero-sample-call-tel.mp3",
+  audioSrc: recordings.te.src,
   defaultDurationSec: 52.23,
   agentTitle: "Priya · Real Estate Advisor",
   callerSubtitle: "Rahul · Apartment Enquiry",
@@ -359,11 +360,9 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
 },
 };
 
+const INITIAL_LANGUAGE: LanguageKey = "hi";
 const LANGUAGE_ORDER: LanguageKey[] = ["en", "hi", "te"];
 
-const PEAK_COUNT = 96;
-const peakCache = new Map<string, number[]>();
-const waveformLoads = new Map<string, Promise<number[]>>();
 // Set false to compare the solid card without changing any other styling.
 const GLASS_CARD = true;
 const SPEEDS = [1, 1.25, 1.5];
@@ -383,59 +382,6 @@ function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number) {
     index = i;
   }
   return index;
-}
-
-function loadWaveform(src: string): Promise<number[]> {
-  const cached = peakCache.get(src);
-  if (cached) return Promise.resolve(cached);
-
-  const pending = waveformLoads.get(src);
-  if (pending) return pending;
-
-  const load = (async () => {
-    let context: AudioContext | undefined;
-    try {
-      const response = await fetch(src);
-      if (!response.ok) throw new Error("Audio unavailable");
-      const bytes = await response.arrayBuffer();
-      context = new AudioContext();
-      const buffer = await context.decodeAudioData(bytes);
-      const peaks = Array.from({ length: PEAK_COUNT }, (_, i) => {
-        const start = Math.floor(i * buffer.length / PEAK_COUNT);
-        const end = Math.floor((i + 1) * buffer.length / PEAK_COUNT);
-        let peak = 0;
-        for (let c = 0; c < buffer.numberOfChannels; c++) {
-          const channel = buffer.getChannelData(c);
-          for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(channel[j]));
-        }
-        return peak;
-      });
-      const max = Math.max(...peaks, 0.001);
-      const normalized = peaks.map(p => Math.max(0.035, Math.pow(p / max, 0.75)));
-      peakCache.set(src, normalized);
-      return normalized;
-    } finally {
-      if (context && context.state !== "closed") void context.close().catch(() => {});
-    }
-  })();
-
-  waveformLoads.set(src, load);
-  void load.catch(() => waveformLoads.delete(src));
-  return load;
-}
-
-function useWaveform(src: string) {
-  const [result, setResult] = useState<{ src: string; peaks: number[] | null; failed?: boolean } | null>(null);
-  useEffect(() => {
-    const cached = peakCache.get(src);
-    if (cached) { setResult({ src, peaks: cached }); return; }
-    let disposed = false;
-    void loadWaveform(src)
-      .then(peaks => { if (!disposed) setResult({ src, peaks }); })
-      .catch(() => { if (!disposed) setResult({ src, peaks: null, failed: true }); });
-    return () => { disposed = true; };
-  }, [src]);
-  return result?.src === src ? result : null;
 }
 
 function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: LanguageKey; onLanguageChange: (lang: LanguageKey) => void }) {
@@ -465,11 +411,6 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [volumeOpen]);
-  useEffect(() => {
-    for (const sample of Object.values(CALL_SAMPLES)) {
-      void loadWaveform(sample.audioSrc).catch(() => {});
-    }
-  }, []);
   function changeVolume(next: number) {
     const audio = audioRef.current;
     if (!audio) return;
@@ -517,7 +458,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
     }
     return grouped;
   }, [sample]);
-  const waveform = useWaveform(sample.audioSrc);
+  const peaks = recordings[selectedLang].peaks;
   const active = getTurnIndexAtTime(turns, elapsed);
   const progress = Math.min(1, Math.max(0, elapsed / duration));
   const agent = sample.agentTitle.split(" · ")[0];
@@ -564,7 +505,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77776e] focus-visible:ring-offset-2";
   return (
     <div className={`min-w-0 rounded-[20px] border border-[#dedbd1] p-5 font-['Space_Grotesk'] text-[#1B1C18] shadow-[0_12px_38px_rgba(27,28,24,0.06)] sm:p-7 ${GLASS_CARD ? "bg-white/55 backdrop-blur-md" : "bg-[#FFFEFA]"}`}>
-      <audio ref={audioRef} src={sample.audioSrc} preload="metadata" muted={muted}
+      <audio ref={audioRef} src={sample.audioSrc} preload="auto" muted={muted}
         onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDuration(d); e.currentTarget.playbackRate = speed; if (pendingSeek.current !== null) { seek(pendingSeek.current); pendingSeek.current = null; } }}
         onVolumeChange={e => { setMuted(e.currentTarget.muted); setVolume(e.currentTarget.volume); }}
         onPlay={() => { setPlaying(true); setEnded(false); setHasPlayed(true); }} onPause={() => setPlaying(false)}
@@ -586,7 +527,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
       </div>
       <div className="relative mt-3 h-[76px]">
         <svg viewBox="0 0 480 76" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
-          {waveform?.peaks ? waveform.peaks.map((peak, i) => <rect key={i} x={i * 5 + 1} y={38 - peak * 35} width="2.7" height={peak * 70} rx="1.35" fill={i / PEAK_COUNT < progress ? "#1B1C18" : "#b9b9b0"} />) : <line x1="0" y1="38" x2="480" y2="38" stroke="#c8c7bd" />}
+          {peaks.map((peak, i) => <rect key={i} x={i * 5 + 1} y={38 - peak * 35} width="2.7" height={peak * 70} rx="1.35" fill={i / peaks.length < progress ? "#1B1C18" : "#b9b9b0"} />)}
           {elapsed > 0 && <line x1={progress * 480} x2={progress * 480} y1="0" y2="76" stroke="#1B1C18" strokeWidth="1" />}
         </svg>
         <input type="range" min={0} max={duration} step={0.01} value={Math.min(elapsed, duration)} onChange={e => seek(Number(e.target.value))} aria-label="Seek recording" aria-valuetext={formatTimer(elapsed)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-100 focus-visible:accent-[#1B1C18]" />
@@ -610,7 +551,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
         </div>
       </div>
       <div className="mt-1 min-h-4 text-[11px] leading-4 text-[#686961]" role="status">
-        {error || (waveform?.failed ? "Waveform unavailable; playback controls remain available." : "")}
+        {error}
         {playing && !error && (muted || volume <= 0.15) && (
           <p>{muted ? "Recording is muted. Open the volume control to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
         )}
@@ -660,7 +601,16 @@ export const Hero = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [workEmail, setWorkEmail] = useState("");
-  const [selectedLang, setSelectedLang] = useState<LanguageKey>("hi");
+  const [selectedLang, setSelectedLang] = useState<LanguageKey>(INITIAL_LANGUAGE);
+  useEffect(() => {
+    // The visible player preloads Hindi. Warm the others once per hero mount.
+    for (const lang of LANGUAGE_ORDER) {
+      if (lang === INITIAL_LANGUAGE) continue;
+      void fetch(recordings[lang].src)
+        .then(response => response.ok ? response.arrayBuffer() : undefined)
+        .catch(() => { /* The player retries on selection. */ });
+    }
+  }, []);
   const supabase = useMemo(() => createClient(), []);
   useEffect(() => {
     let mounted = true;

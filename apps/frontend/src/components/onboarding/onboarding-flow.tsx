@@ -447,11 +447,11 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
             })}
           </div>
 
-          <div className="mt-4 flex min-h-[18px] items-center justify-between gap-3">
-            <p aria-live="polite" className="font-['Space_Grotesk'] text-[10px] text-[#96968F]">
+          <div className="mt-4 flex min-h-[18px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p aria-live="polite" className="font-['Space_Grotesk'] text-xs leading-5 text-[var(--text-secondary)]">
               {question.multi ? "Select all that apply." : "Select one option to continue."}
             </p>
-            {error && <span role="alert" className="text-right font-['Space_Grotesk'] text-[10px] text-[#A34E42]">{error}</span>}
+            {error && <span role="alert" className="text-right font-['Space_Grotesk'] text-xs leading-5 text-[#A34E42]">{error}</span>}
           </div>
 
           <div className="mt-4 flex items-center justify-between border-t border-[#EEECE5] pt-4">

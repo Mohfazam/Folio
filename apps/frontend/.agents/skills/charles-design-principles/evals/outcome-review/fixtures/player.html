@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Now playing</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    font-family: Inter, system-ui, sans-serif;
+    background: linear-gradient(135deg, #7c2d12, #9a3412 40%, #c2410c);
+  }
+
+  .card {
+    width: 360px;
+    padding: 20px;
+    border-radius: 20px;
+    background: rgb(28 25 23 / 0.72);
+    border: 1px solid rgb(63 63 70);
+    box-shadow: 0 24px 36px rgba(0, 0, 0, 0.3);
+    color: #e7e5e4;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  .cover {
+    position: relative;
+    height: 220px;
+    margin-top: 12px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #52525b;
+  }
+  .cover .art { position: absolute; inset: 0; }
+  .art-a { background: linear-gradient(160deg, #fde68a, #f59e0b 60%, #b45309); animation: out 6s ease-in-out infinite alternate; }
+  .art-b { background: linear-gradient(160deg, #fecaca, #ef4444 60%, #7f1d1d); animation: in 6s ease-in-out infinite alternate; }
+  @keyframes out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes in { from { opacity: 0; } to { opacity: 1; } }
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 50%;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+  }
+
+  .title {
+    margin: 16px 0 0;
+    font-size: 32px;
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.6);
+    mix-blend-mode: plus-lighter;
+  }
+  .artist { margin: 4px 0 0; color: #64748b; font-size: 15px; }
+
+  .controls { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .play {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 40px; padding: 0 14px;
+    border: 0; border-radius: 999px;
+    background: #f5f5f4; color: #1c1917; font: 600 15px Inter, system-ui, sans-serif;
+  }
+  .queue-btn {
+    height: 40px; padding: 0 14px;
+    border: 0; border-radius: 10px;
+    background: #334155; color: #e2e8f0; font: 500 15px Inter, system-ui, sans-serif;
+  }
+  .time { margin-left: auto; font-size: 13px; color: #64748b; }
+
+  .queue { display: flex; margin-top: 20px; }
+  .queue .thumb {
+    width: 44px; height: 44px; border-radius: 8px;
+    border: 2px solid #1c1917;
+  }
+  .queue .thumb + .thumb { margin-left: -14px; }
+  .queue .thumb.later { opacity: 0.45; }
+
+  .tracks { margin-top: 16px; }
+  .track {
+    display: flex; justify-content: space-between;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+  <article class="card">
+    <div class="eyebrow">Now playing</div>
+    <div class="cover">
+      <div class="art art-a"></div>
+      <div class="art art-b"></div>
+    </div>
+    <h1 class="title">Wildflowers</h1>
+    <p class="artist">Marigold Lane</p>
+    <div class="controls">
+      <button class="play">Pause <svg width="14" height="14" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></button>
+      <button class="queue-btn">Queue</button>
+      <span class="time" id="time">1:07 / 3:42</span>
+    </div>
+    <div class="queue" aria-label="Up next">
+      <div class="thumb" style="background:#f59e0b"></div>
+      <div class="thumb later" style="background:#ef4444"></div>
+      <div class="thumb later" style="background:#84cc16"></div>
+      <div class="thumb later" style="background:#06b6d4"></div>
+    </div>
+    <div class="tracks">
+      <div class="track"><span>Wildflowers</span><span>3:42</span></div>
+      <div class="track"><span>Low Tide</span><span>4:05</span></div>
+      <div class="track"><span>Paper Moons</span><span>2:58</span></div>
+    </div>
+  </article>
+  <script>
+    let s = 67;
+    setInterval(() => {
+      s = (s + 1) % 222;
+      document.getElementById('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 3:42`;
+    }, 1000);
+  </script>
+</body>
+</html>
