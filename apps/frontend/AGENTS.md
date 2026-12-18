@@ -11,6 +11,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Foolioo frontend workflow
 
+For the design overhaul, read [the handoff](docs/design/HANDOFF.md) and [design guidance](DESIGN.md) first. Compare them with the current branch, git status and recent commits. Use the latest user decisions and verified repository state when they differ. Update the handoff in each subsequent design patch with changes, reversals, checks, open issues and the next phase.
+
 Scope this guidance to apps/frontend. Keep service contracts, auth, billing and call behaviour unchanged during design work. Flag cross-service dependencies separately.
 
 Before UI work, read DESIGN.md and inspect the route, feature and shared components. Check src/app/globals.css and feature styles before adding tokens. Reuse existing controls and hooks. For UI changes, read the relevant .agents/skills/<name>/SKILL.md and its required references.

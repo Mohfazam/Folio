@@ -6,7 +6,7 @@ Help an operator answer three questions quickly. What happened on the call? What
 
 Use src/app/globals.css as the source of truth. Reuse surface-canvas (#FBF9F2), surface-elevated (#FFFFFF), surface-subtle (#F5F3EC) and border-hairline (#E9E8E1). Use text-primary (#1B1C18), text-secondary (#525552) and text-muted (#5F6360) according to hierarchy. Reserve brand-accent (#FD7032) for emphasis. Check contrast before pairing it with text. Prefer dark labels on orange. Never rely on colour alone for status.
 
-Use Space Grotesk for controls and data. Keep Newsreader for selective editorial emphasis on marketing pages. Use tabular numerals for durations, credits and counts. Match nearby spacing and type scales before introducing a new value.
+Use Space Grotesk for controls and data. Use Newsreader for editorial emphasis on marketing pages and for selected workspace headings, following the restored onboarding. Use tabular numerals for durations, credits and counts. Match nearby spacing and type scales before introducing a new value.
 
 ## Product surfaces
 
@@ -44,3 +44,11 @@ Use src/app/globals.css for values and src/components/ui for shared React behavi
 - Use fo-field, fo-label and fo-control on specialised controls that need their own behaviour. Keep native textarea resizing available vertically. Use fo-error for short actionable messages.
 - Keep decorative borders separate from interactive field edges. Use the focus token on light surfaces. Test focus against the actual surface before adopting it on dark backgrounds.
 - Use existing layout utilities for responsive widths. Do not blanket-style every input or button in the app. Review dense workspace controls in context before migrating them.
+
+## Design direction after Phase 3.1
+
+Keep the landing page cream (#FBF9F2) with orange accents. Reserve the peach gradient for the pricing estimator and final phone CTA. Avoid full-width dividers between sections. Keep existing copy unless the user requests edits.
+
+For the dashboard, use [the restored onboarding](src/components/onboarding/onboarding-flow.tsx) as the visual reference. Its warm surfaces, Newsreader headings, Space Grotesk labels, lavender selections and rounded choices are intentional. Sample values include #B8A8D8 for selected borders, #F5F1FA for selected surfaces and #7852D6 for accents. Check contrast in context. Preserve data density. Use blur behind actual dialogs only. Keep changes scoped so dashboard work cannot restyle onboarding, authentication or marketing.
+
+See [the project handoff](docs/design/HANDOFF.md) for the implementation history, rejected directions and review workflow.
