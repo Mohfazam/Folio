@@ -42,8 +42,8 @@ function ResetPasswordContent() {
 
   return (
     <>
-      <h1 className="font-['Newsreader'] text-[32px] font-normal text-[#1B1C18]">Set new password</h1>
-      <p className="mt-2 font-['Space_Grotesk'] text-[13px] text-[#747878]">Enter the 6-digit code sent to your email.</p>
+      <h1 className="font-['Newsreader'] text-[38px] font-normal leading-[1.08] tracking-tight text-[#1B1C18]">Set new password</h1>
+      <p className="mt-2 font-['Space_Grotesk'] text-[13px] text-[#525552]">Enter the 6-digit code sent to your email.</p>
       <form action={formAction} className="mt-8 flex flex-col gap-4">
         <Input
           name="email"
@@ -70,7 +70,7 @@ function ResetPasswordContent() {
         <Button type="submit" loading={isPending} disabled={otp.length !== 6}>Update password</Button>
       </form>
       <div className="mt-4 flex justify-between font-['Space_Grotesk'] text-[12px]">
-        <span className="text-[#747878]">Didn't get the code?</span>
+        <span className="text-[#525552]">Didn&apos;t get the code?</span>
         <button
           type="button"
           onClick={handleResend}
@@ -81,7 +81,7 @@ function ResetPasswordContent() {
         </button>
       </div>
       <p className="mt-6 text-center text-[13px]">
-        <Link href="/sign-in" className="text-[#747878] hover:text-[#1B1C18]">Back to sign in</Link>
+        <Link href="/sign-in" className="text-[#525552] hover:text-[#1B1C18]">Back to sign in</Link>
       </p>
     </>
   );
@@ -89,7 +89,7 @@ function ResetPasswordContent() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="text-[13px] text-[#747878]">Loading…</div>}>
+    <Suspense fallback={<div role="status" className="text-[13px] text-[#525552]">Loading…</div>}>
       <ResetPasswordContent />
     </Suspense>
   );

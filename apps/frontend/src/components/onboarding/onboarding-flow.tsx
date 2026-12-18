@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { OnboardingSnapshot } from "../../lib/auth/backend";
@@ -143,6 +144,13 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
   const question = QUESTIONS[currentStep];
   const canContinue = question ? hasAnswer(question, answers) : false;
   const progress = currentStep + 1;
+  const title = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    // Keep the new question in view after keyboard navigation or a long list.
+    title.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [screen, currentStep]);
 
   useEffect(() => {
     const url = window.location.href;
@@ -282,99 +290,54 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
   };
 
   return (
-    <main className="foolioo-onboarding relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F4F1E9] px-4 py-8 sm:px-6">
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <div className="absolute -left-40 -top-44 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(143,115,204,0.16),transparent_68%)]" />
-        <div className="absolute -bottom-48 -right-24 h-[540px] w-[540px] rounded-full bg-[radial-gradient(circle,rgba(205,177,131,0.20),transparent_68%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(120,115,98,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(120,115,98,0.035)_1px,transparent_1px)] bg-[size:52px_52px]" />
-      </div>
-
-      {/* Deliberately subdued workspace shell behind the modal, matching the Figma onboarding treatment. */}
-      <div className="pointer-events-none absolute inset-0 hidden p-7 opacity-55 blur-[2px] md:block" aria-hidden="true">
-        <div className="mx-auto flex h-full max-w-[1240px] flex-col overflow-hidden rounded-[22px] border border-[#E2DED4] bg-[#FBFAF6]">
-          <div className="flex h-14 items-center justify-between border-b border-[#EAE7DF] px-7">
-            <span className="font-['Space_Grotesk'] text-[15px] font-semibold tracking-tight text-[#77766F]">foolioo.</span>
-            <div className="h-7 w-28 rounded-full bg-[#F0EEE8]" />
-          </div>
-          <div className="grid min-h-0 flex-1 grid-cols-[190px_1fr]">
-            <aside className="border-r border-[#EAE7DF] p-5">
-              <div className="h-9 rounded-lg bg-[#F0EEE8]" />
-              <div className="mt-9 space-y-4">
-                {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-3 rounded-full bg-[#EEECE5]" style={{ width: `${62 + (index % 3) * 10}%` }} />)}
-              </div>
-            </aside>
-            <section className="p-8">
-              <div className="h-7 w-56 rounded-md bg-[#EDEAE2]" />
-              <div className="mt-3 h-3 w-80 max-w-full rounded-full bg-[#F0EEE8]" />
-              <div className="mt-9 grid grid-cols-3 gap-4">
-                {Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-28 rounded-xl border border-[#ECE9E1] bg-white" />)}
-              </div>
-              <div className="mt-5 h-64 rounded-xl border border-[#ECE9E1] bg-white" />
-            </section>
-          </div>
-        </div>
-      </div>
-
-      <header className="absolute left-5 right-5 top-5 z-10 flex items-center justify-between sm:left-8 sm:right-8 sm:top-7">
-        <span className="font-['Space_Grotesk'] text-[17px] font-semibold lowercase tracking-[-0.7px] text-[#1B1C18]">
-          foolioo<span className="text-[#7852D6]">.</span>
+    <main className="foolioo-onboarding flex min-h-dvh flex-col items-center bg-[#FBF9F2] px-4 py-4 text-[#1B1C18] sm:px-8 sm:py-6">
+      <header className="mb-4 flex w-full sm:mb-6 max-w-[1280px] items-center justify-between">
+        <span className="inline-flex items-center gap-2 font-['Newsreader'] text-[30px] font-medium italic leading-none tracking-tight">
+          <Image src="/Foolioo.svg" alt="" width={27} height={31} />
+          <span>foolioo<span className="not-italic text-[#FD7032]">.</span></span>
         </span>
-        <span className="hidden items-center gap-2 font-['Space_Grotesk'] text-[10px] font-medium uppercase tracking-[0.12em] text-[#898980] sm:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#8B75CE]" /> Workspace setup
+        <span className="hidden items-center gap-2 font-['Space_Grotesk'] text-[11px] font-medium uppercase tracking-[0.12em] text-[#525552] sm:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#FD7032]" /> Workspace setup
         </span>
       </header>
 
       {screen === "welcome" && (
         <section
-          role="dialog"
-          aria-modal="true"
           aria-labelledby="onboarding-welcome-title"
-          className="onboarding-card relative z-20 w-full max-w-[520px] overflow-hidden rounded-[18px] border border-[#E7E3D9] bg-[#FFFEFB] shadow-[0_28px_90px_rgba(35,31,24,0.16)]"
+          className="onboarding-card my-auto w-full max-w-[540px] overflow-hidden rounded-[18px] border border-[#E7E3D9] bg-[#FFFEFB] shadow-[0_12px_40px_-24px_rgba(35,31,24,0.18)]"
         >
-          <div className="relative h-[176px] overflow-hidden bg-[#EEE9F6] sm:h-[205px]">
-            <div className="absolute -left-10 -top-20 h-64 w-64 rounded-full border border-[#CFC2E8]" />
-            <div className="absolute -left-2 -top-12 h-48 w-48 rounded-full border border-[#D8CEE9]" />
-            <div className="absolute -bottom-24 right-[-10px] h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(120,82,214,0.20),transparent_65%)]" />
-            <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#DCD4E9]/50 to-transparent" />
-            <div className="absolute left-[13%] top-[23%] flex h-14 w-14 items-center justify-center rounded-2xl border border-white/80 bg-white/75 shadow-[0_12px_30px_rgba(76,58,112,0.10)] backdrop-blur">
-              <svg viewBox="0 0 28 28" className="h-7 w-7" fill="none" aria-hidden="true">
-                <path d="M4 11v6M9 7v14M14 4v20M19 8v12M24 11v6" stroke="#7852D6" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div className="absolute right-[17%] top-[26%] flex h-12 w-12 items-center justify-center rounded-full border border-white/80 bg-white/75 text-[#7852D6] shadow-[0_12px_30px_rgba(76,58,112,0.10)] backdrop-blur">
-              <CheckIcon className="h-5 w-5" />
-            </div>
-            <div className="absolute bottom-7 left-[31%] right-[27%] h-px bg-[#B7A8D4]" />
-            <div className="absolute bottom-[19px] left-[48%] h-4 w-4 rounded-full border-[3px] border-[#EEE9F6] bg-[#7852D6] shadow-[0_0_0_5px_rgba(120,82,214,0.12)]" />
-            <div className="absolute bottom-5 right-[31%] h-2.5 w-2.5 rounded-full bg-[#AF9BCF]" />
+          <div className="flex h-24 items-center justify-center gap-1 bg-[#F5F3EC] sm:h-32" aria-hidden="true">
+            {[8, 14, 22, 12, 24, 40, 28, 18, 32, 54, 38, 20, 30, 46, 22, 12, 18, 10].map((height, index) => (
+              <span key={index} className="w-1 rounded-full bg-[#FD7032]" style={{ height }} />
+            ))}
           </div>
 
           <div className="p-6 sm:p-8">
-            <p className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7852D6]">
+            <p className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#525552]">
               YOUR WORKSPACE IS ALMOST READY
             </p>
-            <h1 id="onboarding-welcome-title" className="mt-2 font-['Newsreader'] text-[34px] font-normal leading-[1.06] tracking-[-0.7px] text-[#1B1C18] sm:text-[39px]">
+            <h1 ref={title} tabIndex={-1} id="onboarding-welcome-title" className="mt-2 font-['Newsreader'] text-[34px] font-normal leading-[1.06] tracking-[-0.7px] text-[#1B1C18] sm:text-[39px]">
               Welcome to Foolioo.
             </h1>
-            <p className="mt-3 max-w-[425px] font-['Space_Grotesk'] text-[13px] leading-[21px] text-[#747878] sm:text-[14px]">
-              Let's tailor your voice operations workspace. A few quick questions will help us understand your team's goals, current tools and calling plans.
+            <p className="mt-3 max-w-[425px] font-['Space_Grotesk'] text-[13px] leading-[21px] text-[#525552] sm:text-[14px]">
+              Let&apos;s tailor your voice operations workspace. A few quick questions will help us understand your team&apos;s goals, current tools and calling plans.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2">
-              <span className="rounded-full border border-[#E9E5DB] bg-[#FBFAF6] px-3 py-1.5 font-['Space_Grotesk'] text-[10px] text-[#686A62]">About 2 minutes</span>
-              <span className="rounded-full border border-[#E9E5DB] bg-[#FBFAF6] px-3 py-1.5 font-['Space_Grotesk'] text-[10px] text-[#686A62]">6 questions</span>
-              <span className="rounded-full border border-[#E9E5DB] bg-[#FBFAF6] px-3 py-1.5 font-['Space_Grotesk'] text-[10px] text-[#686A62]">You can skip any step</span>
+              <span className="rounded-full border border-[#E9E5DB] bg-[#FBFAF6] px-3 py-1.5 font-['Space_Grotesk'] text-[11px] text-[#686A62]">About 2 minutes</span>
+              <span className="rounded-full border border-[#E9E5DB] bg-[#FBFAF6] px-3 py-1.5 font-['Space_Grotesk'] text-[11px] text-[#686A62]">6 questions</span>
+              <span className="rounded-full border border-[#E9E5DB] bg-[#FBFAF6] px-3 py-1.5 font-['Space_Grotesk'] text-[11px] text-[#686A62]">You can skip any step</span>
             </div>
 
-            {error && <p role="alert" className="mt-4 rounded-lg border border-[#E8C9C4] bg-[#FFF5F3] px-3 py-2 font-['Space_Grotesk'] text-[11px] text-[#A34E42]">{error}</p>}
+            {error && <p role="alert" className="mt-4 rounded-lg border border-[#E8C9C4] bg-[#FFF5F3] px-3 py-2 font-['Space_Grotesk'] text-[13px] text-[#A34E42]">{error}</p>}
 
-            <div className="mt-7 flex items-center justify-between gap-4 border-t border-[#EEECE5] pt-5">
-              <p className="font-['Space_Grotesk'] text-[10px] text-[#999990]">Your answers help personalize your setup.</p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="font-['Space_Grotesk'] text-[11px] text-[#525552]">Your answers help personalize your setup.</p>
               <button
                 type="button"
                 onClick={beginQuestions}
                 disabled={isSaving}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[12px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#373831] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[12px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#373831] disabled:cursor-wait disabled:opacity-60"
               >
                 {isSaving ? "Preparing…" : "Continue"} <ArrowIcon />
               </button>
@@ -385,39 +348,37 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
 
       {screen === "questions" && question && (
         <section
-          role="dialog"
-          aria-modal="true"
           aria-labelledby="onboarding-question-title"
-          className="onboarding-card relative z-20 w-full max-w-[490px] rounded-[18px] border border-[#E7E3D9] bg-[#FFFEFB] p-5 shadow-[0_28px_90px_rgba(35,31,24,0.16)] sm:p-7"
+          className="onboarding-card my-auto w-full max-w-[660px] rounded-[18px] border border-[#E7E3D9] bg-[#FFFEFB] p-4 shadow-[0_12px_40px_-24px_rgba(35,31,24,0.18)] sm:p-7"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7852D6]">
+              <p className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[0.14em] text-[#525552]">
                 {question.eyebrow}
               </p>
-              <p className="mt-2 font-['Space_Grotesk'] text-[11px] font-medium text-[#8D8D84]">
+              <p className="mt-2 font-['Space_Grotesk'] text-[13px] font-medium text-[#525552]">
                 Question {progress} of 6
               </p>
             </div>
-            <span className="rounded-full border border-[#EAE7DF] bg-[#FBFAF6] px-2.5 py-1 font-['Space_Grotesk'] text-[9px] font-medium text-[#85867E]">
+            <span className="rounded-full border border-[#EAE7DF] bg-[#FBFAF6] px-2.5 py-1 font-['Space_Grotesk'] text-[10px] font-medium text-[#525552]">
               {question.multi ? "SELECT ALL THAT APPLY" : "ONE ANSWER"}
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label={`Question ${progress} of 6`}>
+          <div className="mt-3 grid grid-cols-6 gap-1.5" role="progressbar" aria-label="Question" aria-valuemin={1} aria-valuemax={QUESTIONS.length} aria-valuenow={progress}>
             {QUESTIONS.map((item, index) => (
-              <span key={item.key} className={`h-[3px] rounded-full transition-colors duration-300 ${index <= currentStep ? "bg-[#1B1C18]" : "bg-[#E9E7E0]"}`} />
+              <span key={item.key} className={`h-1 rounded-full transition-colors duration-300 ${index === currentStep ? "bg-[#FD7032]" : index < currentStep ? "bg-[#1B1C18]" : "bg-[#E9E7E0]"}`} />
             ))}
           </div>
 
-          <h1 id="onboarding-question-title" className="mt-6 font-['Newsreader'] text-[29px] font-normal leading-[1.1] tracking-[-0.55px] text-[#1B1C18] sm:text-[33px]">
+          <h1 ref={title} tabIndex={-1} id="onboarding-question-title" className="mt-4 text-balance font-['Newsreader'] text-[27px] sm:mt-6 font-normal leading-[1.1] tracking-[-0.55px] text-[#1B1C18] sm:text-[33px]">
             {question.title}
           </h1>
-          <p className="mt-2 font-['Space_Grotesk'] text-[12px] leading-[19px] text-[#777970] sm:text-[13px]">
+          <p className="mt-2 font-['Space_Grotesk'] text-[12px] leading-[19px] text-[#525552] sm:text-[13px]">
             {question.description}
           </p>
 
-          <div className={`mt-6 grid gap-2.5 ${question.choices.length >= 6 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+          <div role="group" aria-labelledby="onboarding-question-title" aria-describedby="selection-hint" className={`mt-4 grid gap-2 sm:gap-2.5 ${question.choices.length >= 6 ? "grid-cols-1 sm:grid-cols-2 sm:[&>button:last-child:nth-child(odd)]:col-span-2" : "grid-cols-1"}`}>
             {question.choices.map((choice) => {
               const active = selected(choice.value);
               return (
@@ -427,19 +388,19 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
                   aria-pressed={active}
                   disabled={isSaving}
                   onClick={() => updateSelection(choice.value)}
-                  className={`group flex min-h-[49px] items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A995D7] ${
+                  className={`group flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors duration-150 sm:gap-3 sm:px-3.5 sm:py-3 ${
                     active
-                      ? "border-[#B8A8D8] bg-[#F5F1FA] shadow-[0_0_0_1px_rgba(120,82,214,0.04)]"
-                      : "border-[#EAE7DF] bg-white hover:border-[#D6CDE6] hover:bg-[#FCFAFF]"
+                      ? "border-[#1B1C18] bg-[#F5F3EC] ring-1 ring-inset ring-[#1B1C18]"
+                      : "border-[#DAD8CF] bg-white hover:border-[#898B82] hover:bg-[#FBF9F2]"
                   }`}
                 >
                   <span className="min-w-0">
-                    <span className={`block font-['Space_Grotesk'] text-[12px] font-semibold ${active ? "text-[#51416F]" : "text-[#393B34]"}`}>
+                    <span className={`block font-['Space_Grotesk'] text-[14px] font-semibold ${active ? "text-[#1B1C18]" : "text-[#393B34]"}`}>
                       {choice.label}
                     </span>
-                    {choice.description && <span className="mt-0.5 block font-['Space_Grotesk'] text-[10px] leading-[15px] text-[#8A8B83]">{choice.description}</span>}
+                    {choice.description && <span className="mt-0.5 block font-['Space_Grotesk'] text-xs leading-[17px] text-[#525552]">{choice.description}</span>}
                   </span>
-                  <span className={`flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border transition-colors ${active ? "border-[#7852D6] bg-[#7852D6] text-white" : "border-[#DAD8D0] bg-white text-transparent group-hover:border-[#B9AACF]"}`}>
+                  <span className={`flex h-[19px] w-[19px] shrink-0 items-center justify-center border transition-colors ${question.multi ? "rounded-[5px]" : "rounded-full"} ${active ? "border-[#1B1C18] bg-[#1B1C18] text-white" : "border-[#898B82] bg-white text-transparent group-hover:border-[#525552]"}`}>
                     {active && <CheckIcon className="h-3 w-3" />}
                   </span>
                 </button>
@@ -448,18 +409,18 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
           </div>
 
           <div className="mt-4 flex min-h-[18px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p aria-live="polite" className="font-['Space_Grotesk'] text-xs leading-5 text-[var(--text-secondary)]">
+            <p id="selection-hint" aria-live="polite" className="font-['Space_Grotesk'] text-xs leading-5 text-[var(--text-secondary)]">
               {question.multi ? "Select all that apply." : "Select one option to continue."}
             </p>
             {error && <span role="alert" className="text-right font-['Space_Grotesk'] text-xs leading-5 text-[#A34E42]">{error}</span>}
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-[#EEECE5] pt-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-1">
             <button
               type="button"
               onClick={goBack}
               disabled={isSaving}
-              className="inline-flex h-10 items-center gap-2 rounded-full px-3 font-['Space_Grotesk'] text-[11px] font-medium text-[#777970] transition-colors hover:bg-[#F5F3EC] hover:text-[#1B1C18] disabled:opacity-40"
+              className="inline-flex h-11 items-center gap-1 rounded-lg px-1 font-['Space_Grotesk'] text-[13px] font-medium text-[#525552] transition-colors hover:bg-[#F5F3EC] hover:text-[#1B1C18] disabled:opacity-40"
             >
               <ArrowIcon direction="left" /> Back
             </button>
@@ -469,7 +430,7 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
                 type="button"
                 onClick={() => void skipQuestion()}
                 disabled={isSaving}
-                className="h-10 rounded-full px-4 font-['Space_Grotesk'] text-[11px] font-medium text-[#777970] transition-colors hover:bg-[#F5F3EC] hover:text-[#1B1C18] disabled:opacity-40"
+                className="h-11 rounded-lg px-2 font-['Space_Grotesk'] text-[13px] font-medium text-[#525552] transition-colors hover:bg-[#F5F3EC] hover:text-[#1B1C18] disabled:opacity-40"
               >
                 Skip
               </button>
@@ -477,7 +438,7 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
                 type="button"
                 onClick={() => void advance()}
                 disabled={!canContinue || isSaving}
-                className="inline-flex h-10 min-w-[116px] items-center justify-center gap-2 rounded-full bg-[#1B1C18] px-4 font-['Space_Grotesk'] text-[11px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#373831] disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-[#E8E6DF] disabled:text-[#A8A89F]"
+                className="inline-flex h-11 min-w-[100px] items-center justify-center gap-2 rounded-lg bg-[#1B1C18] px-3 font-['Space_Grotesk'] text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#373831] disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-[#E8E6DF] disabled:text-[#5F6360]"
               >
                 {isSaving ? "Saving setup…" : currentStep === 5 ? "Finish setup" : "Continue"}
                 {!isSaving && <ArrowIcon />}
@@ -488,30 +449,32 @@ export function OnboardingFlow({ initialOnboarding }: { initialOnboarding: Onboa
       )}
 
       {screen === "customizing" && (
-        <section className="onboarding-card relative z-20 w-full max-w-[460px] rounded-[18px] border border-[#E7E3D9] bg-[#FFFEFB] px-7 py-10 text-center shadow-[0_28px_90px_rgba(35,31,24,0.16)] sm:px-10 sm:py-12">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1ECF8] text-[#7852D6]">
+        <section aria-labelledby="setup-title" className="onboarding-card my-auto w-full max-w-[460px] rounded-[18px] border border-[#E7E3D9] bg-[#FFFEFB] px-7 py-10 text-center shadow-[0_12px_40px_-24px_rgba(35,31,24,0.18)] sm:px-10 sm:py-12">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F5F3EC] text-[#525552]">
             <svg viewBox="0 0 36 36" className="h-8 w-8" fill="none" aria-hidden="true">
               <path d="M5 14v8M11 9v18M18 4v28M25 10v16M31 14v8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
-          <h1 className="mt-6 font-['Newsreader'] text-[34px] font-normal leading-tight tracking-[-0.6px] text-[#1B1C18]">
+          <h1 id="setup-title" ref={title} tabIndex={-1} className="mt-6 font-['Newsreader'] text-[34px] font-normal leading-tight tracking-[-0.6px] text-[#1B1C18]">
             Customizing your setup…
           </h1>
-          <p className="mx-auto mt-3 max-w-[330px] font-['Space_Grotesk'] text-[13px] leading-[21px] text-[#777970]">
-            Your answers are being submitted. We're preparing your Foolioo workspace.
+          <p className="mx-auto mt-3 max-w-[330px] font-['Space_Grotesk'] text-[13px] leading-[21px] text-[#525552]">
+            Your answers are being submitted. We&apos;re preparing your Foolioo workspace.
           </p>
           <div className="mx-auto mt-7 flex w-36 items-center justify-center gap-1.5" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((dot) => <span key={dot} className="customize-dot h-1.5 w-1.5 rounded-full bg-[#927BC4]" style={{ animationDelay: `${dot * 120}ms` }} />)}
+            {[0, 1, 2, 3, 4].map((dot) => <span key={dot} className="customize-dot h-1.5 w-1.5 rounded-full bg-[#FD7032]" style={{ animationDelay: `${dot * 120}ms` }} />)}
           </div>
         </section>
       )}
 
-      <footer className="absolute bottom-5 left-5 right-5 z-10 flex items-center justify-between gap-4 sm:bottom-7 sm:left-8 sm:right-8">
-        <span className="font-['Space_Grotesk'] text-[10px] text-[#96968F]">© Foolioo</span>
-        <span className="font-['Space_Grotesk'] text-[10px] text-[#96968F]">Your workspace. Your rules.</span>
+      <footer className="mt-6 flex w-full max-w-[1280px] items-center justify-between gap-4">
+        <span className="font-['Space_Grotesk'] text-[11px] text-[#525552]">© Foolioo</span>
+        <span className="font-['Space_Grotesk'] text-[11px] text-[#525552]">Your workspace. Your rules.</span>
       </footer>
 
       <style jsx global>{`
+        .onboarding-card h1:focus { outline: none; }
+        .onboarding-card button:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 3px; }
         .onboarding-card { animation: onboarding-enter 260ms ease-out both; }
         .customize-dot { animation: customize-breathe 850ms ease-in-out infinite alternate; }
         @keyframes onboarding-enter {
