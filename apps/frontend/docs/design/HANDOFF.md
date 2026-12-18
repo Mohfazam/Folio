@@ -1,6 +1,6 @@
 # Foolioo frontend overhaul handoff
 
-Last verified 18 December 2026 on design-overhaul at 974f8f7 (handoff applied). The latest UI commit is b4c6dda. Phases 0 through 3.1 are accounted for. Phase 4 is next. No dashboard overhaul has been delivered yet.
+Last verified 18 December 2026 on design-overhaul at 974f8f7 (handoff applied). The latest UI commit is b4c6dda. Phases 0 through 3.1 are accounted for. Phase 4 is next. Phase 4 initial shell and overview patch delivered for local review; not yet verified as applied.
 
 ## Resume here
 
@@ -50,6 +50,10 @@ Capture the current dashboard with safe sample data, including narrow mobile and
 2. Before recommending application, explain each issue, existing behaviour, exact fix, scope, decisions, file-level additions and deletions, risks, remaining work and test results. Provide real before and after screenshots for UI changes. Clearly label fixtures. Do not report untested production behaviour as verified.
 3. Run the checks in AGENTS.md as applicable. Verify git diff --check, git apply --check --index against the real baseline, and git am in a disposable checkout. Compare the applied tree to the reviewed result. Supply a download link, PowerShell command and rollback instructions. Use git revert on the specific applied commit for rollback.
 4. Keep this handoff current. Record the prior applied commit from the real branch and label the current patch as delivered until verified. Do not invent a future commit ID.
+
+## Phase 4 initial delivery
+
+Archive snapshot supplied by owner; actual Git history is absent. Updated dashboard shell navigation selections, search and settings surfaces, overview hierarchy and loading shell geometry. Preserved route map, copy, setup actions, API calls and onboarding. No new signature animation. Remaining: rendered desktop/mobile review, keyboard and focus checks, permission branches, top navigation review and setup wizard review. Owner will run the application locally. No production build or browser checks performed. Continue Phase 4 review before Phase 5.
 
 ## Verification limits
 

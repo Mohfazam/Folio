@@ -18,7 +18,7 @@ Verified against the implementation through Phase 3.1. The owner approves produc
 
 - Keep the Phase 3 cream authentication shell, dark Google action, orange heading accents, animated desktop preview, shared controls and recovery states. Respect the existing email access flags.
 - Phase 3.1 restored the entire onboarding file. Keep the blurred preview, floating welcome artwork, six questions, original copy, selection styles, progress, animations and completion state. The Phase 3 replacement was rejected. Do not propagate the authentication treatment into onboarding.
-- The dashboard direction below is approved design intent for Phase 4. Dashboard migration remains pending.
+- The dashboard direction below is approved design intent for Phase 4. Phase 4 initial shell and overview changes are delivered for local review.
 
 ## Shared foundation
 
@@ -70,6 +70,8 @@ Keep the landing page cream (#FBF9F2) with orange accents. Reserve the peach gra
 For the dashboard, use [the restored onboarding](src/components/onboarding/onboarding-flow.tsx) as the visual reference. Its warm surfaces, Newsreader headings, Space Grotesk labels, lavender selections and rounded choices are intentional. Sample values include #B8A8D8 for selected borders, #F5F1FA for selected surfaces and #7852D6 for accents. Check contrast in context. Preserve data density. Use blur behind actual dialogs only. Keep changes scoped so dashboard work cannot restyle onboarding, authentication or marketing.
 
 See [the project handoff](docs/design/HANDOFF.md) for the implementation history, rejected directions and review workflow.
+
+The initial Phase 4 patch uses lavender selections with dark purple text across navigation, opaque mobile navigation, blur behind search and settings dialogs, and a 16px workspace container. Overview metrics use tabular Space Grotesk numerals and visible View links. The loading shell matches the 232px desktop rail and content insets. Rendered verification remains pending.
 
 ## Shared tokens
 

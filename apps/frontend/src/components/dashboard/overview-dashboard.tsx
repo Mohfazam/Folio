@@ -767,8 +767,8 @@ function ActionCenter({
               <div className="flex items-center gap-3">
                 <div className="h-8 w-8 animate-pulse motion-reduce:animate-none rounded-[6px] bg-[#ECEBE5]" />
                 <div className="space-y-1.5">
-                  <div className="h-3.5 w-44 animate-pulse motion-reduce:animate-none rounded bg-[#ECEBE5]" />
-                  <div className="h-2.5 w-64 animate-pulse motion-reduce:animate-none rounded bg-[#F1F0EB]" />
+                  <div className="h-3.5 w-44 max-w-full animate-pulse motion-reduce:animate-none rounded bg-[#ECEBE5]" />
+                  <div className="h-2.5 w-64 max-w-full animate-pulse motion-reduce:animate-none rounded bg-[#F1F0EB]" />
                 </div>
               </div>
               <div className="h-8 w-24 animate-pulse motion-reduce:animate-none rounded-[6px] bg-[#ECEBE5]" />
@@ -855,7 +855,7 @@ function MetricCard({
   return (
     <Link
       href={href}
-      className="group flex min-h-[126px] flex-col justify-between rounded-[12px] border border-[#E9E8E1] bg-[#FAF9F4] p-4 shadow-[0_1px_2px_rgba(27,28,24,0.03)] transition-all hover:border-[#D3D1C7] hover:bg-[#F5F4ED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] sm:p-5"
+      className="group flex min-h-[126px] flex-col justify-between rounded-[12px] border border-[#E9E8E1] bg-[#FAF9F4] p-4 shadow-[0_1px_2px_rgba(27,28,24,0.03)] transition-colors hover:border-[#B8A8D8] hover:bg-[#F5F1FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-['Space_Grotesk'] text-[14px] font-medium text-[#444748] sm:text-[14px]">
@@ -867,8 +867,8 @@ function MetricCard({
       </div>
 
       <div className="mt-3">
-        <div className="flex items-baseline gap-2">
-          <p className="font-['Newsreader'] text-[32px] leading-none tracking-[-0.4px] text-[#1B1C18]">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <p className="font-['Space_Grotesk'] tabular-nums text-[32px] leading-none tracking-[-0.4px] text-[#1B1C18]">
             {value}
           </p>
           {badge ? (
@@ -879,7 +879,7 @@ function MetricCard({
         </div>
         <p className="mt-1.5 flex items-center justify-between gap-2 font-['Space_Grotesk'] text-[13px] text-[#666A68]">
           <span className="truncate">{subtext}</span>
-          <span className="shrink-0 text-[#747878] opacity-0 transition-opacity group-hover:opacity-100">
+          <span className="shrink-0 text-[#747878] group-hover:text-[#514276] group-focus-visible:text-[#514276]">
             View →
           </span>
         </p>
@@ -1168,7 +1168,7 @@ function QuotaPanel({
 
       <div className="mt-4 flex items-baseline justify-between gap-3">
         <div>
-          <p className="font-['Newsreader'] text-[32px] leading-none text-[#1B1C18]">
+          <p className="font-['Space_Grotesk'] tabular-nums text-[32px] leading-none text-[#1B1C18]">
             {formatNumber(remaining)}
           </p>
           <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#666A68]">
@@ -1925,7 +1925,7 @@ export function OverviewDashboard({ data }: { data: DashboardOverviewData }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="mb-4 sm:mb-6 border-b border-[#ECEBE5] pb-6 sm:pb-8">
+      <header className="pb-2">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           
           {/* Left Side: Greeting, Workspace Metadata */}
@@ -2157,7 +2157,7 @@ export function OverviewDashboard({ data }: { data: DashboardOverviewData }) {
                 <div className="h-8 w-8 animate-pulse motion-reduce:animate-none rounded-[6px] bg-[#ECEBE5]" />
                 <div className="flex-1 space-y-1.5">
                   <div className="h-3 w-40 animate-pulse motion-reduce:animate-none rounded bg-[#ECEBE5]" />
-                  <div className="h-2.5 w-60 animate-pulse motion-reduce:animate-none rounded bg-[#F1F0EB]" />
+                  <div className="h-2.5 w-60 max-w-full animate-pulse motion-reduce:animate-none rounded bg-[#F1F0EB]" />
                 </div>
               </div>
             ))}
