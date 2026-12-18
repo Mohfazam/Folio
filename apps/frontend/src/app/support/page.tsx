@@ -317,10 +317,10 @@ export default function SupportPage() {
                   />
                 </div>
 
-                <div className="flex flex-col gap-1">
+                <div className="fo-field">
                   <label
                     htmlFor="message"
-                    className="font-['Space_Grotesk'] text-[13px] font-medium text-[#1B1C18]"
+                    className="fo-label"
                   >
                     Complaint / Message details
                     <RequiredMark />
@@ -331,7 +331,7 @@ export default function SupportPage() {
                     placeholder="Describe what happened, include any campaign or call IDs if relevant..."
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    className="w-full resize-none rounded-md border border-[#E9E8E1] bg-white px-3 py-2 font-['Space_Grotesk'] text-[13px] leading-[19px] text-[#1B1C18] placeholder-[#747878] shadow-xs outline-none transition focus:border-[#1B1C18]"
+                    className="fo-control resize-y py-2"
                     required
                   />
                 </div>

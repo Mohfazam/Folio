@@ -12,7 +12,7 @@ async function AuthErrorMessage({ searchParams }: AuthErrorPageProps) {
     : "Sign-in could not be completed. Please try again.";
 
   return (
-    <p className="mt-2 max-w-md font-['Space_Grotesk'] text-[14px] text-[#747878]">
+    <p role="alert" className="mt-2 max-w-full [overflow-wrap:anywhere] font-['Space_Grotesk'] text-[14px] text-[#525552]">
       {message}
     </p>
   );
@@ -20,20 +20,20 @@ async function AuthErrorMessage({ searchParams }: AuthErrorPageProps) {
 
 export default function AuthErrorPage({ searchParams }: AuthErrorPageProps) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#FBF9F2] p-6 text-center">
-      <h1 className="font-['Newsreader'] text-[32px] font-normal text-[#1B1C18]">
+    <div className="flex min-w-0 flex-col items-start gap-2 text-left">
+      <h1 className="font-['Newsreader'] text-[38px] font-normal leading-[1.08] tracking-tight text-[#1B1C18]">
         Sign-in could not be completed.
       </h1>
       <Suspense
         fallback={
-          <p className="mt-2 font-['Space_Grotesk'] text-[14px] text-[#747878]">
+          <p className="mt-2 font-['Space_Grotesk'] text-[14px] text-[#525552]">
             Please try again.
           </p>
         }
       >
         <AuthErrorMessage searchParams={searchParams} />
       </Suspense>
-      <Link href="/sign-in" className="mt-6 rounded-md bg-[#1B1C18] px-6 py-2.5 font-['Space_Grotesk'] text-[13px] font-semibold text-white">
+      <Link href="/sign-in" className="fo-button fo-button--primary mt-5">
         Return to Sign In
       </Link>
     </div>

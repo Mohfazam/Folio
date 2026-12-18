@@ -9,7 +9,7 @@ interface PricingProps {
 }
 
 type PaidPlanId = "growth" | "pro" | "scale";
-type PlanId = "trial" | PaidPlanId;
+const MIN_MONTHLY_CALLS = 1000;
 
 type PaidPlan = {
   id: PaidPlanId;
@@ -22,7 +22,6 @@ type PaidPlan = {
   creditsSummary: string;
   estimateSummary: string;
   features: string[];
-  featuredByDefault?: boolean;
 };
 
 const PAID_PLANS: PaidPlan[] = [
@@ -59,7 +58,6 @@ const PAID_PLANS: PaidPlan[] = [
       "Webhooks & API access",
       "Priority Slack support",
     ],
-    featuredByDefault: true,
   },
   {
     id: "scale",
@@ -81,37 +79,25 @@ const PAID_PLANS: PaidPlan[] = [
 ];
 
 export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps) => {
-  const [monthlyCalls, setMonthlyCalls] = useState<number>(1500);
+  const [monthlyCalls, setMonthlyCalls] = useState<number>(MIN_MONTHLY_CALLS);
 
   const isSignedIn = isLoggedIn || Boolean(currentPlan);
   const normalizedPlan = currentPlan?.trim().toLowerCase() ?? null;
   const isOnTrial = normalizedPlan === "trial";
   const isTrialExpired = normalizedPlan === "expired";
 
-  const recommendedTierId: PlanId =
-    monthlyCalls <= 100
-      ? "trial"
-      : monthlyCalls <= 1100
-        ? "growth"
-        : monthlyCalls <= 1650
-          ? "pro"
-          : "scale";
+  const recommendedTierId: PaidPlanId =
+    monthlyCalls <= 1100 ? "growth" : monthlyCalls <= 1650 ? "pro" : "scale";
 
   const estimatedMinutes = Math.round(monthlyCalls * 2);
-
-  const recommendedName =
-    recommendedTierId === "trial"
-      ? "Free Trial"
-      : PAID_PLANS.find((p) => p.id === recommendedTierId)?.name ?? "Pro";
-
-  const isTrialHighlighted = recommendedTierId === "trial" || isOnTrial || isTrialExpired;
+  const recommendedName = PAID_PLANS.find((plan) => plan.id === recommendedTierId)?.name;
 
   return (
     <section
       id="pricing"
-      className="w-full scroll-mt-20 bg-[#FBF9F2] py-20 md:py-28"
+      className="w-full scroll-mt-20 bg-[#FBF9F2] py-14 md:py-20"
     >
-      <div className="mx-auto w-full max-w-[1280px] px-6 md:px-10">
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 md:px-10">
         {/* Section Header */}
         <div className="flex flex-col items-center text-center">
           <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[1.5px] text-[#525552]">
@@ -119,8 +105,8 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
           </span>
           <h2 className="mt-4 max-w-[620px]">
             <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[46px] md:text-[52px]">
-              Pay only for the calls{" "}
-              <span className="italic">you run.</span>
+              Plans for{" "}
+              <span className="italic">your call volume.</span>
             </span>
           </h2>
           <p className="mt-4 max-w-[56ch] font-['Space_Grotesk'] text-[14.5px] font-normal leading-[23px] tracking-[0.1px] text-[#525552] md:text-[15px]">
@@ -129,17 +115,17 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
         </div>
 
         {/* Interactive Call Volume Estimator */}
-        <div className="mx-auto mt-10 max-w-[780px] rounded-2xl border border-[#E3DFD3] bg-white p-5 shadow-[0_4px_20px_rgba(27,28,24,0.03)] sm:p-6">
+        <div className="mx-auto mt-10 max-w-[780px] rounded-2xl border border-[#E9D6BF] bg-linear-to-br from-[#FFF9EE] via-[#FFECD9] to-[#FFD3B9] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <label
                 htmlFor="monthly-call-slider"
                 className="font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.8px] text-[#525552]"
               >
-                How many calls do you make per month?
+                Monthly connected calls
               </label>
               <p className="mt-1 font-['Space_Grotesk'] text-[13px] text-[#525552] tabular-nums">
-                About ~{estimatedMinutes.toLocaleString("en-IN")} minutes of talk time · Best plan:{" "}
+                About {estimatedMinutes.toLocaleString("en-IN")} minutes of talk time · Suggested plan:{" "}
                 <span className="font-bold text-[#1B1C18]">{recommendedName}</span>
               </p>
             </div>
@@ -149,22 +135,26 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
             </span>
           </div>
 
+          <p id="volume-assumption" className="mt-2 text-xs leading-5 text-[#525552]">
+            This estimate assumes two minutes per connected call. Actual credit use depends on call length.
+          </p>
           <input
             id="monthly-call-slider"
             type="range"
-            min={30}
+            min={MIN_MONTHLY_CALLS}
             max={2400}
-            step={30}
+            step={50}
             value={monthlyCalls}
             onChange={(e) => setMonthlyCalls(Number(e.target.value))}
-            className="mt-4 h-2 w-full cursor-pointer accent-[#1B1C18]"
+            aria-describedby="volume-assumption"
+            aria-valuetext={`${monthlyCalls} connected calls per month, suggested plan ${recommendedName}`}
+            className="mt-3 h-8 w-full cursor-pointer accent-[#1B1C18] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#514276]"
           />
 
-          <div className="mt-2 flex justify-between font-['Space_Grotesk'] text-[11px] text-[#525552] tabular-nums">
-            <span>30 (Trial)</span>
-            <span>~1,000 (Growth)</span>
-            <span>~1,500 (Pro)</span>
-            <span>2,400+ (Scale)</span>
+          <div className="mt-1 flex justify-between font-['Space_Grotesk'] text-[11px] text-[#525552] tabular-nums">
+            <span>{MIN_MONTHLY_CALLS.toLocaleString("en-IN")}</span>
+            <span>Calls per month</span>
+            <span>2,400</span>
           </div>
         </div>
 
@@ -175,27 +165,21 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
             className={`relative flex flex-col justify-between rounded-2xl p-5 xl:col-span-3 xl:p-6 transition-all duration-200 ${
               isTrialExpired
                 ? "border-2 border-[#FECACA] bg-[#FEF2F2]/70 shadow-[0_4px_20px_rgba(153,27,27,0.05)]"
-                : isTrialHighlighted
+                : isOnTrial
                   ? "border-2 border-[#1B1C18] bg-white shadow-[0_12px_32px_rgba(27,28,24,0.07)]"
                   : "border border-[#E3DFD3] bg-[#FCFBF8] shadow-[0_4px_18px_rgba(27,28,24,0.025)]"
             }`}
           >
-            {(isTrialExpired || isOnTrial || recommendedTierId === "trial") && (
+            {(isTrialExpired || isOnTrial) && (
               <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                 <span
                   className={`whitespace-nowrap rounded-full px-2.5 py-1 font-['Space_Grotesk'] text-[9px] font-bold uppercase tracking-[1.2px] shadow-xs ${
                     isTrialExpired
                       ? "bg-[#991B1B] text-white"
-                      : isOnTrial
-                        ? "bg-[#644ABB] text-white"
-                        : "bg-[#FD7032] text-[#1B1C18]"
+                      : "bg-[#644ABB] text-white"
                   }`}
                 >
-                  {isTrialExpired
-                    ? "TRIAL EXPIRED"
-                    : isOnTrial
-                      ? "CURRENT PLAN"
-                      : "BEST FIT FOR YOU"}
+                  {isTrialExpired ? "TRIAL EXPIRED" : "CURRENT PLAN"}
                 </span>
               </div>
             )}
@@ -278,7 +262,7 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
             {PAID_PLANS.map((plan) => {
               const isRecommendedFit = plan.id === recommendedTierId;
               const isCurrentUserPlan = normalizedPlan === plan.id;
-              const isElevated = plan.id === "pro" || isRecommendedFit;
+              const isElevated = isRecommendedFit;
 
               let badgeText: string | null = null;
               let badgeTone = "bg-[#1B1C18] text-white";
@@ -289,9 +273,6 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
               } else if (isRecommendedFit) {
                 badgeText = "BEST FIT FOR YOU";
                 badgeTone = "bg-[#FD7032] text-[#1B1C18]";
-              } else if (plan.featuredByDefault) {
-                badgeText = "RECOMMENDED";
-                badgeTone = "bg-[#1B1C18] text-white";
               }
 
               return (

@@ -58,11 +58,11 @@ function VerifyEmailContent() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[384px]">
+    <div className="mx-auto w-full">
       <div className="mb-7">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E7DEFF] bg-[#F4F0FF] px-3 py-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#7852D6]" aria-hidden="true" />
-          <span className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[1.25px] text-[#644ABB]">
+        <div className="mb-4 flex items-center gap-2.5">
+          <span className="h-px w-7 bg-[#FD7032]" aria-hidden="true" />
+          <span className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[1.25px] text-[#525552]">
             Security Verification
           </span>
         </div>
@@ -70,16 +70,16 @@ function VerifyEmailContent() {
         <h1 className="font-['Newsreader'] text-[38px] font-normal leading-[1.05] tracking-[-1.1px] text-[#1B1C18] sm:text-[42px]">
           Check your email<span className="text-[#FD7032]">.</span>
         </h1>
-        <p className="mt-3 max-w-[340px] font-['Space_Grotesk'] text-[13px] leading-[22px] text-[#747878] sm:text-[14px]">
+        <p className="mt-3 max-w-[340px] font-['Space_Grotesk'] text-[13px] leading-[22px] text-[#525552] sm:text-[14px]">
           We sent a 6-digit verification code from{" "}
           <strong className="font-semibold text-[#1B1C18]">auth@foolioo.app</strong> to:
         </p>
-        <div className="mt-2 inline-flex items-center gap-2 rounded-md border border-[#EAE7DE] bg-[#F8F6EF] px-3 py-1.5 font-['Space_Grotesk'] text-[12px] font-semibold text-[#1B1C18]">
+        <div className="mt-2 inline-flex max-w-full items-center gap-2 [overflow-wrap:anywhere] rounded-md border border-[#EAE7DE] bg-[#F8F6EF] px-3 py-1.5 font-['Space_Grotesk'] text-[12px] font-semibold text-[#1B1C18]">
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-[#FD7032]" fill="none" aria-hidden="true">
             <path d="M2.5 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.2" />
             <path d="m2.5 5 5.5 4 5.5-4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="truncate max-w-[280px]">{email || "your email"}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{email || "your email"}</span>
         </div>
       </div>
 
@@ -118,11 +118,12 @@ function VerifyEmailContent() {
         {safeRedirect ? <input type="hidden" name="redirectTo" value={safeRedirect} /> : null}
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="otp" className="font-['Space_Grotesk'] text-[13px] font-medium text-[#1B1C18]">
+          <label htmlFor="otp" className="fo-label">
             6-Digit Verification Code
           </label>
           <input
             id="otp"
+            aria-describedby="otp-help"
             name="otp"
             type="text"
             inputMode="numeric"
@@ -132,10 +133,10 @@ function VerifyEmailContent() {
             onChange={handleOtpChange}
             maxLength={6}
             autoFocus
-            className="h-14 w-full rounded-lg border border-[#E9E8E1] bg-white text-center font-mono text-[26px] font-bold tracking-[8px] text-[#1B1C18] placeholder-[#C2BFB5] shadow-xs outline-none transition focus:border-[#7852D6] focus:ring-2 focus:ring-[#E7DEFF]"
+            className="fo-control h-14 rounded-lg text-center font-mono text-[26px] font-bold tracking-[8px]"
             required
           />
-          <p className="mt-1 font-['Space_Grotesk'] text-[11px] text-[#85877F]">
+          <p id="otp-help" className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
             Expires in 10 minutes. Check your spam folder if not found.
           </p>
         </div>
@@ -155,8 +156,8 @@ function VerifyEmailContent() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#EAE7DE] pt-4 font-['Space_Grotesk'] text-[12px]">
-          <span className="text-[#747878]">Didn't get the code?</span>
+        <div className="flex items-center flex-wrap justify-between gap-3 pt-1 font-['Space_Grotesk'] text-[12px]">
+          <span className="text-[#525552]">Didn&apos;t get the code?</span>
           <button
             type="button"
             onClick={handleResend}
@@ -172,8 +173,8 @@ function VerifyEmailContent() {
         </div>
       </form>
 
-      <div className="mt-7 border-t border-[#E9E8E1] pt-5">
-        <p className="text-center font-['Space_Grotesk'] text-[12px] leading-5 text-[#747878]">
+      <div className="mt-7">
+        <p className="text-center font-['Space_Grotesk'] text-[12px] leading-5 text-[#525552]">
           Wrong email address?{" "}
           <Link
             href="/sign-up"
@@ -190,7 +191,7 @@ function VerifyEmailContent() {
           </Link>
         </p>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -198,7 +199,7 @@ export default function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[300px] items-center justify-center font-['Space_Grotesk'] text-[13px] text-[#747878]">
+        <div role="status" className="flex min-h-[300px] items-center justify-center font-['Space_Grotesk'] text-[13px] text-[#525552]">
           Loading verification…
         </div>
       }

@@ -271,14 +271,14 @@ function NavEntry({
   };
 
   const className = [
-    "group flex w-full font-['Space_Grotesk'] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6]",
+    "group flex w-full font-['Space_Grotesk'] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6]",
     isMobile
       ? "min-h-[46px] min-w-0 flex-col items-center justify-center gap-1 rounded-[8px] px-1 py-1.5 text-center text-[11px]"
       : "items-center gap-3 rounded-[8px] px-3 py-2 text-left text-[14.5px] md:justify-center md:px-0 lg:justify-start lg:px-3",
     active
       ? isMobile
-        ? "bg-[#EFEAFB] font-semibold text-[#644ABB]"
-        : "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB] shadow-[0_1px_2px_rgba(27,28,24,0.04)]"
+        ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
+        : "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
       : "border border-transparent font-medium text-[#444748]",
     item.enabled || item.setupAction
       ? active
@@ -548,14 +548,14 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                       <Icon name="search" className="h-4 w-4 shrink-0 text-[#666A68] group-hover:text-[#1B1C18]" />
                       <span className="hidden lg:inline">Search</span>
                       <kbd className="ml-auto hidden rounded-[5px] border border-[#DFDDD4] bg-white px-1.5 py-0.5 font-['Space_Grotesk'] text-[12px] font-medium text-[#747878] lg:inline">
-                        ⌘ K
+                        Ctrl/⌘ K
                       </kbd>
                     </button>
                   </div>
 
                   {/* Operations Group */}
                   <div className="flex flex-col gap-1 border-t border-[#E6E5DD] pt-3">
-                    <p className="hidden px-3 pb-1 font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] text-[#8E918B] lg:block">
+                    <p className="hidden px-3 pb-1 font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] text-[#5F6360] lg:block">
                       OPERATIONS
                     </p>
                     {operationsItems.map((item) => (
@@ -571,7 +571,7 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
 
                   {/* Intelligence Group */}
                   <div className="flex flex-col gap-1 border-t border-[#E6E5DD] pt-3">
-                    <p className="hidden px-3 pb-1 font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] text-[#8E918B] lg:block">
+                    <p className="hidden px-3 pb-1 font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] text-[#5F6360] lg:block">
                       INTELLIGENCE
                     </p>
                     {intelligenceItems.map((item) => (
@@ -587,16 +587,16 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
 
                   {/* Workspace & Support Group */}
                   <div className="flex flex-col gap-1 border-t border-[#E6E5DD] pt-3">
-                    <p className="hidden px-3 pb-1 font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] text-[#8E918B] lg:block">
+                    <p className="hidden px-3 pb-1 font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] text-[#5F6360] lg:block">
                       WORKSPACE
                     </p>
 
                     <Link
                       href="/dashboard/billing"
                       aria-current={isRouteActive("/dashboard/billing") ? "page" : undefined}
-                      className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-2 font-['Space_Grotesk'] text-[14.5px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center md:px-0 lg:justify-start lg:px-3 ${
+                      className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-2 font-['Space_Grotesk'] text-[14.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center md:px-0 lg:justify-start lg:px-3 ${
                         isRouteActive("/dashboard/billing")
-                          ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB] shadow-[0_1px_2px_rgba(27,28,24,0.04)]"
+                          ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
                           : "border border-transparent font-medium text-[#444748] hover:bg-[#ECEBE4]/80 hover:text-[#1B1C18]"
                       }`}
                       title="Billing"
@@ -615,9 +615,9 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                     <Link
                       href="/dashboard/settings"
                       aria-current={isRouteActive("/dashboard/settings") ? "page" : undefined}
-                      className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-2 font-['Space_Grotesk'] text-[14.5px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center md:px-0 lg:justify-start lg:px-3 ${
+                      className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-2 font-['Space_Grotesk'] text-[14.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center md:px-0 lg:justify-start lg:px-3 ${
                         isRouteActive("/dashboard/settings")
-                          ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB] shadow-[0_1px_2px_rgba(27,28,24,0.04)]"
+                          ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
                           : "border border-transparent font-medium text-[#444748] hover:bg-[#ECEBE4]/80 hover:text-[#1B1C18]"
                       }`}
                       title="Settings"
@@ -636,9 +636,9 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                     <Link
                       href="/dashboard/support"
                       aria-current={isRouteActive("/dashboard/support") ? "page" : undefined}
-                      className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-2 font-['Space_Grotesk'] text-[14.5px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center md:px-0 lg:justify-start lg:px-3 ${
+                      className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-2 font-['Space_Grotesk'] text-[14.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center md:px-0 lg:justify-start lg:px-3 ${
                         isRouteActive("/dashboard/support")
-                          ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB] shadow-[0_1px_2px_rgba(27,28,24,0.04)]"
+                          ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
                           : "border border-transparent font-medium text-[#444748] hover:bg-[#ECEBE4]/80 hover:text-[#1B1C18]"
                       }`}
                       title="Help & Support"
@@ -688,7 +688,7 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={`font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] ${
-                        profile.trialExpired ? "text-[#A33A32]" : "text-[#8E918B]"
+                        profile.trialExpired ? "text-[#A33A32]" : "text-[#5F6360]"
                       }`}
                     >
                       {profile.trialExpired ? "Trial Expired" : "Trial Status"}
@@ -747,8 +747,8 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                   title="Your profile & options"
                   className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E6E4DC] px-2.5 py-2.5 text-left transition-colors hover:bg-[#ECEBE4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7852D6] md:justify-center lg:justify-start ${
                     userMenuOpen || isRouteActive("/dashboard/profile")
-                      ? "bg-[#E9E8E1]"
-                      : "bg-white/80"
+                      ? "bg-[#F5F1FA]"
+                      : "bg-white"
                   }`}
                 >
                   {profile.avatarUrl ? (
@@ -868,7 +868,7 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
           {/* Main Workspace Area */}
           <main className="min-h-screen pb-24 md:pb-10 md:pl-[72px] lg:pl-[232px]">
             <div className="mx-auto w-full max-w-[1380px] px-4 pb-8 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8">
-              <div className="rounded-[12px] border border-[#E9E8E1]/80 bg-white p-4 shadow-[0_1px_4px_rgba(27,28,24,0.03)] sm:p-6 lg:p-8">
+              <div className="rounded-[16px] border border-[#E9E8E1] bg-white p-4 sm:p-6 lg:p-8">
                 {children}
               </div>
             </div>
@@ -877,7 +877,7 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
           {/* Mobile Bottom Navigation + Full Navigation Drawer */}
           <nav
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E9E8E1] bg-white/95 px-1.5 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5 backdrop-blur md:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E9E8E1] bg-white px-1.5 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5 md:hidden"
           >
             {NAV_ITEMS.slice(0, 4).map((item) => (
               <NavEntry
@@ -957,8 +957,8 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                           aria-current={active ? "page" : undefined}
                           className={`flex min-h-[44px] items-center gap-3 rounded-[8px] px-3 py-2.5 font-['Space_Grotesk'] text-[14.5px] transition-colors ${
                             active
-                              ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB]"
-                              : "text-[#444748] hover:bg-[#ECEBE4]"
+                              ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
+                              : "border border-transparent text-[#444748] hover:bg-[#ECEBE4]"
                           }`}
                         >
                           <Icon name={item.icon} className="h-4 w-4 shrink-0" />
@@ -972,8 +972,8 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                       aria-current={isRouteActive("/dashboard/billing") ? "page" : undefined}
                       className={`flex min-h-[44px] items-center gap-3 rounded-[8px] px-3 py-2.5 font-['Space_Grotesk'] text-[14.5px] transition-colors ${
                         isRouteActive("/dashboard/billing")
-                          ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB]"
-                          : "text-[#444748] hover:bg-[#ECEBE4]"
+                          ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
+                          : "border border-transparent text-[#444748] hover:bg-[#ECEBE4]"
                       }`}
                     >
                       <Icon name="billing" className="h-4 w-4 shrink-0" />
@@ -985,8 +985,8 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                       aria-current={isRouteActive("/dashboard/settings") ? "page" : undefined}
                       className={`flex min-h-[44px] items-center gap-3 rounded-[8px] px-3 py-2.5 font-['Space_Grotesk'] text-[14.5px] transition-colors ${
                         isRouteActive("/dashboard/settings")
-                          ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB]"
-                          : "text-[#444748] hover:bg-[#ECEBE4]"
+                          ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
+                          : "border border-transparent text-[#444748] hover:bg-[#ECEBE4]"
                       }`}
                     >
                       <Icon name="settings" className="h-4 w-4 shrink-0" />
@@ -998,8 +998,8 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                       aria-current={isRouteActive("/dashboard/support") ? "page" : undefined}
                       className={`flex min-h-[44px] items-center gap-3 rounded-[8px] px-3 py-2.5 font-['Space_Grotesk'] text-[14.5px] transition-colors ${
                         isRouteActive("/dashboard/support")
-                          ? "border border-[#E6E4DC] bg-white font-semibold text-[#644ABB]"
-                          : "text-[#444748] hover:bg-[#ECEBE4]"
+                          ? "border border-[#B8A8D8] bg-[#F5F1FA] font-semibold text-[#514276]"
+                          : "border border-transparent text-[#444748] hover:bg-[#ECEBE4]"
                       }`}
                     >
                       <svg
@@ -1025,7 +1025,7 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                   {profile.isTrial ? (
                     <div className="rounded-[10px] border border-[#E6E4DC] bg-white p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] ${profile.trialExpired ? "text-[#A33A32]" : "text-[#8E918B]"}`}>
+                        <span className={`font-['Space_Grotesk'] text-[12px] font-bold uppercase tracking-[0.08em] ${profile.trialExpired ? "text-[#A33A32]" : "text-[#5F6360]"}`}>
                           {profile.trialExpired ? "Trial Expired" : "Trial Status"}
                         </span>
                         {trialDays !== null ? (
@@ -1103,10 +1103,10 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
           ) : null}
 
           {searchOpen ? (
-            <div className="fixed inset-0 z-[60] flex items-start justify-center bg-[#1B1C18]/25 px-4 pt-[15vh]" onMouseDown={(event) => {
+            <div className="fixed inset-0 z-[60] flex items-start justify-center bg-[#1B1C18]/25 backdrop-blur-[2px] px-4 pt-[15vh]" onMouseDown={(event) => {
               if (event.target === event.currentTarget) setSearchOpen(false);
             }}>
-              <div ref={searchDialogRef} role="dialog" aria-modal="true" aria-label="Search Foolioo workspace" tabIndex={-1} className="w-full max-w-[520px] overflow-hidden rounded-[10px] border border-[#E9E8E1] bg-white shadow-[0_20px_64px_rgba(27,28,24,0.18)] outline-none">
+              <div ref={searchDialogRef} role="dialog" aria-modal="true" aria-label="Search Foolioo workspace" tabIndex={-1} className="w-full max-w-[520px] overflow-hidden rounded-[16px] border border-[#E9E8E1] bg-white shadow-[0_20px_64px_rgba(27,28,24,0.18)] outline-none">
                 <div className="flex items-center gap-3 border-b border-[#E9E8E1] px-4 py-3">
                   <Icon name="search" className="h-4 w-4 text-[#747878]" />
                   <input
@@ -1114,9 +1114,9 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder="Search Foolioo"
-                    className="min-w-0 flex-1 bg-transparent font-['Space_Grotesk'] text-[14.5px] text-[#1B1C18] outline-none placeholder:text-[#A0A3A2]"
+                    className="min-w-0 flex-1 bg-transparent font-['Space_Grotesk'] text-[14.5px] text-[#1B1C18] outline-none placeholder:text-[#5F6360]"
                   />
-                  <button type="button" onClick={() => setSearchOpen(false)} className="cursor-pointer rounded p-1 text-[#747878] hover:bg-[#F5F4ED]" aria-label="Close search">
+                  <button type="button" onClick={() => setSearchOpen(false)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center cursor-pointer rounded-[6px] text-[#5F6360] hover:bg-[#F5F4ED]" aria-label="Close search">
                     <Icon name="close" className="h-4 w-4" />
                   </button>
                 </div>
@@ -1160,17 +1160,17 @@ export function DashboardShell({ profile, children }: DashboardShellProps) {
                   )}
                   {filteredItems.length === 0 ? <p className="px-3 py-5 text-center font-['Space_Grotesk'] text-[14px] text-[#747878]">No matching sections.</p> : null}
                 </div>
-                <div className="border-t border-[#E9E8E1] px-4 py-2 font-['Space_Grotesk'] text-[12px] text-[#929493]">Navigate to sections available in this workspace</div>
+                <div className="border-t border-[#E9E8E1] px-4 py-2 font-['Space_Grotesk'] text-[12px] text-[#5F6360]">Navigate to sections available in this workspace</div>
               </div>
             </div>
           ) : null}
 
           {settingsOpen ? (
             <div
-              className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1B1C18]/30 px-4 py-8"
+              className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1B1C18]/30 backdrop-blur-[2px] px-4 py-8"
               onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}
             >
-              <section ref={settingsDialogRef} role="dialog" aria-modal="true" aria-labelledby="workspace-settings-title" tabIndex={-1} className="w-full max-w-[480px] rounded-[10px] border border-[#E9E8E1] bg-white p-5 shadow-[0_20px_64px_rgba(27,28,24,0.2)] outline-none sm:p-6">
+              <section ref={settingsDialogRef} role="dialog" aria-modal="true" aria-labelledby="workspace-settings-title" tabIndex={-1} className="w-full max-w-[480px] max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-[16px] border border-[#E9E8E1] bg-white p-5 shadow-[0_20px_64px_rgba(27,28,24,0.2)] outline-none sm:p-6">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="font-['Space_Grotesk'] text-[12px] font-bold tracking-[0.09em] text-[#747878]">ACCOUNT</p>

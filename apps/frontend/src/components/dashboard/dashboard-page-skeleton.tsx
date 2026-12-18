@@ -143,14 +143,14 @@ export function DashboardPageSkeleton({ variant = "table", showSidebar = false }
 
   return (
     <div className="min-h-screen bg-[#FBF9F2]" aria-busy="true" aria-live="polite">
-      <aside className="fixed inset-y-0 left-0 hidden w-[72px] border-r border-[#E9E8E1] bg-[#F5F4ED] px-3 py-5 md:block lg:w-[208px]">
+      <aside className="fixed inset-y-0 left-0 hidden w-[72px] border-r border-[#E9E8E1] bg-[#F5F4ED] px-3 py-5 md:block lg:w-[232px]">
         <div className="flex items-center gap-2"><div className={`${block} h-8 w-8 rounded-full`} /><div className={`${block} hidden h-4 w-24 lg:block`} /></div>
         <div className="mt-10 space-y-3">{Array.from({ length: 7 }, (_, item) => <div key={item} className="flex items-center gap-3 rounded-[5px] px-2 py-2"><div className={`${block} h-4 w-4 rounded`} /><div className={`${block} hidden h-3 w-24 lg:block`} /></div>)}</div>
         <div className="absolute inset-x-3 bottom-7 flex items-center gap-3"><div className={`${block} h-8 w-8 rounded-full`} /><div className={`${block} hidden h-3 w-24 lg:block`} /></div>
       </aside>
-      <main className="min-h-screen pb-8 md:pl-[72px] lg:pl-[208px]">
-        <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-14">
-          <div className="rounded-[12px] border border-[#ECEBE5] bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] sm:p-7 lg:p-8">{content}</div>
+      <main className="min-h-screen pb-24 md:pb-10 md:pl-[72px] lg:pl-[232px]">
+        <div className="mx-auto w-full max-w-[1380px] px-4 pb-8 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8">
+          <div className="rounded-[16px] border border-[#E9E8E1] bg-white p-4 sm:p-6 lg:p-8">{content}</div>
         </div>
       </main>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import recordings from "./hero-samples.json";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -35,7 +36,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "en",
     label: "English",
     badge: "English",
-    audioSrc: "/samples/hero-sample-call-eng.mp3",
+    audioSrc: recordings.en.src,
     defaultDurationSec: 49,
     agentTitle: "Sarah · Folio",
     callerSubtitle: "Rahul · Customer Support Automation",
@@ -174,7 +175,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
     key: "hi",
     label: "हिंदी",
     badge: "हिंदी",
-    audioSrc: "/samples/hero-sample-call-hin.mp3",
+    audioSrc: recordings.hi.src,
     defaultDurationSec: 47,
     agentTitle: "Priya · Data Science Course",
     callerSubtitle: "Rahul · Course Enquiry",
@@ -271,7 +272,7 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
   key: "te",
   label: "తెలుగు",
   badge: "తెలుగు",
-  audioSrc: "/samples/hero-sample-call-tel.mp3",
+  audioSrc: recordings.te.src,
   defaultDurationSec: 52.23,
   agentTitle: "Priya · Real Estate Advisor",
   callerSubtitle: "Rahul · Apartment Enquiry",
@@ -359,13 +360,9 @@ const CALL_SAMPLES: Record<LanguageKey, CallSample> = {
 },
 };
 
+const INITIAL_LANGUAGE: LanguageKey = "hi";
 const LANGUAGE_ORDER: LanguageKey[] = ["en", "hi", "te"];
 
-const PEAK_COUNT = 96;
-const peakCache = new Map<string, number[]>();
-const waveformLoads = new Map<string, Promise<number[]>>();
-// Set false to compare the solid card without changing any other styling.
-const GLASS_CARD = true;
 const SPEEDS = [1, 1.25, 1.5];
 const TITLES: Record<LanguageKey, string> = {
   hi: "Education counselling", en: "Customer support automation", te: "Real estate enquiry",
@@ -383,59 +380,6 @@ function getTurnIndexAtTime(transcript: TranscriptTurn[], sec: number) {
     index = i;
   }
   return index;
-}
-
-function loadWaveform(src: string): Promise<number[]> {
-  const cached = peakCache.get(src);
-  if (cached) return Promise.resolve(cached);
-
-  const pending = waveformLoads.get(src);
-  if (pending) return pending;
-
-  const load = (async () => {
-    let context: AudioContext | undefined;
-    try {
-      const response = await fetch(src);
-      if (!response.ok) throw new Error("Audio unavailable");
-      const bytes = await response.arrayBuffer();
-      context = new AudioContext();
-      const buffer = await context.decodeAudioData(bytes);
-      const peaks = Array.from({ length: PEAK_COUNT }, (_, i) => {
-        const start = Math.floor(i * buffer.length / PEAK_COUNT);
-        const end = Math.floor((i + 1) * buffer.length / PEAK_COUNT);
-        let peak = 0;
-        for (let c = 0; c < buffer.numberOfChannels; c++) {
-          const channel = buffer.getChannelData(c);
-          for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(channel[j]));
-        }
-        return peak;
-      });
-      const max = Math.max(...peaks, 0.001);
-      const normalized = peaks.map(p => Math.max(0.035, Math.pow(p / max, 0.75)));
-      peakCache.set(src, normalized);
-      return normalized;
-    } finally {
-      if (context && context.state !== "closed") void context.close().catch(() => {});
-    }
-  })();
-
-  waveformLoads.set(src, load);
-  void load.catch(() => waveformLoads.delete(src));
-  return load;
-}
-
-function useWaveform(src: string) {
-  const [result, setResult] = useState<{ src: string; peaks: number[] | null; failed?: boolean } | null>(null);
-  useEffect(() => {
-    const cached = peakCache.get(src);
-    if (cached) { setResult({ src, peaks: cached }); return; }
-    let disposed = false;
-    void loadWaveform(src)
-      .then(peaks => { if (!disposed) setResult({ src, peaks }); })
-      .catch(() => { if (!disposed) setResult({ src, peaks: null, failed: true }); });
-    return () => { disposed = true; };
-  }, [src]);
-  return result?.src === src ? result : null;
 }
 
 function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: LanguageKey; onLanguageChange: (lang: LanguageKey) => void }) {
@@ -465,11 +409,6 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [volumeOpen]);
-  useEffect(() => {
-    for (const sample of Object.values(CALL_SAMPLES)) {
-      void loadWaveform(sample.audioSrc).catch(() => {});
-    }
-  }, []);
   function changeVolume(next: number) {
     const audio = audioRef.current;
     if (!audio) return;
@@ -517,7 +456,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
     }
     return grouped;
   }, [sample]);
-  const waveform = useWaveform(sample.audioSrc);
+  const peaks = recordings[selectedLang].peaks;
   const active = getTurnIndexAtTime(turns, elapsed);
   const progress = Math.min(1, Math.max(0, elapsed / duration));
   const agent = sample.agentTitle.split(" · ")[0];
@@ -563,43 +502,48 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
   }
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77776e] focus-visible:ring-offset-2";
   return (
-    <div className={`min-w-0 rounded-[20px] border border-[#dedbd1] p-5 font-['Space_Grotesk'] text-[#1B1C18] shadow-[0_12px_38px_rgba(27,28,24,0.06)] sm:p-7 ${GLASS_CARD ? "bg-white/55 backdrop-blur-md" : "bg-[#FFFEFA]"}`}>
-      <audio ref={audioRef} src={sample.audioSrc} preload="metadata" muted={muted}
+    <div className="min-w-0 rounded-[20px] border border-[#DDDAD0] bg-[#FFFEFB] p-4 text-[#1B1C18] shadow-[0_18px_48px_-22px_rgba(55,39,18,0.26),0_2px_4px_rgba(55,39,18,0.04)] sm:p-7">
+      <audio ref={audioRef} src={sample.audioSrc} preload="auto" muted={muted}
         onLoadedMetadata={e => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDuration(d); e.currentTarget.playbackRate = speed; if (pendingSeek.current !== null) { seek(pendingSeek.current); pendingSeek.current = null; } }}
         onVolumeChange={e => { setMuted(e.currentTarget.muted); setVolume(e.currentTarget.volume); }}
         onPlay={() => { setPlaying(true); setEnded(false); setHasPlayed(true); }} onPause={() => setPlaying(false)}
         onTimeUpdate={e => setElapsed(e.currentTarget.currentTime)}
         onEnded={e => { setPlaying(false); setElapsed(e.currentTarget.currentTime); setEnded(true); }}
         onError={() => { setPlaying(false); setError("Recording unavailable."); }} />
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#686961]">Call recording</span>
-        <span className="text-xs text-[#686961]">Sample conversation</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="var(--brand-accent)" strokeWidth="2.5" strokeLinecap="round">
+            <path d="M3 9v4m4-8v12m4-15v18m4-14v10m4-7v4" />
+          </svg>
+          Sample call
+        </span>
+        <span className="text-xs text-[#5F6360]">{playing ? "Playing" : ended ? "Finished" : hasPlayed ? "Paused" : "Choose a language"}</span>
       </div>
-      <div className="mt-4 flex items-center gap-6 border-b border-[#dedbd1]" aria-label="Recording language">
-        {LANGUAGE_ORDER.map(lang => <button key={lang} type="button" aria-pressed={selectedLang === lang} onClick={() => onLanguageChange(lang)} className={`relative pb-3 text-sm transition-colors motion-reduce:transition-none ${focus} ${selectedLang === lang ? "font-semibold text-[#1B1C18]" : "text-[#686961] hover:text-[#1B1C18]"}`}>
-          {CALL_SAMPLES[lang].label}<span className={`absolute inset-x-0 bottom-[-1px] h-[2px] ${selectedLang === lang ? "bg-[#1B1C18]" : "bg-transparent"}`} />
+      <div className="mt-4 grid grid-cols-3 rounded-xl bg-[#F2F0E9] p-1" role="group" aria-label="Recording language">
+        {LANGUAGE_ORDER.map(lang => <button key={lang} type="button" aria-pressed={selectedLang === lang} onClick={() => onLanguageChange(lang)} className={`min-h-10 rounded-lg px-1 text-sm transition-colors ${focus} ${selectedLang === lang ? "bg-white font-semibold shadow-sm" : "text-[#525552] hover:bg-white/60"}`}>
+          {CALL_SAMPLES[lang].label}
         </button>)}
       </div>
-      <div className="mt-5 min-h-[60px]">
+      <div className="mt-4 sm:mt-6">
         <h2 className="text-[clamp(20px,2vw,26px)] font-medium leading-tight tracking-[-0.035em]">{TITLES[selectedLang]}</h2>
         <p className="mt-1 text-xs text-[#686961]">{agent}, AI agent · Rahul, customer</p>
       </div>
-      <div className="relative mt-3 h-[76px]">
+      <div className="relative mt-3 h-14 sm:mt-5 sm:h-[76px]">
         <svg viewBox="0 0 480 76" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
-          {waveform?.peaks ? waveform.peaks.map((peak, i) => <rect key={i} x={i * 5 + 1} y={38 - peak * 35} width="2.7" height={peak * 70} rx="1.35" fill={i / PEAK_COUNT < progress ? "#1B1C18" : "#b9b9b0"} />) : <line x1="0" y1="38" x2="480" y2="38" stroke="#c8c7bd" />}
+          {peaks.map((peak, i) => <rect key={i} x={i * 5 + 1} y={38 - peak * 35} width="2.7" height={peak * 70} rx="1.35" fill={i / peaks.length < progress ? "#D64B13" : "#85867E"} />)}
           {elapsed > 0 && <line x1={progress * 480} x2={progress * 480} y1="0" y2="76" stroke="#1B1C18" strokeWidth="1" />}
         </svg>
         <input type="range" min={0} max={duration} step={0.01} value={Math.min(elapsed, duration)} onChange={e => seek(Number(e.target.value))} aria-label="Seek recording" aria-valuetext={formatTimer(elapsed)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-100 focus-visible:accent-[#1B1C18]" />
       </div>
-      <div className="mt-3 flex items-center gap-3">
-        <button type="button" onClick={() => playing ? audioRef.current?.pause() : void play()} aria-label={playing ? "Pause recording" : "Play recording"} className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-[#1B1C18] text-white hover:bg-[#383932] ${focus}`}>
+      <div className="mt-3 flex items-center gap-1 sm:gap-3">
+        <button type="button" onClick={() => playing ? audioRef.current?.pause() : void play()} aria-label={playing ? "Pause recording" : "Play recording"} className={`mr-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FD7032] text-[#1B1C18] transition-colors hover:bg-[#FF8955] sm:size-12 ${focus}`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{playing ? <><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></> : <path d="M8 5v14l12-7z"/>}</svg>
         </button>
         <span className="text-xs tabular-nums">{formatTimer(elapsed)} <span className="text-[#686961]">/ {formatTimer(duration)}</span></span>
         <div className="flex-1" />
-        <button type="button" aria-label={`Playback speed ${speed} times; change speed`} onClick={() => { const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }} className={`min-w-10 text-sm ${focus}`}>{speed}×</button>
+        <button type="button" aria-label={`Playback speed ${speed} times; change speed`} onClick={() => { const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }} className={`min-h-10 min-w-10 text-sm ${focus}`}>{speed}×</button>
         <div ref={volumeRef} className="relative shrink-0">
-          <button ref={volumeButtonRef} type="button" aria-label="Adjust recording volume" aria-expanded={volumeOpen} onClick={() => setVolumeOpen(open => !open)} className={`p-2 ${focus}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/>{muted || volume === 0 ? <path d="m16 9 5 6m0-6-5 6"/> : <><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg></button>
+          <button ref={volumeButtonRef} type="button" aria-label="Adjust recording volume" aria-expanded={volumeOpen} onClick={() => setVolumeOpen(open => !open)} className={`grid size-10 place-items-center ${focus}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/>{muted || volume === 0 ? <path d="m16 9 5 6m0-6-5 6"/> : <><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>}</svg></button>
           {volumeOpen && (
             <div className="absolute bottom-full right-0 z-30 mb-2 w-48 rounded-xl border border-[#dedbd1] bg-[#FFFEFA] p-3 shadow-[0_6px_24px_rgba(27,28,24,0.12)]" role="group" aria-label="Recording volume">
               <div className="flex items-center justify-between text-xs"><span>Volume</span><span className="tabular-nums">{Math.round((muted ? 0 : volume) * 100)}%</span></div>
@@ -609,8 +553,8 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
           )}
         </div>
       </div>
-      <div className="mt-1 min-h-4 text-[11px] leading-4 text-[#686961]" role="status">
-        {error || (waveform?.failed ? "Waveform unavailable; playback controls remain available." : "")}
+      <div className="text-xs leading-5 text-[#A12D25] empty:hidden" role="status">
+        {error}
         {playing && !error && (muted || volume <= 0.15) && (
           <p>{muted ? "Recording is muted. Open the volume control to unmute." : "Can't hear the recording? Turn up your player volume."}</p>
         )}
@@ -619,6 +563,7 @@ function CallPlayer({ selectedLang, onLanguageChange }: { selectedLang: Language
         className={`grid transition-[grid-template-rows,opacity] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           hasPlayed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
         }`}
+        inert={!hasPlayed}
         aria-hidden={!hasPlayed}
       >
         <div className="min-h-0 overflow-hidden">
@@ -660,7 +605,16 @@ export const Hero = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [workEmail, setWorkEmail] = useState("");
-  const [selectedLang, setSelectedLang] = useState<LanguageKey>("hi");
+  const [selectedLang, setSelectedLang] = useState<LanguageKey>(INITIAL_LANGUAGE);
+  useEffect(() => {
+    // The visible player preloads Hindi. Warm the others once per hero mount.
+    for (const lang of LANGUAGE_ORDER) {
+      if (lang === INITIAL_LANGUAGE) continue;
+      void fetch(recordings[lang].src)
+        .then(response => response.ok ? response.arrayBuffer() : undefined)
+        .catch(() => { /* The player retries on selection. */ });
+    }
+  }, []);
   const supabase = useMemo(() => createClient(), []);
   useEffect(() => {
     let mounted = true;
@@ -697,98 +651,87 @@ export const Hero = () => {
   return (
     <section
       id="demo"
-      className="relative mx-auto w-full max-w-[1280px] overflow-hidden px-6 pb-20 pt-10 md:px-10 md:pb-28 md:pt-16"
+      className="mx-auto grid max-w-[1280px] gap-y-6 px-5 py-9 sm:px-8 sm:py-14 md:px-10 lg:grid-cols-2 lg:grid-rows-[auto_auto] lg:gap-x-12 lg:py-20 xl:py-20"
     >
-      <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-12">
-        {/* Left Column: Headline, Subcopy, Auth CTA */}
-        <div className="flex flex-col items-start text-left lg:col-span-6">
-          <h1 className="tracking-tight">
-            <span className="block font-['Newsreader'] text-[44px] font-normal leading-[1.06] tracking-[-1px] text-[#1B1C18] sm:text-[54px] xl:text-[62px]">
-              Enterprise communication
-            </span>
-            <span className="block font-['Space_Grotesk'] text-[44px] font-medium leading-[1.06] tracking-[-1px] text-[#1B1C18] sm:text-[54px] xl:text-[62px]">
-              automation across every
-            </span>
-            <span className="block font-['Newsreader'] text-[44px] font-normal italic leading-[1.06] tracking-[-1px] text-[#1B1C18] sm:text-[54px] xl:text-[62px]">
-              channel and workflow.
-            </span>
-          </h1>
-
-          <p className="mt-6 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-[25px] tracking-[0.1px] text-[#525552] md:text-[16px]">
-            Automate voice calls, WhatsApp, SMS, email, and tool workflows under
-            your exact rules, starting at{" "}
-            <span className="font-semibold text-[#1B1C18] tabular-nums">
-              ₹4.20/minute
-            </span>{" "}
-            (~77% less than an outsourced call center).
-          </p>
-
-          {/* CTA Area (Dynamic based on Auth) */}
-          <div className="mt-8 flex w-full max-w-[520px] flex-col">
-            {!isLoading && (
-              <>
-                {user ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link
-                      href="/dashboard"
-                      className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-[#1B1C18] px-6 font-['Space_Grotesk'] text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#34352F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
-                    >
-                      <span>Go to Dashboard</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                    <Link
-                      href="/live-demo"
-                      className="inline-flex h-11 shrink-0 items-center justify-center rounded-md border border-[#E3DFD3] bg-white px-5 font-['Space_Grotesk'] text-[13px] font-semibold text-[#1B1C18] shadow-2xs transition-colors duration-150 hover:bg-[#F5F3EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
-                    >
-                      Do a Trial Call
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-2">
-                    <input
-                      type="email"
-                      value={workEmail}
-                      onChange={(e) => setWorkEmail(e.target.value)}
-                      placeholder="Enter your work email"
-                      aria-label="Work email"
-                      className="h-11 flex-1 rounded-md border border-[#DCD8CC] bg-white px-4 font-['Space_Grotesk'] text-[13px] text-[#1B1C18] placeholder-[#5F6360] shadow-2xs outline-none transition-colors focus:border-[#1B1C18] focus-visible:ring-2 focus-visible:ring-[#FD7032]"
-                    />
-                    <Link
-                      href={signUpHref}
-                      className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#34352F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
-                    >
-                      <span>Start free trial</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                    <Link
-                      href="/live-demo"
-                      className="flex h-11 shrink-0 items-center justify-center rounded-md border border-[#DCD8CC] bg-white px-4 font-['Space_Grotesk'] text-[13px] font-semibold text-[#1B1C18] shadow-2xs transition-colors duration-150 hover:bg-[#F5F3EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
-                    >
-                      Trial call
-                    </Link>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 font-['Space_Grotesk'] text-[12px] font-normal text-[#525552]">
-            {!isLoading && !user && (
-              <>
-                <span>7-day free trial</span>
-                <span aria-hidden="true">•</span>
-                <span>No credit card required</span>
-                <span aria-hidden="true">•</span>
-              </>
-            )}
-            <span>99.95% Uptime</span>
-            <span aria-hidden="true">•</span>
-            <span>TRAI &amp; DPDP ready</span>
-          </div>
+      <div className="min-w-0 self-end">
+        <h1 className="text-[clamp(1.85rem,8.9vw,3.5rem)] leading-[1.06] tracking-[-0.035em] lg:text-[clamp(2.75rem,4.35vw,3.625rem)]">
+          <span className="block font-['Newsreader']">Enterprise communication</span>{" "}
+          <span className="block text-balance text-[0.83em] font-medium leading-[1.22]">automation across every</span>{" "}
+          <em className="block font-['Newsreader']">channel and workflow.</em>
+        </h1>
+        <p className="mt-4 max-w-[54ch] font-['Space_Grotesk'] text-[15px] font-normal leading-6 tracking-[0.1px] text-[#525552] md:text-[16px]">
+          Automate voice calls, WhatsApp, SMS, email, and tool workflows under
+          your exact rules, starting at{" "}
+          <span className="font-semibold text-[#1B1C18] tabular-nums">
+            ₹4.20/minute
+          </span>{" "}
+          (~77% less than an outsourced call center).
+        </p>
+      </div>
+      <div className="min-w-0 self-center lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <CallPlayer key={selectedLang} selectedLang={selectedLang} onLanguageChange={setSelectedLang} />
+      </div>
+      <div className="min-w-0 self-start lg:col-start-1 lg:row-start-2">
+        <div className="flex w-full max-w-[540px] flex-col">
+          {!isLoading && (
+            <>
+              {user ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-[#1B1C18] px-6 font-['Space_Grotesk'] text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#34352F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
+                  >
+                    <span>Go to Dashboard</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link
+                    href="/live-demo"
+                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-md border border-[#E3DFD3] bg-white px-5 font-['Space_Grotesk'] text-[13px] font-semibold text-[#1B1C18] shadow-2xs transition-colors duration-150 hover:bg-[#F5F3EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
+                  >
+                    Try a call
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-2">
+                  <input
+                    type="email"
+                    value={workEmail}
+                    onChange={(e) => setWorkEmail(e.target.value)}
+                    placeholder="Enter your work email"
+                    aria-label="Work email"
+                    className="h-11 min-w-0 rounded-md border border-[#898B82] bg-white px-3 sm:flex-1 font-['Space_Grotesk'] text-base text-[#1B1C18] placeholder-[#5F6360] sm:text-[13px] shadow-2xs outline-none transition-colors focus:border-[#1B1C18] focus-visible:ring-2 focus-visible:ring-[#FD7032]"
+                  />
+                  <Link
+                    href={signUpHref}
+                    className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#1B1C18] px-5 font-['Space_Grotesk'] text-[13px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#34352F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
+                  >
+                    <span>Start free trial</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link
+                    href="/live-demo"
+                    className="flex h-11 shrink-0 items-center justify-center rounded-md border border-[#DCD8CC] bg-white px-4 font-['Space_Grotesk'] text-[13px] font-semibold text-[#1B1C18] shadow-2xs transition-colors duration-150 hover:bg-[#F5F3EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD7032] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F2]"
+                  >
+                    Try a call
+                  </Link>
+                </div>
+              )}
+            </>
+          )}
         </div>
 
-        <div className="min-w-0 lg:col-span-6">
-          <CallPlayer key={selectedLang} selectedLang={selectedLang} onLanguageChange={setSelectedLang} />
+        <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 font-['Space_Grotesk'] text-[12px] font-normal text-[#525552]">
+          {!isLoading && !user && (
+            <>
+              <span>7-day free trial</span>
+              <span aria-hidden="true">•</span>
+              <span>No credit card required</span>
+              <span aria-hidden="true">•</span>
+            </>
+          )}
+          <span>99.95% Uptime</span>
+          <span aria-hidden="true">•</span>
+          <span>TRAI &amp; DPDP ready</span>
         </div>
       </div>
     </section>

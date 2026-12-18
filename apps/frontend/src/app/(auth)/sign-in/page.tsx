@@ -42,11 +42,11 @@ function SignInContent() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[384px]">
+    <div className="mx-auto w-full">
       <div className="mb-6 sm:mb-7">
-        <div className="mb-3 sm:mb-4 inline-flex items-center gap-2 rounded-full border border-[#E7DEFF] bg-[#F4F0FF] px-3 py-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#7852D6]" aria-hidden="true" />
-          <span className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[1.25px] text-[#644ABB]">
+        <div className="mb-3 sm:mb-4 flex items-center gap-2.5">
+          <span className="h-px w-7 bg-[#FD7032]" aria-hidden="true" />
+          <span className="font-['Space_Grotesk'] text-[10px] font-semibold uppercase tracking-[1.25px] text-[#525552]">
             Workspace access
           </span>
         </div>
@@ -54,10 +54,10 @@ function SignInContent() {
         <h1 className="font-['Newsreader'] text-[clamp(2.25rem,5vw,2.75rem)] font-normal leading-[1.04] tracking-[-1.1px] text-[#1B1C18]">
           Welcome back.
         </h1>
-        <p className="mt-3 max-w-[330px] font-['Space_Grotesk'] text-[13px] leading-[21px] text-[#747878] sm:text-[14px]">
+        <p className="mt-3 max-w-[330px] font-['Space_Grotesk'] text-[13px] leading-[21px] text-[#525552] sm:text-[14px]">
           Sign in to pick up where your team left off.
         </p>
-        <div className="mt-3 sm:mt-4 flex items-center gap-2 font-['Space_Grotesk'] text-[11px] font-medium text-[#747878]">
+        <div className="mt-3 sm:mt-4 flex items-center gap-2 font-['Space_Grotesk'] text-[12px] font-medium text-[#525552]">
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-[#7852D6]" fill="none" aria-hidden="true">
             <path d="M4.2 7V5.2a3.8 3.8 0 0 1 7.6 0V7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
             <rect x="2.7" y="7" width="10.6" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
@@ -76,17 +76,15 @@ function SignInContent() {
       )}
 
       <div className="flex flex-col gap-4">
-        <div className="[&_button]:!min-h-[48px] [&_button]:!w-full [&_button]:!rounded-lg [&_button]:!border [&_button]:!border-[#DCDAD0] [&_button]:!bg-white [&_button]:!font-['Space_Grotesk'] [&_button]:!text-[13px] [&_button]:!font-semibold [&_button]:!text-[#1B1C18] [&_button]:!shadow-[0_1px_2px_rgba(24,24,20,0.05)] [&_button]:transition-colors [&_button:hover]:!bg-[#F8F7F2]">
-          <GoogleButton redirectTo={safeRedirect} />
-        </div>
+        <GoogleButton redirectTo={safeRedirect} />
 
         {EMAIL_AUTH_DISABLED ? (
           <div
             role="status"
-            className="rounded-lg border border-[#E6E3D8] bg-[#F8F6EF] px-3.5 py-3 font-['Space_Grotesk'] text-[11.5px] leading-[18px] text-[#666862]"
+            className="border-l-2 border-[#C6C3B6] pl-4 font-['Space_Grotesk'] text-[13px] leading-5 text-[#525552]"
           >
             <p className="font-semibold text-[#1B1C18]">Google sign-in is active</p>
-            <p className="mt-0.5 text-[#747878]">
+            <p className="mt-0.5 text-[#525552]">
               Email &amp; OTP sign-in is temporarily paused. Sign in with Google instead.
             </p>
           </div>
@@ -119,6 +117,7 @@ function SignInContent() {
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
+                    className="pr-12"
                     label="Password"
                     placeholder="Enter your password"
                     autoComplete="current-password"
@@ -130,18 +129,18 @@ function SignInContent() {
                     onClick={() => setShowPassword((current) => !current)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="absolute right-2 top-[36px] inline-flex h-8 w-8 items-center justify-center rounded-md text-[#85877F] transition-colors hover:bg-[#F2F0EA] hover:text-[#51496A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A995D7]"
+                    className="absolute right-2 top-[36px] inline-flex h-8 w-8 items-center justify-center rounded-md text-[#5F6360] transition-colors hover:bg-[#F2F0EA] hover:text-[#51496A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A995D7]"
                   >
                     <VisibilityIcon visible={showPassword} />
                   </button>
                 </div>
                 {capsLockOn && (
-                  <p role="status" className="-mt-1 font-['Space_Grotesk'] text-[11px] text-[#9A6700]">
+                  <p role="status" className="-mt-1 font-['Space_Grotesk'] text-[12px] text-[#9A6700]">
                     Caps Lock is on.
                   </p>
                 )}
                 <div className="-mt-0.5 flex items-center justify-between gap-3">
-                  <label className="inline-flex cursor-pointer items-center gap-2 font-['Space_Grotesk'] text-[11px] text-[#747878]">
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-['Space_Grotesk'] text-[12px] text-[#525552]">
                     <input
                       type="checkbox"
                       name="rememberMe"
@@ -152,7 +151,7 @@ function SignInContent() {
                   </label>
                   <Link
                     href="/forgot-password"
-                    className="font-['Space_Grotesk'] text-[11px] font-medium text-[#747878] underline decoration-transparent underline-offset-4 transition-colors hover:text-[#7852D6] hover:decoration-[#7852D6]"
+                    className="font-['Space_Grotesk'] text-[12px] font-medium text-[#525552] underline decoration-transparent underline-offset-4 transition-colors hover:text-[#7852D6] hover:decoration-[#7852D6]"
                   >
                     Forgot password?
                   </Link>
@@ -178,8 +177,8 @@ function SignInContent() {
         )}
       </div>
 
-      <div className="mt-6 border-t border-[#E9E8E1] pt-4 sm:mt-7 sm:pt-5">
-        <p className="text-center font-['Space_Grotesk'] text-[12px] leading-5 text-[#747878] sm:text-[13px]">
+      <div className="mt-7 sm:mt-8">
+        <p className="text-center font-['Space_Grotesk'] text-[12px] leading-5 text-[#525552] sm:text-[13px]">
           New to Foolioo?{" "}
           <Link
             href={safeRedirect ? `/sign-up?redirect=${encodeURIComponent(safeRedirect)}` : "/sign-up"}
@@ -189,7 +188,7 @@ function SignInContent() {
           </Link>
         </p>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -197,7 +196,7 @@ export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[300px] items-center justify-center font-['Space_Grotesk'] text-[13px] text-[#747878]">
+        <div role="status" className="flex min-h-[300px] items-center justify-center font-['Space_Grotesk'] text-[13px] text-[#525552]">
           Loading…
         </div>
       }

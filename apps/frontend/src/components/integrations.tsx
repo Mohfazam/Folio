@@ -71,16 +71,16 @@ export const Integrations = () => {
   ];
 
   return (
-    <section className="w-full bg-[#FBF9F2] py-20 md:py-28">
-      <div className="mx-auto w-full max-w-[1240px] px-6 md:px-10">
+    <section className="w-full bg-[#FBF9F2] py-14 md:py-20">
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 md:px-10">
         <div className="flex flex-col items-center text-center">
           <span className="font-['Space_Grotesk'] text-[11px] font-semibold uppercase tracking-[1.5px] text-[#525552]">
             INTEGRATIONS
           </span>
           <h2 className="mt-4 max-w-[620px]">
             <span className="block font-['Newsreader'] text-[36px] font-normal leading-[1.12] tracking-[-0.8px] text-[#1B1C18] sm:text-[46px] md:text-[52px]">
-              Works with the tools your{" "}
-              <span className="italic">team already uses.</span>
+              Connect calls to{" "}
+              <span className="italic">your existing tools.</span>
             </span>
           </h2>
           <p className="mt-4 max-w-[54ch] font-['Space_Grotesk'] text-[14.5px] font-normal leading-[23px] tracking-[0.1px] text-[#525552] md:text-[15px]">
@@ -88,11 +88,11 @@ export const Integrations = () => {
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#E3DFD3] bg-[#E3DFD3] sm:grid-cols-3 lg:grid-cols-6">
           {integrations.map((item) => (
             <div
               key={item.name}
-              className="flex flex-col items-center justify-center rounded-2xl border border-[#E3DFD3] bg-white p-6 text-center shadow-[0_2px_10px_rgba(27,28,24,0.025)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FD7032]/60 hover:shadow-[0_10px_24px_rgba(27,28,24,0.06)]"
+              className="flex min-w-0 flex-col items-center bg-[#FFFEFB] px-3 py-6 text-center"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#EAE6DC] bg-[#FBF9F2]">
                 {item.icon}
@@ -100,7 +100,7 @@ export const Integrations = () => {
               <p className="mt-3.5 font-['Space_Grotesk'] text-[14px] font-bold text-[#1B1C18]">
                 {item.name}
               </p>
-              <p className="mt-1 font-['Space_Grotesk'] text-[11.5px] text-[#525552]">
+              <p className="mt-1 font-['Space_Grotesk'] text-xs text-[#525552]">
                 {item.description}
               </p>
             </div>
