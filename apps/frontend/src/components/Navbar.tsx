@@ -95,10 +95,10 @@ const Navbar = () => {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b transition-all duration-200 ${
+      className={`sticky top-0 z-50 w-full transition-all duration-200 ${
         scrolled
-          ? "border-[#E3DFD3] bg-[#FBF9F2]/92 shadow-[0_4px_20px_rgba(27,28,24,0.05)] backdrop-blur-md"
-          : "border-[#EAE6DC] bg-[#FBF9F2]/85 backdrop-blur-sm"
+          ? "bg-[#FBF9F2]/92 shadow-[0_4px_20px_rgba(27,28,24,0.05)] backdrop-blur-md"
+          : "bg-[#FBF9F2]/85 backdrop-blur-sm"
       }`}
     >
       <nav

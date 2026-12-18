@@ -9,7 +9,7 @@ interface PricingProps {
 }
 
 type PaidPlanId = "growth" | "pro" | "scale";
-type PlanId = "trial" | PaidPlanId;
+const MIN_MONTHLY_CALLS = 1000;
 
 type PaidPlan = {
   id: PaidPlanId;
@@ -22,7 +22,6 @@ type PaidPlan = {
   creditsSummary: string;
   estimateSummary: string;
   features: string[];
-  featuredByDefault?: boolean;
 };
 
 const PAID_PLANS: PaidPlan[] = [
@@ -59,7 +58,6 @@ const PAID_PLANS: PaidPlan[] = [
       "Webhooks & API access",
       "Priority Slack support",
     ],
-    featuredByDefault: true,
   },
   {
     id: "scale",
@@ -81,30 +79,18 @@ const PAID_PLANS: PaidPlan[] = [
 ];
 
 export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps) => {
-  const [monthlyCalls, setMonthlyCalls] = useState<number>(1500);
+  const [monthlyCalls, setMonthlyCalls] = useState<number>(MIN_MONTHLY_CALLS);
 
   const isSignedIn = isLoggedIn || Boolean(currentPlan);
   const normalizedPlan = currentPlan?.trim().toLowerCase() ?? null;
   const isOnTrial = normalizedPlan === "trial";
   const isTrialExpired = normalizedPlan === "expired";
 
-  const recommendedTierId: PlanId =
-    monthlyCalls <= 100
-      ? "trial"
-      : monthlyCalls <= 1100
-        ? "growth"
-        : monthlyCalls <= 1650
-          ? "pro"
-          : "scale";
+  const recommendedTierId: PaidPlanId =
+    monthlyCalls <= 1100 ? "growth" : monthlyCalls <= 1650 ? "pro" : "scale";
 
   const estimatedMinutes = Math.round(monthlyCalls * 2);
-
-  const recommendedName =
-    recommendedTierId === "trial"
-      ? "Free Trial"
-      : PAID_PLANS.find((p) => p.id === recommendedTierId)?.name ?? "Pro";
-
-  const isTrialHighlighted = recommendedTierId === "trial" || isOnTrial || isTrialExpired;
+  const recommendedName = PAID_PLANS.find((plan) => plan.id === recommendedTierId)?.name;
 
   return (
     <section
@@ -155,9 +141,9 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
           <input
             id="monthly-call-slider"
             type="range"
-            min={30}
+            min={MIN_MONTHLY_CALLS}
             max={2400}
-            step={30}
+            step={50}
             value={monthlyCalls}
             onChange={(e) => setMonthlyCalls(Number(e.target.value))}
             aria-describedby="volume-assumption"
@@ -166,7 +152,7 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
           />
 
           <div className="mt-1 flex justify-between font-['Space_Grotesk'] text-[11px] text-[#525552] tabular-nums">
-            <span>30</span>
+            <span>{MIN_MONTHLY_CALLS.toLocaleString("en-IN")}</span>
             <span>Calls per month</span>
             <span>2,400</span>
           </div>
@@ -179,27 +165,21 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
             className={`relative flex flex-col justify-between rounded-2xl p-5 xl:col-span-3 xl:p-6 transition-all duration-200 ${
               isTrialExpired
                 ? "border-2 border-[#FECACA] bg-[#FEF2F2]/70 shadow-[0_4px_20px_rgba(153,27,27,0.05)]"
-                : isTrialHighlighted
+                : isOnTrial
                   ? "border-2 border-[#1B1C18] bg-white shadow-[0_12px_32px_rgba(27,28,24,0.07)]"
                   : "border border-[#E3DFD3] bg-[#FCFBF8] shadow-[0_4px_18px_rgba(27,28,24,0.025)]"
             }`}
           >
-            {(isTrialExpired || isOnTrial || recommendedTierId === "trial") && (
+            {(isTrialExpired || isOnTrial) && (
               <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                 <span
                   className={`whitespace-nowrap rounded-full px-2.5 py-1 font-['Space_Grotesk'] text-[9px] font-bold uppercase tracking-[1.2px] shadow-xs ${
                     isTrialExpired
                       ? "bg-[#991B1B] text-white"
-                      : isOnTrial
-                        ? "bg-[#644ABB] text-white"
-                        : "bg-[#FD7032] text-[#1B1C18]"
+                      : "bg-[#644ABB] text-white"
                   }`}
                 >
-                  {isTrialExpired
-                    ? "TRIAL EXPIRED"
-                    : isOnTrial
-                      ? "CURRENT PLAN"
-                      : "BEST FIT FOR YOU"}
+                  {isTrialExpired ? "TRIAL EXPIRED" : "CURRENT PLAN"}
                 </span>
               </div>
             )}
@@ -282,7 +262,7 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
             {PAID_PLANS.map((plan) => {
               const isRecommendedFit = plan.id === recommendedTierId;
               const isCurrentUserPlan = normalizedPlan === plan.id;
-              const isElevated = plan.id === "pro" || isRecommendedFit;
+              const isElevated = isRecommendedFit;
 
               let badgeText: string | null = null;
               let badgeTone = "bg-[#1B1C18] text-white";
@@ -293,9 +273,6 @@ export const Pricing = ({ currentPlan = null, isLoggedIn = false }: PricingProps
               } else if (isRecommendedFit) {
                 badgeText = "BEST FIT FOR YOU";
                 badgeTone = "bg-[#FD7032] text-[#1B1C18]";
-              } else if (plan.featuredByDefault) {
-                badgeText = "RECOMMENDED";
-                badgeTone = "bg-[#1B1C18] text-white";
               }
 
               return (

@@ -89,43 +89,30 @@ export const VoiceAgent = () => {
             <div className="flex flex-col gap-3.5 p-5 sm:p-6">
               {STEPS.map((step) => {
                 const isSelected = activeStep === step.id;
-                const isGuardrail = step.id === 3;
                 return (
                   <div
                     key={step.id}
                     className={`rounded-xl border p-4 transition-all ${
                       isSelected
                         ? "border-[#FD7032] bg-[#FFF8F4] shadow-xs"
-                        : isGuardrail
-                          ? "border-[#F59E0B]/45 bg-[#FEF3C7]/45"
-                          : "border-[#E9E8E1] bg-[#FCFBF8]"
+                        : "border-[#E9E8E1] bg-[#FCFBF8]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`font-['Space_Grotesk'] text-[11.5px] font-bold ${
-                          isGuardrail ? "text-[#78350F]" : "text-[#1B1C18]"
-                        }`}
-                      >
-                        {isGuardrail ? `🛡️ ${step.heading}` : step.heading}
+                      <span className="font-['Space_Grotesk'] text-[11.5px] font-bold text-[#1B1C18]">
+                        {step.heading}
                       </span>
                       <span
                         className={`rounded px-2 py-0.5 font-['Space_Grotesk'] text-[10.5px] font-semibold tabular-nums ${
-                          isGuardrail
-                            ? "bg-[#FDE68A] text-[#78350F]"
-                            : step.id === 2
-                              ? "bg-[#E3FCEF] text-[#166534]"
-                              : "bg-[#E9E8E1] text-[#2D2F2B]"
+                          step.id === 2
+                            ? "bg-[#E3FCEF] text-[#166534]"
+                            : "bg-[#E9E8E1] text-[#2D2F2B]"
                         }`}
                       >
                         {step.badge}
                       </span>
                     </div>
-                    <p
-                      className={`mt-1.5 font-['Space_Grotesk'] text-[12.5px] leading-[19px] ${
-                        isGuardrail ? "text-[#92400E]" : "text-[#525552]"
-                      }`}
-                    >
+                    <p className="mt-1.5 font-['Space_Grotesk'] text-[12.5px] leading-[19px] text-[#525552]">
                       {step.body}
                     </p>
                     {isSelected && (

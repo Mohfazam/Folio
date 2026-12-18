@@ -44,7 +44,7 @@ export const CallsIntoAnswers = () => {
           </h2>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 divide-y divide-[#E3DFD3] border-t border-b border-[#E3DFD3] md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="mt-12 grid grid-cols-1 divide-y divide-[#E3DFD3] md:grid-cols-3 md:divide-x md:divide-y-0">
           {pillars.map((pillar, idx) => (
             <div
               key={pillar.index}

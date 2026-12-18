@@ -42,7 +42,7 @@ export const Faq = () => {
   return (
     <section
       id="faq"
-      className="w-full scroll-mt-20 bg-[#FBF9F2] border-t border-[#E3DFD3] py-14 md:py-20"
+      className="w-full scroll-mt-20 bg-[#FBF9F2] py-14 md:py-20"
     >
       <div className="mx-auto grid w-full max-w-[1280px] gap-8 px-5 sm:px-8 md:px-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
         <div className="flex flex-col items-start text-left">
