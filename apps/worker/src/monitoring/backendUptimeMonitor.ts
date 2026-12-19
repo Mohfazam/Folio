@@ -7,7 +7,7 @@ import {
   resolveBackendProbeFault,
 } from "./telemetryStorage.js";
 
-const PROBE_INTERVAL_MS = 60_000;
+const PROBE_INTERVAL_MS = 15 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 8_000;
 const RETENTION_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 

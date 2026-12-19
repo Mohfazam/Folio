@@ -18,7 +18,7 @@ function required(key: string): string {
 export const env = {
   nodeEnv: optional("NODE_ENV", "development"),
   port: parseInt(optional("PORT", "5050"), 10) || 5050,
-  pollIntervalMs: parseInt(optional("POLL_INTERVAL_MS", "10000"), 10) || 10000,
+  pollIntervalMs: parseInt(optional("POLL_INTERVAL_MS", "900000"), 10) || 900000,
   backendUrl: optional("BACKEND_URL", "http://localhost:4000").replace(/\/+$/, ""),
   databaseUrl: optional("DATABASE_URL", ""),
   workerSecret: optional("BACKEND_WORKER_SECRET", process.env.WORKER_SECRET || ""),
