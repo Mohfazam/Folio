@@ -6,7 +6,7 @@ import { processNextEligibleCall } from "../worker/processQueue.js";
  *
  * Manual / cron safety-net trigger for the queue worker.
  *
- * This endpoint is meant to be called every 15 minutes by an external
+ * This endpoint is meant to be called every 45 minutes by an external
  * scheduler as a backup to the event-driven trigger
  * in POST /api/calls/complete. It ensures the queue is always drained even
  * if a webhook is missed or the service restarts.

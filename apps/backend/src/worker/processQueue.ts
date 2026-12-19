@@ -14,7 +14,7 @@ const QUEUE_RECOVERY_INTERVAL_MS = 60_000;
 const ACTIVE_QUEUE_RECHECK_MS = 20_000;
 const QUEUE_RERUN_DELAY_MS = 1_000;
 // Pending work blocked by its schedule is retried occasionally without keeping compute continuously active.
-const IDLE_PENDING_RECHECK_MS = 15 * 60 * 1000;
+const IDLE_PENDING_RECHECK_MS = 45 * 60 * 1000;
 const QUEUE_ERROR_RETRY_MS = 60_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 let lastQueueRecoveryAt = 0;

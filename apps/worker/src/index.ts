@@ -25,7 +25,7 @@ async function pollCampaign() {
 let pollTimer: NodeJS.Timeout | null = null;
 let cleanupTimer: NodeJS.Timeout | null = null;
 let uptimeMonitorTimer: NodeJS.Timeout | null = null;
-const QUEUE_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+const QUEUE_CLEANUP_INTERVAL_MS = 45 * 60 * 1000;
 
 async function executeCycle() {
   if (isRunningTask) return;

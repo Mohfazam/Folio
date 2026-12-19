@@ -96,7 +96,7 @@ export function startServer(): RunningServer {
     void cleanupExpiredPublicDemoData().catch((err) => {
       console.error("[backend] Public demo retention cleanup failed:", err);
     });
-    const RETENTION_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+    const RETENTION_CLEANUP_INTERVAL_MS = 45 * 60 * 1000;
     retentionInterval = setInterval(() => {
       void cleanupExpiredPublicDemoData().catch((err) => {
         console.error("[backend] Public demo retention cleanup failed:", err);
